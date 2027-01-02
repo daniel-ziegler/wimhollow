@@ -21,7 +21,8 @@ const gather = async it => {
   const [news, all] = await it.page.evaluate(() => [window.cutOff.found(), window.cutOff.seen()]); for (const s of all) seen.add(s);
   for (const f of news) { const was = found.get(f.name); if (!was || f.points * f.worst > was.points * was.worst) found.set(f.name, { ...f, times: f.times + (was?.times ?? 0), solid: f.solid + (was?.solid ?? 0), gone: Math.max(f.gone, was?.gone ?? 0) }); else { was.times += f.times; was.solid += f.solid; was.gone = Math.max(was.gone, f.gone); } }
 };
-const press = (it, text) => it.page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim() === t); b?.click(); return !!b; }, text);
+/** Only in its own section: others have buttons with the same names, such as the weapons under "spots", and hidden ones too. */
+const press = (it, section, text) => it.page.evaluate(([s, t]) => { const b = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].find(b => !b.closest('.inside [hidden]') && (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim() === t); if (!b) throw new Error(`No button ${t} under ${s}`); b.click(); }, [section, text]);
 /** What is hidden belongs to one piece alone, such as how the Silver Staff shows its charge, and is none to wear. */
 const buttons = (it, section, from = '') => it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].filter(b => !b.closest('.inside [hidden]')).map(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]);
 /** The sliders of this piece to their highest, and those for everything. The other pieces have visits of their own. "None" has no sliders. */
@@ -43,8 +44,8 @@ const visits = [], visit = (name, work) => visits.push([name, work]);
   const link = '/?test=feel&time=day&fight=still', it = await open(link), gear = await buttons(it, 'gear', 'Wooden Sword'), mix = await buttons(it, 'mix'); await it.close();
   const elements = mix.slice(mix.indexOf('None') + 1, mix.indexOf('Surprise me')), kinds = ['imp*4', 'cub*3', 'hive*2', 'totter*3', 'whirl*3', 'bellstilt*2', 'fleecer*2', 'oompaw*2', 'moletain', 'wartlock', 'imp.champion.beefy*2,cub.elite.deadly*2'];
   gear.forEach((name, i) => visit(name, async () => {
-    const it = await open(link); await press(it, name); await tick0(it); await fights(it, name);
-    for (const e of [elements[i % elements.length], elements[(i + 3) % elements.length]]) { await press(it, e); await it.tick(900); await fights(it, `${name}, ${e}`, 5, 1); }
+    const it = await open(link); await press(it, 'gear', name); await tick0(it); await fights(it, name);
+    for (const e of [elements[i % elements.length], elements[(i + 3) % elements.length]]) { await press(it, 'mix', e); await it.tick(900); await fights(it, `${name}, ${e}`, 5, 1); }
     await most(it, name); await it.tick(400); await fights(it, `${name}, sliders at their highest`, 5, 2);
     await gather(it); await it.close();
   }));

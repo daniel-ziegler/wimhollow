@@ -142,6 +142,8 @@ export class Adventuring implements App {
   get pointer() { return this.links.pointer(); }
   get foe() { const on = this.links.pointing()?.target; return on?.side === 'foe' ? on : null; }
   get pointedAt() { return this.links.pointedAt(); }
+  /** What the finger that taps right now is on. */
+  get tapped() { return hands.touch ? this.links.under(true) : null; }
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number, high?: number) { return this.view.ground(clientX, clientY, high); }
   look(at: Look | null) { this.view.look = at; }
