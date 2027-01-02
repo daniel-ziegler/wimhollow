@@ -45,6 +45,8 @@ export interface App {
   readonly foe: { readonly id: number; readonly x: number; readonly z: number } | null;
   /** The friend that the mouse or a tap is on, who has a line around them, or yourself. null for anything else. */
   readonly pointedAt: number | null;
+  /** What the finger that taps right now is on, and null with a mouse. */
+  readonly tapped: { readonly side: string; readonly key: string } | null;
   /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
   restMouse(): void;
   /** The point on the ground under a point on the screen. high: how high the ground is there, if not as high as where you stand. */
