@@ -1,8 +1,8 @@
-// The camps that are for three or four people, when only one or two are in the world. Everything that a camp does stays: its rule, its leader and whatever it is about.
+// The camps that are too hard for one or two people, when only so many are in the world. Everything that a camp does stays: its rule, its leader and whatever it is about.
 // Only how many come and how fast changes, and here are all of those numbers. On top of them comes what kinds/for-few.ts takes off each enemy.
 // Simulated players who play about as well as most people should win roughly half of these fights:
 // PLAY=1 PLACE=world SKILL=average PEOPLE=1,2 RUNS=12 ONLY=court npm run balance:crowds. Twelve fights swing by three or so.
-// The Frozen Five needs nothing here: with rests between its fights (PAUSE=0.9) somebody alone wins about half already.
+// The Frozen Five needs nothing here: with rests between its fights (PAUSE=0.9) somebody alone wins about half already, and the Three Glowing Stones want the same rests.
 import type { GameIsle } from '../../isles-land';
 
 export interface Few {
