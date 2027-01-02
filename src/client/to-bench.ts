@@ -1,4 +1,4 @@
-// The way to the nearest workbench, for the small button beside "Gather for this" (ui/features/bag.ts). Errand walks it.
+// The way to the nearest workbench, for the button on a recipe's card (ui/features/bag.ts). Errand walks it.
 import { USE_REACH } from '../rules/config';
 import type { Land } from '../rules/land';
 import { farToUse, type Thing } from '../rules/things';
