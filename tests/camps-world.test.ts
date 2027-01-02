@@ -11,6 +11,7 @@ import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { densOf, heal, hurtPlayer, impsIn, spawnFoe } from '../src/rules/features/combat';
 import { hasBeaten, type LateKind } from '../src/rules/features/late';
 import { levelOf, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
+import { outfits } from '../src/rules/features/outfits';
 import { FALLS, wakesAt } from '../src/rules/features/revive';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
@@ -316,7 +317,9 @@ it('lets Brightbeard beat the enemies that somebody fights, which brings nobody 
   // Not again for some minutes, so nobody can have him do their fights.
   w.run(12_000); const more = fights(ann, 40); did.clear(); until(() => did.size > 0, 30); expect(did.size).toBe(0); expect(more.some(f => f.hp > 0)).toBe(true);
   // Whoever is strong enough for him is dared, and never called weak.
-  highest(adventure, 'Bo'); const bo = w.join('Bo'); adventure.give(bo, { storm_pearl: 1 }); adventure.moveTo(ann, 20, 20); adventure.moveTo(bo, 102, 450); w.run(3000); w.skip(w.now + 15 * 60_000); told.length = 0; did.clear();
+  highest(adventure, 'Bo'); const bo = w.join('Bo'); adventure.give(bo, { storm_pearl: 1 }); adventure.moveTo(ann, bo.x, bo.z); w.run(1500); w.skip(w.now + 15 * 60_000);
+  // The choice of an outfit keeps people safe until they close it.
+  outfits.ask!(adventure, bo, { choose: null }); w.run(4000); adventure.moveTo(bo, 102, 450); told.length = 0; did.clear();
   for (let i = 0; i < 900 && !told.length; i++) { heal(adventure, bo, 999); if (i % 50 === 0 && !did.size) fights(bo, 40); w.run(100); }
   expect(did.size).toBeGreaterThan(0); expect(told[0]).toContain('yard'); expect(told[0]).not.toContain('weak');
 }, 120_000);
