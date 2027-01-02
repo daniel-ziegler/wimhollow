@@ -23,7 +23,7 @@ export const court: Camp = {
     s.put('dancering', r0, u0, FRONT);
     for (const [r, u] of [[-6.6, -6], [6.4, -6.6], [-8.4, 1.6], [8.2, 0.8], [-5.2, 6.6], [5.8, 6]] as const) s.put('caplamp', r, u, FRONT + r * 0.06);
     const dance = s.squad([], { near: 5.6 });
-    const dancers = [0, 1, 2].map(i => { const a = i / 3 * Math.PI * 2, goal = s.at(r0 + Math.sin(a) * FLOOR.wide, u0 + Math.cos(a) * FLOOR.wide), at = [r0 + Math.sin(a) * FLOOR.wide, u0 + Math.cos(a) * FLOOR.wide] as const; return { a, goal, imp: s.foe(dance, [...DANCERS[i]!, ...at], { goal }) }; });
+    const who = s.comers(DANCERS.map(([kind, tier]) => [kind, tier, 0, 0]), true), dancers = [0, 1, 2].map(i => { const a = i / 3 * Math.PI * 2, goal = s.at(r0 + Math.sin(a) * FLOOR.wide, u0 + Math.cos(a) * FLOOR.wide), at = [r0 + Math.sin(a) * FLOOR.wide, u0 + Math.cos(a) * FLOOR.wide] as const; return { a, goal, imp: s.foe(dance, [who[i]![0], who[i]![1], ...at], { goal }) }; });
     // The guests, in a bower at each side.
     s.put('feasttable', -16.6, 5.6, FRONT); s.put('toadseat', -18.6, 4, FRONT); s.put('toadseat', -14.6, 4, FRONT); s.put('toadseat', -18.4, 7.4, FRONT); s.put('caplamp', -20.4, 6.4, FRONT); s.put('caps', -12.8, 8.4);
     const left = s.squad([['totter', 'veteran', -15.4, 3], ['imp', 'scrapper', -13.6, 5.6]], { near: 5.5 });

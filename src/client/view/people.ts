@@ -46,7 +46,7 @@ import { legible, YOU } from '../legible';
 import type { Clear } from '../keep-clear';
 import { heightAt, isClimb, isUpThere } from './mountain/ground';
 import { addBather, bathAt, clearBathers, type Bath } from './mountain/baths';
-import { AllyBar } from '../ally-bars';
+import { allyBars, AllyBar } from '../ally-bars';
 import { OWN_HIT } from '../own-hit';
 import { hurtSign, shareOf, inFight, brightbeardAt } from '../others';
 
@@ -948,7 +948,7 @@ export class PeopleView {
       }
       const low = hurtSign.on && !hurtSign.bar && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
       if (low && !figure.low) this.labels.append(figure.low = lowHeart()); else if (!low && figure.low) { figure.low.remove(); figure.low = null; }
-      const barred = hurtSign.on && hurtSign.bar && person.id !== you && !this.studio;
+      const barred = hurtSign.on && hurtSign.bar && (person.id !== you || allyBars.songs !== null) && !this.studio;
       if (barred && !figure.bar) this.labels.append((figure.bar = new AllyBar()).element); else if (!barred && figure.bar) { figure.bar.element.remove(); figure.bar = null; }
       if (figure.bar) {
         const { bar } = figure; const px = (this.at.x + 1) / 2 * width, py = (1 - this.at.y) / 2 * height;

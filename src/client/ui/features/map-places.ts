@@ -155,7 +155,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Last, so that they hide nothing.
   game => stones(game, false),
   // What a good gatherer knows is there.
-  game => findsNear(game).map(({ x, z, name, icon }): MapPlace => ({ x, z, name, icon, unseen: true, small: true })),
+  game => findsNear(game).map(({ x, z, name, icon, prized }): MapPlace => ({ x, z, name, icon, unseen: true, ...(!prized && { small: true }) })),
   // Rare trees, once you have been near one. Never one that got away: nothing shows where it went.
   ({ land }) => rareTreesOf(land).flatMap(t => (isAway(land, t.id) ? [] : [{ x: t.x, z: t.z, icon: TREE_ICONS[t.wood as RareWood], name: nameOf(t), line: 'Everyone who stands by gets its wood.' }])),
 ];

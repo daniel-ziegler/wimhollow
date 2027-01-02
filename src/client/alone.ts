@@ -15,7 +15,6 @@ import { layProps } from '../rules/features/props-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel, type SewnId } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
-import { startTrails } from '../rules/features/glow-trail';
 import { dressFriend, ladderOf, prepareLadders } from '../rules/features/ladders';
 import { prepareLeads } from '../rules/features/leads-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
@@ -51,7 +50,7 @@ import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
-import { Situation } from '../rules/features/situation';
+import { Situation, trainAs } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from './market-place';
@@ -195,6 +194,7 @@ export class Alone {
       this.behind = 3000;
       beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } }, PUZZLE);
       if (at) adventure.moveTo(this.you, at.x, at.z);
+      trainAs(adventure, this.you, query);
       // With friends from the computer everyone has the gear of the lab in place of what the stage gave them (ui/features/stage-allies.ts). It is all there before the page shows, and nothing of it is announced.
       const group = STAGE === null ? null : groupOf(query.get('party'));
       if (group) {
@@ -224,7 +224,6 @@ export class Alone {
     if (this.adventure && TRY.includes('show=maps')) tryMaps(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
-    if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) startBuilds(this.adventure, this.you, { stall: query.has('stall'), choice: query.has('choice') });
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); this.kitted(FIRST_CAMP); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);
