@@ -262,8 +262,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // Both paws come together from the sides, for the clap.
       { act: 'swipes', lands: PANDA.swipes.lands[0], leads: 0.1, arc: 0.6, far: PANDA.swipes.radius[0], y: 1.9, deep: 0.9, ms: 130, back: n === 1, heavy: false, side: n ? -0.62 : 0.62 },
     ]),
-    { act: 'bats', lands: PANDA.bats.lands[2], leads: 0.16, arc: PANDA.bats.arc[2], far: PANDA.bats.radius[2], y: 0.6, deep: 1.3, ms: 230, back: false, heavy: true, behind: true },
-    { act: 'lunges', lands: PANDA.lunges.lands[3], leads: 0.24, arc: Math.PI, far: PANDA.lunges.spin, y: 0.7, deep: 1.1, ms: 330, back: false, heavy: true },
+    { act: 'bats', lands: PANDA.bats.lands[2], leads: 0.17, arc: PANDA.bats.arc[2], far: PANDA.bats.radius[2], y: 0.6, deep: 1.3, ms: 230, back: false, heavy: true, behind: true },
+    { act: 'lunges', lands: PANDA.lunges.lands[3], leads: 0.17, arc: PANDA.lunges.arc, far: PANDA.lunges.radius, y: 0.6, deep: 1.3, ms: 230, back: false, heavy: true, behind: true },
   ];
   let swungAt = { act: '', age: 0 }, hauled = 0, scraped = 0; const headWas = new THREE.Vector3();
   const paws = (act: string, age: number) => {
@@ -275,9 +275,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
   /** What the Pandragon blows out of its mouth: wind, and the leaves in it. arc: how far to each side. side: half of its breadth where it goes straight ahead. */
   const BLOWN = [LEAF, LEAF_PALE, 0xb9e07a, ROSE_PALE], breaths: BreathOf[] = [], blown = new BlownLeaves(BLOWN); group.add(blown.mesh);
-  const puff = (way: number, arc: number, side: number, far: number) => {
+  const puff = (way: number, arc: number, side: number, far: number, mouth?: THREE.Vector3) => {
     if (!(figure instanceof PandragonFigure)) return;
-    const from = group.worldToLocal(figure.mouthAt()); breaths.push({ from, way, arc, side, far, at: performance.now(), seed: Math.random(), tint: tintOfBody('snufferer', 'life') });
+    const from = mouth ?? group.worldToLocal(figure.mouthAt()); breaths.push({ from, way, arc, side, far, at: performance.now(), seed: Math.random(), tint: tintOfBody('snufferer', 'life') });
   };
   /** Thorns shoot up here. Many at once would hide each other and cost a lot, so there is an end to them. */
   const grow = (x: number, z: number, size: number, waits = 0) => { if (growths.length < 150) growths.push({ x, z, way: Math.random() * 6.283, size: size * (0.85 + Math.random() * 0.3), age: -waits }); };
@@ -469,9 +469,18 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'swipes2': { note('thud'); note('crash'); note('grows'); shake(0.45); for (const [n, d] of [3, 5, 7].entries()) { const e = ahead({ x, z }, way, d); burst('dust', e.x, 0.15, e.z, 18, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 6, 4, 1); for (const side of [-1, 1]) { const g = ahead({ x, z }, way + side * 0.2, d); grow(g.x, g.z, 0.8, n * 0.04); } } { const e = ahead({ x, z }, way, 4); ring('snufferer', e.x, e.z, 3.2, 0.28); } break; }
       case 'tail': note('thud'); note('rumble'); shake(0.26); for (const s of [-0.7, 0, 0.7]) { const e = ahead({ x, z }, way + s, 6); burst('dust', e.x, 0.15, e.z, 14, 4, 1.7); burst('petal', e.x, 0.3, e.z, 6, 3, 1); } break;
       case 'lunge': { const { long, wide } = PANDA.lunges; puff(way, 0, wide, long); note('puffs'); shake(0.14); const e = ahead({ x, z }, way, long - 1.5); burst('dust', e.x, 0.2, e.z, 12, 3, 1.4); break; }
-      case 'spins': note('thud'); note('gusts'); shake(0.34); ring('snufferer', x, z, PANDA.lunges.spin, 0.3); burst('dust', x, 0.15, z, 36, 6, 2); burst('petal', x, 0.6, z, 20, 5, 1.2); break;
+      case 'slap': {
+        // All the air under its tail has to go somewhere.
+        const { radius, arc } = PANDA.slaps; puff(way, arc, 0.9, radius, new THREE.Vector3(...(({ x, z }) => [x, 0.7, z] as const)(ahead({ x, z }, way, 2.5)))); note('crash'); note('thud'); note('gusts'); shake(0.5);
+        for (const d of [3, 4.8, 6.6]) for (const s of [-1, 1]) { const e = ahead(ahead({ x, z }, way, d), way + s * Math.PI / 2, 0.9); burst('dust', e.x, 0.15, e.z, 9, 3.8, 1.5); } for (const d of [4, 6]) { const e = ahead({ x, z }, way, d); burst('chunk', e.x, 0.2, e.z, 6, 4.2, 1); } break;
+      }
       // It rolls, dives and jumps.
-      case 'rolls': note('rumble'); note('gallop'); shake(0.26); burst('dust', x, 0.15, z, 26, 4, 1.9); for (let d = 2; d < PANDA.rolls.long; d += 2.2) { const e = ahead({ x, z }, way, d); window.setTimeout(() => { if (news) burst('dust', e.x, 0.15, e.z, 9, 2.8, 1.7); }, d / PANDA.rolls.long * PANDA.rolls.runs * 1000); } break;
+      case 'rolls': {
+        // Earth and grass fly up where it goes, as it gets there, and it stops with a thud.
+        const { long, runs, wide } = PANDA.rolls; note('rumble'); note('gallop'); shake(0.18); burst('dust', x, 0.15, z, 16, 3, 1.6);
+        for (let d = 1.5, n = 0; d < long - 1; d += 1.5, n++) { const e = ahead(ahead({ x, z }, way, d), way + (n % 2 ? 1 : -1) * Math.PI / 2, wide * 0.55), t = 0.5 - Math.sin(Math.asin(1 - 2 * d / (long - 1)) / 3); window.setTimeout(() => { if (news) { burst('dust', e.x, 0.15, e.z, 8, 2.6, 1.6); if (n % 2) burst('chunk', e.x, 0.15, e.z, 3, 3.2, 0.8); } }, t * runs * 1000); }
+        window.setTimeout(() => { if (news?.act === 'rolls') { const e = ahead({ x, z }, way, long - 0.2); note('thud'); shake(0.24); burst('dust', e.x, 0.15, e.z, 18, 3.6, 1.7); burst('chunk', e.x, 0.15, e.z, 7, 3.6, 1); } }, runs * 1000); break;
+      }
       case 'dives': note('soars'); shake(0.16); air.stab(new THREE.Vector3(x, aboveYou(x, z) + 1.2, z), new THREE.Vector3(x + Math.sin(way) * PANDA.dives.long, aboveYou(x, z) + 0.8, z + Math.cos(way) * PANDA.dives.long), 0.7, tintOfBody('snufferer', 'life'), performance.now()); burst('dust', x, 0.15, z, 20, 4, 1.8); break;
       case 'landed': note('thud'); shake(0.3); burst('dust', x, 0.15, z, 34, 5, 2); burst('petal', x, 0.5, z, 14, 4, 1.2); break;
       case 'burst': note('grows'); shake(0.22); gust('snufferer', x, z, PANDA.dives.bursts.radius, 0.34); for (let i = 0; i < 11; i++) { const e = ahead({ x, z }, i * 2.4, 1.3 + (i % 3) * 0.95); grow(e.x, e.z, 0.85, i % 3 * 0.03); } break;
@@ -482,7 +491,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'inhales': note('inhales'); shake(0.06); for (let i = 0; i < 44; i++) { const to = i * 2.4, d = 4 + (i * 37) % 9, e = ahead({ x, z }, to, d); air.bits?.throw('leaf', 1, e.x, e.z, to + Math.PI, 0.12, 9 + d, BLOWN, 0.3 + (i % 4) * 0.3, 0.3); } break;
       case 'blows': { const { radius, arc } = PANDA.blows; puff(way, arc, 0.4, radius); note('blows'); shake(0.4); for (const a of [-0.7, 0, 0.7]) { const e = ahead({ x, z }, way + a * arc, 2.5); burst('dust', e.x, 0.15, e.z, 5, 3.4, 1.4); } break; }
       case 'thumps': note('thud'); note('rumble'); shake(0.3); ring('snufferer', x, z, 3.5, 0.3); burst('dust', x, 0.15, z, 26, 4.4, 1.9); break;
-      case 'sprout': note('grows'); for (let i = 0; i < 4; i++) { const e = i ? ahead({ x, z }, i * 2.09, 0.95) : { x, z }; grow(e.x, e.z, i ? 0.75 : 1.05); } burst('dust', x, 0.15, z, 8, 2.4, 1.3); break;
+      case 'sprout': note('grows'); grow(x, z, 1.35); for (let i = 0; i < 3; i++) { const e = ahead({ x, z }, i * 2.09 + x, 1.15); grow(e.x, e.z, 0.6, 0.05); } burst('dust', x, 0.15, z, 8, 2.4, 1.3); break;
       case 'ring0': case 'ring1': case 'ring2': { const n = Number(what.slice(4)), { rings: outs } = PANDA.stomps, out = outs[n]!, inner = outs[n - 1] ?? 1.6, many = 10 + n * 9; note('thud'); note('grows'); shake(0.38); ring('snufferer', x, z, out, 0.26); for (let i = 0; i < many; i++) { const e = ahead({ x, z }, i / many * Math.PI * 2, inner + (out - inner) * (i % 2 ? 0.72 : 0.3)); grow(e.x, e.z, 1); if (i % 2) burst('dust', e.x, 0.15, e.z, 5, 3, 1.8); } break; }
       case 'opens': note('opens'); if (news?.act === 'blooms') shake(0.08); break;
       case 'thorns': note('grows'); note('crash'); shake(0.55); for (let i = 0; i < 95; i++) { const e = ahead({ x, z }, i * 2.4, 2 + Math.sqrt(i / 95) * 14.5); if (![...flowers.values()].some(f => f.off < 0.4 && f.age > 1 && far(f, e) < PANDA.blooms.safe + 0.5)) grow(e.x, e.z, 1.1, (i % 5) * 0.02); } break;
@@ -615,7 +624,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           break;
         }
         case 'gone': if (news && news.act !== 'beaten' && news.act !== 'home') burst('dust', news.x, 0.5, news.z, 26, 3, 2); clear(); break;
-        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1, kind === 'knightshift' ? 'radiance' : null); break;
+        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1, kind === 'knightshift' ? 'radiance' : kind === 'snufferer' ? 'life' : null); break;
         case 'off': marks.off(m.ids); break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
@@ -870,10 +879,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       if (kind === 'snufferer') {
         const vines: THREE.Matrix4[] = [], roses: THREE.Matrix4[] = [], beds: THREE.Matrix4[] = [], pandas: THREE.Matrix4[] = [], buns: THREE.Matrix4[] = [];
         for (let i = growths.length - 1; i >= 0; i--) {
-          const g = growths[i]!, t = g.age += seconds; if (t > 0.95) { growths.splice(i, 1); continue; } if (t < 0) continue;
-          // Up in a moment and a little too far, and back down more slowly.
-          const up = t < 0.09 ? t / 0.09 * 1.15 : t < 0.2 ? 1.15 - 0.15 * (t - 0.09) / 0.11 : 1 - over(t, 0.5, 0.95), wide = g.size * (0.7 + 0.3 * Math.min(1, up));
-          (g.way % 1 < 0.35 ? roses : vines).push(matrix(g.x, 0, g.z, g.way, [wide, g.size * Math.max(0.02, up), wide]));
+          const g = growths[i]!, t = g.age += seconds; if (t > 1.15) { growths.splice(i, 1); continue; } if (t < 0) continue;
+          // It winds out of the ground in a moment and a little too far, stands there, and winds back in.
+          const up = t < 0.11 ? t / 0.11 * 1.16 : t < 0.26 ? 1.16 - 0.16 * over(t, 0.11, 0.26) : 1 - over(t, 0.7, 1.15), wide = g.size * (0.35 + 0.65 * Math.min(1, up)), turns = g.way + (1 - Math.min(1, up)) * (t < 0.3 ? -2.2 : 1.6);
+          (g.way % 1 < 0.35 ? roses : vines).push(matrix(g.x, 0, g.z, turns, [wide, g.size * Math.max(0.02, up), wide]));
+          if (t - seconds < 0.75 && t >= 0.75 && g.way % 1 < 0.35) burst('petal', g.x, 0.9 * g.size, g.z, 4, 1.6, 0.8);
         }
         for (const [key, f] of flowers) {
           f.age += seconds; if (f.off >= 0 && (f.off += seconds) > 0.5) { flowers.delete(key); continue; }
