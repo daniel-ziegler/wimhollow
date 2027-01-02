@@ -71,7 +71,7 @@ export class ChipTip {
     this.kind = guide.opens ? 'built-in' : 'software';
     if (!kept.read(TOLD[this.kind])) this.left = AFTER[this.kind];
   }
-  /** Call for every picture. quiet: whether they play right now and nothing fights them. struggles: whether the game had to draw less sharply here, or lost its picture. Where a built-in chip is quick enough, there is nothing to say. */
+  /** Call for every picture. quiet: whether they play right now and nothing fights them. struggles: whether the game draws less sharply here, as it also does after it lost its picture. Where a built-in chip is quick enough, there is nothing to say. */
   frame(gap: number, quiet: boolean, struggles: boolean) {
     if (this.card) { if ((this.stays -= gap) <= 0) this.close(); return; }
     if (this.left === null || !quiet || (this.kind === 'built-in' && !struggles)) return;

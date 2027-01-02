@@ -3,6 +3,7 @@
 // Whatever is drawn into a picture of its own, such as the backdrop, needs other programs than the same thing on the page (`can`).
 // So as much as possible is built and drawn once behind the loading screen (`rehearse`), what comes later is left out of the picture until it is ready (`wait`), and nothing built is thrown away.
 import * as THREE from 'three';
+import { INK_VALUES } from './ink';
 
 interface Program { usedTimes: number; isReady(): boolean }
 type Drawn = THREE.Object3D & { material: THREE.Material; geometry: THREE.BufferGeometry };
@@ -27,6 +28,8 @@ export class Shaders {
   private readonly elsewhere = new Map<string, { ready: WeakSet<THREE.Material>; waiting: Map<THREE.Material, number> }>();
   /** For whoever measures: how many programs were first drawn in play, and how many things were left out of the last picture. */
   firsts = 0; late = 0;
+  /** The last paints that were new in play, newest last: when, and the names of their own values, which tell whose they are. For the report of a lost picture. */
+  readonly lately: { at: number; paint: string }[] = [];
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
     // Three.js throws a program away together with the last paint that uses it, and the next effect of that kind would have to wait for it again. So that last paint stays.
@@ -62,7 +65,14 @@ export class Shaders {
     }
     return late;
   }
-  private count(material: THREE.Material) { for (const p of this.programs(material)) if (!this.seen.has(p)) { this.seen.add(p); this.firsts++; } }
+  private count(material: THREE.Material) {
+    for (const p of this.programs(material)) if (!this.seen.has(p)) {
+      this.seen.add(p); this.firsts++;
+      const { uniforms } = material as THREE.ShaderMaterial, own = uniforms ? Object.keys(uniforms).filter(name => !(name in INK_VALUES)).slice(0, 5).join('+') : '';
+      this.lately.push({ at: performance.now(), paint: own || material.name || material.type });
+      if (this.lately.length > 6) this.lately.shift();
+    }
+  }
   /** Done once all of these can be drawn there. */
   async whenReady(place: string, things: readonly THREE.Object3D[], camera: THREE.Camera, scene: THREE.Scene, target: THREE.WebGLRenderTarget | null) {
     while (this.missing(place, things, camera, scene, target).size) await new Promise(done => setTimeout(done, 10));
