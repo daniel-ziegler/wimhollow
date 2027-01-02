@@ -9,7 +9,7 @@ export interface Lifted { from: number; count: number }
 /** Something to act out once: a new lock, a move that isn't allowed, a nudge toward the next move, or the crow keeping its slab. */
 export interface Act { what: 'lock' | 'no' | 'hop' | 'mine'; stones: number[]; began: number }
 
-const DEMO_STEPS = 2; // of the first place, whose last step has too many stones to follow. Elsewhere only warm-ups show how they go
+const TAUGHT_STEPS = 2; // of the first place, whose last step is to be found alone. Elsewhere only warm-ups teach
 const IDLE_MS = 14000, LAND_MS = 300, FINISH_MS = 900, NEXT_MS = 1900;
 const SHAKE_MS = 750, BACK_MS = 420, BACK_ALL_MS = 2600; // moves that the crow takes back: after its head shake, one after the other, and all of them within this time
 const CALL_MS = 2600; // how often a whole cairn on top of other stones asks for a slab of its own
@@ -56,8 +56,10 @@ export class Stacking {
   get count() { return this.moves.length; }
   /** How many of the moves stand before the stones were lost, and the way on from there. */
   get lastGood() { const text = `${this.step}/${movesText(this.moves)}`; if (this.good?.text !== text) this.good = { text, found: lastGood(this.board, this.moves) }; return this.good.found; }
-  /** Whether the stones show by themselves how it goes. */
-  private get shows() { return (this.place === 'cairns1' && this.step < DEMO_STEPS) || this.board.warmup === true; }
+  /** Whether these stones teach how it goes, and hint at the next move when nobody touches them. */
+  private get shows() { return (this.place === 'cairns1' && this.step < TAUGHT_STEPS) || this.board.warmup === true; }
+  /** Whether they play their first moves by themselves. Only until somebody has won their first stones, here or anywhere else. */
+  private get demos() { return this.shows && !Object.values(STACKINGS).some(s => s.solved || s.step > 0); }
 
   forget() { this.saved = ''; this.waiting = []; this.plan = []; this.held = this.hover = this.drag = null; this.demo = this.stuck = this.takesBack = this.goesBack = false; this.acts = []; this.moves = []; }
 
@@ -96,7 +98,7 @@ export class Stacking {
     this.step = step; this.moves = moves; this.calm();
     // Solved stays solved, even if its moves were saved under older rules.
     this.shown = this.solved ? { spots: this.board.spots.map(() => []), gone: Array.from({ length: this.board.marks }, (_, i) => i) } : this.stones;
-    this.idleAt = moves.length || !this.shows ? this.now + IDLE_MS : this.now + 1300;
+    this.idleAt = moves.length || !this.demos ? this.now + IDLE_MS : this.now + 1300;
   }
 
   /** Puts everything down and stops what was going on. */
@@ -177,11 +179,11 @@ export class Stacking {
     this.acts = this.acts.filter(a => now - a.began < 1200);
     // The server didn't take a move: go back to what it last said.
     if (this.waiting.some(w => w.until < now)) { const [step, moves] = this.saved.split('/'); this.waiting = []; this.begin(Number(step), readMoves(this.steps[Number(step)]!, moves)); }
-    if (!this.ready || this.held || this.plan.length) { if (!this.near && this.demo) this.endDemo(); if (!this.near || this.held) this.idleAt = Math.max(this.idleAt, now + (this.near ? IDLE_MS : 900)); return; }
+    if (!this.ready || this.held || this.plan.length) { if (!this.near && this.demo) this.endDemo(); if (!this.near || this.held) this.idleAt = Math.max(this.idleAt, now + (this.near || !(this.moves.length || this.demos) ? IDLE_MS : 900)); return; }
     if (now >= this.callAt) { this.callAt = now + CALL_MS; for (const cairn of this.perched) this.act('hop', cairn); }
     if (now < this.idleAt) return;
     this.idleAt = now + IDLE_MS;
-    if (!this.moves.length && this.shows) this.startDemo(); else this.nudge();
+    if (!this.moves.length && this.demos) this.startDemo(); else this.nudge();
   }
 }
 /** One for each place that can have cairns. */
