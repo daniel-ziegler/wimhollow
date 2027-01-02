@@ -3,6 +3,8 @@
 export type Power = 'rush' | 'gather' | 'leap' | 'giant' | 'vanish' | 'banner';
 /** What the Rallying Banner gives besides its usual help. Later that comes from the patches that touch the pendant. */
 export type Cloth = 'plain' | 'damage' | 'healing' | 'fire';
+/** How the cloth looks. Two elements have a look of their own and are no help that somebody picks. */
+export type ClothLook = Cloth | 'shadow' | 'radiance';
 /** swaps: today's pendants become new ones, as the whole game would have it (SWAPS). The pages to try the abilities on leave it out, because there any pendant has the one that is picked. */
 export const POWERS: { on: boolean; swaps: boolean; now: Power; cloth: Cloth } = { on: false, swaps: false, now: 'rush', cloth: 'plain' };
 /** What each of today's pendants becomes for whoever has one, whatever their level. features/pendant-swap.ts does it. */

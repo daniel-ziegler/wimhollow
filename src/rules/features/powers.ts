@@ -1,6 +1,6 @@
 // On trial (rules/powers.ts): what each ability on Shift does. Everyone hears of it, and view/features/powers.ts shows it.
 import type { Adventure, Note } from '../adventure';
-import { BANNER, GATHERING, GROWING, isCloth, isPower, LEAPING, leapTo, POWER_INFO, POWERS, RUSHING, VANISHING, type Cloth, type Power } from '../powers';
+import { BANNER, GATHERING, GROWING, isCloth, isPower, LEAPING, leapTo, POWER_INFO, POWERS, RUSHING, VANISHING, type Cloth, type ClothLook, type Power } from '../powers';
 import { STEP_MS } from '../config';
 import { energyIn, itemInfo, powerIn, type ItemId } from '../items';
 import { NEW, patchOf, readPlaced, type Read } from '../new-board';
@@ -24,7 +24,7 @@ import { boardOf } from './patchwork';
 
 /** What everyone hears. on: it begins, and lasts so many milliseconds (0: until it is used). off: it is over, used: by an attack. pulls: who is on the way to this spot, and where each lands. lands: a leap comes down. mends: the banner heals. */
 export type PowerNews =
-  | { t: 'on'; by: number; power: Power; ms: number; x: number; z: number; dir: number; far?: number; cloth?: Cloth; id?: number }
+  | { t: 'on'; by: number; power: Power; ms: number; x: number; z: number; dir: number; far?: number; cloth?: ClothLook; id?: number }
   | { t: 'off'; by: number; power: Power; used?: true }
   | { t: 'pulls'; by: number; x: number; z: number; ms: number; ends: number; who: [id: number, x: number, z: number][]; boss?: [x: number, z: number] }
   | { t: 'lands'; by: number; x: number; z: number; dir: number; many: number }
@@ -34,7 +34,7 @@ const tell = (adventure: Adventure, news: PowerNews, to?: Player) => { adventure
 const tidy = (n: number) => Math.round(n * 100) / 100;
 
 /** shares: what it hands on from the patches that touch its owner's pendant, which changes with their patchwork for as long as they are there. */
-interface Flag { id: number; by: number; x: number; z: number; until: number; heals: number; cloth: Cloth; /** The help that was picked on the page, whatever the cloth looks like. */ picked: Cloth; shares: Shares }
+interface Flag { id: number; by: number; x: number; z: number; until: number; heals: number; cloth: ClothLook; /** The help that was picked on the page, whatever the cloth looks like. */ picked: Cloth; shares: Shares }
 /** What a banner gives besides its own help. steals: this part of what they do heals them. */
 export interface Shares { readonly gift: Gift; readonly elements: readonly Element[]; readonly steals: number }
 const NOTHING: Shares = { gift: {}, elements: [], steals: 0 };
@@ -52,7 +52,7 @@ function sharesNow(adventure: Adventure, player: Player): Shares {
   return item ? { gift: besideOf(adventure, player, of => of === item, part), elements: buildOf(adventure, player).slots.pendant?.elements ?? [], steals: 0 } : NOTHING;
 }
 /** Which cloth says best what it shares. */
-const clothFor = ({ gift, elements }: Shares): Cloth => (elements.includes('fire') ? 'fire' : gift.heals ? 'healing' : gift.stronger || gift.crits || gift.quicker ? 'damage' : 'plain');
+const clothFor = ({ gift, elements }: Shares): ClothLook => (elements.includes('fire') ? 'fire' : elements.includes('shadow') ? 'shadow' : elements.includes('radiance') ? 'radiance' : gift.heals ? 'healing' : gift.stronger || gift.crits || gift.quicker ? 'damage' : 'plain');
 /** An ability has landed there: once, whatever touches the pendant goes off at that spot. */
 function lands(adventure: Adventure, player: Player, spot: { x: number; z: number }) { sets(adventure, player, spot); used(adventure, player, 'pendant'); }
 /** Whose ability goes off just now, so that it counts as much as its own wait is long. */

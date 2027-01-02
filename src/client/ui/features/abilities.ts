@@ -192,7 +192,7 @@ export const abilities: StartScreen = app => {
     if (power === 'leap') { game.stopPull(); game.hurry(); }
     app.ask('abilities', { press: 'pendant', dir, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(cut && { cut }) });
     powersOf(game).foretold(power, now);
-    app.foretell('powers', { t: 'on', by: game.you, power, ms: 0, x: me.x, z: me.z, dir, own: true });
+    app.foretell('powers', { t: 'on', by: game.you, power, ms: 0, x: me.x, z: me.z, dir, ...(power === 'leap' && { far: to.far }), own: true });
     if (power === 'leap') game.pullAlong(dir, LEAP_STEPS.map(part => part * to.far), true);
     if (power === 'rush') { app.foretell('release', { by: game.you, kind: 'yellow', ms: RUSHING.lasts }); fight.hasten(1 + RUSHING.quicker); }
   };
