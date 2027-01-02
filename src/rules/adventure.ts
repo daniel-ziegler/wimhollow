@@ -291,7 +291,7 @@ export class Adventure {
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
   /** Keeps everyone out of the big creatures and rocks of `land.bodies`, which may just have moved onto them. Whoever moves one calls it, after `setBodies`. */
-  keepAllOut(who: (player: Player) => boolean = () => true) { for (const p of this.players.values()) { if (!who(p)) continue; const at = { x: p.x, z: p.z }; if (this.land.keepOut(at)) this.world.shove(p, at.x, at.z); } }
+  keepAllOut(who: (player: Player) => boolean = () => true) { for (const p of this.players.values()) { if (!who(p)) continue; const at = { x: p.x, z: p.z }; if (this.land.keepOut(at, p)) this.world.shove(p, at.x, at.z); } }
   /** Lets someone be there at once, without waiting for an answer: their browser moves them first and says so (`jump` in client/game.ts). done: hears where they were. */
   mayJump(player: Player, to: { x: number; z: number; story: number }, done: (from: { x: number; z: number; story: number }) => void) { this.world.mayJump(player, to, done); }
   /** Pushes someone this many tiles within the next moment, so that they are seen moving there. */

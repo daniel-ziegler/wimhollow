@@ -50,6 +50,21 @@ export function isInside(at: Spot, { x, z }: Spot): boolean {
   return Math.hypot(right / (INSIDE.wide + 0.2), (down - INSIDE.z) / (INSIDE.deep + 0.2)) < 1;
 }
 
+/** Whether they stand in the middle of its walls or its shut door, where nobody gets by walking. Leaning on them is not it. */
+export const isInWall = (at: Spot, shut: boolean, who: Spot) => wallsOf(at, shut).solids.slice(1).some(s => s.radius > DOOR_THICK && Math.hypot(s.x - who.x, s.z - who.z) < s.radius + 0.05);
+/** Whether the straight way from one place to another goes into the room or out of it anywhere but at the door. */
+export function goesThroughWall(at: Spot, from: Spot, to: Spot): boolean {
+  const inside = isInside(at, from);
+  if (inside === isInside(at, to)) return false;
+  for (let i = 1; i <= 20; i++) {
+    const x = from.x + (to.x - from.x) * i / 20, z = from.z + (to.z - from.z) * i / 20;
+    if (isInside(at, { x, z }) === inside) continue;
+    const dx = x - at.x, dz = z - at.z;
+    return Math.abs(dx * Math.cos(FRONT) - dz * Math.sin(FRONT)) > MOUTH.wide + 0.8 || dx * Math.sin(FRONT) + dz * Math.cos(FRONT) < 0.9;
+  }
+  return false;
+}
+
 /** The puzzle's top reaches this far past its beds. */
 export const PAST = 0.62;
 /** The stone with the sign, in front of the puzzle on the left and turned to the camera: E there wakes the puzzle, and afterwards it says what to do.

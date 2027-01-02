@@ -20,7 +20,7 @@ import { TOKEN } from './skins';
 import { coreOf } from './stone';
 import type { FlameBox } from '../view/flame-box';
 import { clamp } from '../../rules/numbers';
-import { fades, hush, isQuiet } from '../others';
+import { fades, hush, isQuiet, share } from '../others';
 
 type Stance = Parameters<typeof cutting>[3];
 type Moves = Elements['cuts'][number]['moves'];
@@ -368,7 +368,7 @@ export class Coat {
       if (low[1] <= 0) (u.uLow!.value as THREE.Vector3).set(-low[1], -low[0], share); else (u.uLow!.value as THREE.Vector3).set(0, 1, 1);
       u.uSource!.value = FLAME.from; u.uThins!.value = FLAME.thins;
     }
-    for (const w of this.wakes?.all ?? []) { tune(w.mesh.material, e, now); const solid = w.mesh.material.uniforms.uSolid!; solid.value = Math.min(1, solid.value * FLAME.clear); }
+    for (const w of this.wakes?.all ?? []) { tune(w.mesh.material, e, now); const solid = w.mesh.material.uniforms.uSolid!; solid.value = Math.min(1, solid.value * FLAME.clear) * share(); }
     return { x: (this.low.x + this.tip.x) / 2, y: Math.max(0.2, (this.low.y + this.tip.y) / 2), z: (this.low.z + this.tip.z) / 2, wake: this.trail };
   }
   /** How strong the fire is that it leaves in the air now. */
