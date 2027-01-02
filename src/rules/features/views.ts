@@ -33,6 +33,8 @@ export function puzzleGround(adventure: Adventure): { middle: Spot; spots: Spot[
 }
 /** Spots all over the waystones, from their feet to their tips (`horn` in client/view/features/waystones.ts), each on the ground that it hides. waystones.ts asks once they stand. */
 export const waystoneGround = (adventure: Adventure): Puzzle[] => adventure.thingsOf('waystone').map(({ x, z }) => ({ middle: { x, z }, spots: [-0.8, -0.4, 0, 0.4, 0.8].flatMap(a => [0, 0.5, 1, 1.5, 1.8].map(high => beside({ x, z }, a, -high * BEHIND))) }));
+/** Spots all over the great horns of the camps and the board that hangs from each, which shows how hard its camp is (`BOARD` and `callHorn` in client/view/features/isle-shapes.ts). camp-grounds/index.ts asks once they stand. */
+export const hornGround = (adventure: Adventure): Puzzle[] => adventure.thingsOf('landmark').filter(t => t.state.look === 'callhorn').map(({ x, z }) => ({ middle: { x, z }, spots: [-1.5, -1.1, -0.7, -0.35, 0, 0.35, 0.7, 1.1, 1.5].flatMap(a => [0, 0.4, 0.8, 1.2, 1.7, 2.2].map(high => beside({ x, z }, a, 0.5 - high * BEHIND))) }));
 const ruinGround = ({ map }: Land) => smallRuinsOn(map).filter(r => r.x > 0 && r.z > 0).map(({ x, z, wide, deep }) => {
   const spots: Spot[] = [];
   for (let a = -wide; a <= wide; a += 0.5) for (let d = -deep; d <= deep; d += 0.5) if ((a / wide) ** 2 + (d / deep) ** 2 <= 1) spots.push(beside({ x, z }, a, d));
@@ -98,8 +100,21 @@ export const inFrontOf = (adventure: Adventure, puzzle: Puzzle): Scenery[] => ad
 export const insideOf = (adventure: Adventure, puzzle: Puzzle, apart = APART): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && isInside(puzzle, s, apart) && !inHedge(adventure, s));
 /** All that stood in front of the Mender or her yarn, or where they are, also once it was felled. */
 export const beforeMender = (adventure: Adventure): Scenery[] => menderGround(adventure).flatMap(one => adventure.land.map.scenery.filter(s => !isFar(one, s) && (isInFront(one, s) || isInside(one, s, 0.2))));
-/** Whether something that was felled would be in a puzzle or hide one, or a waystone, if it grew back. */
-export const wouldBlock = (adventure: Adventure, s: Scenery): boolean => puzzleGround(adventure).some(puzzle => !isFar(puzzle, s) && (isInside(puzzle, s) || isInFront(puzzle, s))) || [...waystoneGround(adventure), ...menderGround(adventure)].some(stone => !isFar(stone, s) && isInFront(stone, s));
+/** Of a boulder only what reaches well over the board counts: most of them close the ring around a camp. */
+const BOULDER: Cover = { from: 0, to: 0.65, wide: 0.35 };
+const hidesHorn = (horn: Puzzle, s: Scenery) => !isFar(horn, s) && (isInFront(horn, s) || (s.kind === 'rock' && horn.spots.some(spot => covers(BOULDER, s.size, s, spot))));
+/** Takes away what stands or grows in front of the great horns. */
+export function clearHorns(adventure: Adventure) {
+  for (const horn of hornGround(adventure)) {
+    const { x, z } = horn.middle;
+    if (adventure.land.beyond(x, z)) continue;
+    for (const s of adventure.land.map.scenery) if (s.kind !== 'grand' && hidesHorn(horn, s)) adventure.fell(s.id);
+    // Ferns and tall flowers.
+    for (const a of [-1.5, 0, 1.5]) for (const down of [0.5, 1.8]) { const spot = beside({ x, z }, a, down); adventure.clearGround(spot.x, spot.z); }
+  }
+}
+/** Whether something that was felled would be in a puzzle or hide one, a waystone or the great horn of a camp, if it grew back. */
+export const wouldBlock = (adventure: Adventure, s: Scenery): boolean => puzzleGround(adventure).some(puzzle => !isFar(puzzle, s) && (isInside(puzzle, s) || isInFront(puzzle, s))) || [...waystoneGround(adventure), ...menderGround(adventure)].some(stone => !isFar(stone, s) && isInFront(stone, s)) || hornGround(adventure).some(horn => hidesHorn(horn, s));
 
 export function clearViews(adventure: Adventure, all: readonly Puzzle[]) {
   for (const puzzle of all) if (!adventure.land.beyond(puzzle.middle.x, puzzle.middle.z)) {

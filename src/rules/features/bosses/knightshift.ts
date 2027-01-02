@@ -67,7 +67,7 @@ export const WATCH = {
   rows: { first: 2, every: 1, waves: [3, 4, 6], many: 9, apart: 3.8, wide: 1.05, long: 32, hurts: 36, ends: 0.9 },
 
   /** The shield at his target: two blows that push them away, and then its edge comes down. */
-  bashes: { lands: [0.74, 1.4, 2.45], still: 0.3, steps: [1.4, 1.4, 1.2], radius: [3.8, 3.8, 6], arc: [1.15, 1.15, 0.6], hurts: [36, 36, 62], push: [2.2, 2.2, 1], ends: 0.7 },
+  bashes: { lands: [0.74, 1.4, 2.45], still: 0.3, steps: [1.4, 1.4, 1.2], radius: [3.8, 3.8, 5], arc: [1.15, 1.15, 0.6], hurts: [36, 36, 62], push: [2.2, 2.2, 1], ends: 0.7 },
   /** Behind his shield, straight on, and whoever is in the way flies. */
   charges: { aims: 0.95, runs: 0.42, every: 1.75, times: [1, 1, 2], long: 11, wide: 1.35, hurts: 42, ends: 0.7 },
   /** His light burns everything, but not whoever is close to him. Then it goes the other way around. true: close to him is safe. near: how far that reaches. */
@@ -266,7 +266,7 @@ export class Knightshift extends Boss {
   // ---- The shield ----
   private bash(n: number) {
     const { lands, radius, arc, hurts, push } = WATCH.bashes;
-    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: radius[n]!, arc: arc[n]! }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, push[n]!); this.did(`bash${n}`, this, this.facing); if (n < 2) this.bash(n + 1); }, { turns: true, swing: true, shows: false });
+    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: radius[n]!, arc: arc[n]! }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, push[n]!); this.did(`bash${n}`, this, this.facing); if (n < 2) this.bash(n + 1); }, { turns: true, swing: true, shows: n === 2 });
   }
   private burn(inside: boolean, shows: number) {
     const { radius, near, bursts, hurts } = WATCH.closes, at = { x: round(this.x), z: round(this.z) };

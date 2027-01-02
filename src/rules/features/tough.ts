@@ -17,6 +17,8 @@ export const TOUGH = { plates: { most: 3, rests: 300, lasts: 12_000, least: 0.6 
 export interface ToughNews { by: number; plates: number; burrs: number; dares: number; broke?: true }
 
 interface Has { plates: number; /** What those from a friend take off. */ given: number; /** When the last one came. */ came: number; burrs: number; /** Until when the Kerchief gives armor. */ dares: number; /** Where patches help all they touch: until when for each piece of gear that it touches. */ after: Map<WearSlot, number>; /** The dash that `met` is about, and whom it went through. */ dash: number; met: Set<object>; told: string }
+/** Called when a hit breaks a plate of theirs. */
+export const BROKE: ((adventure: Adventure, player: Player) => void)[] = [];
 const all = new WeakMap<Player, Has>();
 const of = (player: Player): Has => all.get(player) ?? all.set(player, { plates: 0, given: 0, came: -Infinity, burrs: 0, dares: 0, after: new Map(), dash: -1, met: new Set(), told: '0 0 0' }).get(player)!;
 /** Tells everyone, but only when something changed. */
@@ -43,6 +45,7 @@ HURTS.push((adventure, player, damage) => {
   if (!part || damage <= 0) return damage;
   if (!--has.plates) has.given = 0;
   tell(adventure, player, true);
+  for (const heard of BROKE) heard(adventure, player);
   return damage * (1 - Math.min(TOUGH.plates.least, part));
 });
 ARMORS.push((adventure, player) => {

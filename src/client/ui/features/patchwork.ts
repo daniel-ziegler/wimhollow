@@ -15,7 +15,7 @@ import { colorOfKind, nameOfKind, whereIn } from '../kind-text';
 
 import { aside, row, type Tone } from '../rows';
 import { TOUCH } from '../../../rules/patch-touch';
-import { touchHere, touchingGear } from '../touch-text';
+import { nameHere, touchHere, touchingGear } from '../touch-text';
 import { gainsOf } from '../gains';
 import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
@@ -44,6 +44,7 @@ import { SPIRIT, type Energy } from '../../../rules/spirit';
 import { WITH_PENDANT } from '../../../rules/teaches';
 import { spiritOf } from '../../spirit';
 import { batteryOf, batteryOver, cellBack, isCell, isSip, sipBack } from './patchwork-battery';
+import { TANK } from '../../../rules/tank-trial';
 import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { leadCard } from './lead-card';
@@ -198,7 +199,8 @@ function levelMark(cells: readonly Cell[], level: number, element: Kind, top: bo
 }
 /** The order in which chains go off, above the light and the arrows. */
 function chainNumbers(pieces: readonly Placed[], does: Working): string {
-  const orders = does.chains.length ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
+  // On the pages for the tank the card beside it shows the order, with pictures.
+  const orders = does.chains.length && !TANK.on ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
   return orders && `<g class="runs-over">${orders}</g>`;
 }
 /** A patch that uses energy and isn't connected: a drop with nothing in it. */
@@ -368,7 +370,7 @@ export const patchwork: StartScreen = app => {
     const placed = board.pieces[id];
     // One that waits beside the board says what it would add to those that are on it.
     if (placed?.item !== item) { const next = likeOf(item) === 'cloth' ? nextHeart(board, work(board)) : ''; return next ? `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>${patchLines(item).replace(likeLine(item), '')}${next}${likeLine(item)}</div>` : null; }
-    const named = (o: number) => ITEMS[board.pieces[o]!.item].name, all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
+    const named = (o: number) => ITEMS[board.pieces[o]!.item].name, all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${nameHere(board, id, work(board))}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
     // How many of its patches are there, as the last of what it always has.
     if (slot) { const core = work(board).cores[slot], room = core?.placed === id && !spotsIn(item) && !TOUCH.on ? `<div><dt>${PATCHES}</dt><dd>${core.used} of ${core.links}</dd></div>` : '', withRoom = (table: string) => (!room ? table : table ? table.replace(/<\/dl>$/, `${room}</dl>`) : `<dl class="stats">${room}</dl>`);
       const piece = buildFrom(board, game.worn).slots[slot]!; const facts = (sumOf(board).slots.find(s => s.slot === slot)?.facts ?? []).filter(f => slot !== 'weapon' || !IN_STRIP.includes(f.sort) || f.changed), more = touchingGear(board, id, work(board)) ?? `${gearLines(all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet), piece)}${triggers(all, id, item, named)}${chainsOn(board).filter(c => c.by === slot).map(c => chainRow(c)).join('')}`;
@@ -796,7 +798,7 @@ export const patchwork: StartScreen = app => {
     const makesRoom = preview?.ok ? preview.swap ?? preview.pushes : undefined, lands = (p: Placed) => !!makesRoom?.moves.some(m => m.to.item === p.item && m.to.x === p.x && m.to.y === p.y);
     const battery = TOUCH.on ? null : batteryOf(shown.pieces, does_), charged = new Set(battery?.pieces), hollow = new Set(battery?.empty);
     if (battery) energy = battery.kind;
-    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${h?.what === 'group' && mine(p) ? '' : halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : isWire(p.item) ? wireOn(shown.pieces, does_.flows, id, Q) : isSip(p.item) ? sipBack(cellsOf(p), energy) : back(p.item, cellsOf(p), helps(p, id)) + loop(p.item, cellsOf(p), Q)}${mine(p) && h?.what !== 'group' && !isWire(p.item) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${isWire(p.item) ? '' : veil(cellsOf(p))}</g>`);
+    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${nameHere(shown, id, does_)}">${h?.what === 'group' && mine(p) ? '' : halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : isWire(p.item) ? wireOn(shown.pieces, does_.flows, id, Q) : isSip(p.item) ? sipBack(cellsOf(p), energy) : back(p.item, cellsOf(p), helps(p, id)) + loop(p.item, cellsOf(p), Q)}${mine(p) && h?.what !== 'group' && !isWire(p.item) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${isWire(p.item) ? '' : veil(cellsOf(p))}</g>`);
     // What is held lies on top, and below it whatever makes room for it slides out.
     const pieces = makesRoom ? [...drawn.filter((_, id) => !mine(shown.pieces[id]!)), `<g>${fliers(makesRoom, asItLies)}</g>`, ...drawn.filter((_, id) => mine(shown.pieces[id]!))] : drawn;
     /** How many patches do nothing. */

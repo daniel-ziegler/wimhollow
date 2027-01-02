@@ -71,6 +71,8 @@
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
     "balance:stuns": "node scripts/balance/run.mjs --stuns",
     "balance:elites": "node scripts/balance/run.mjs --elites",
+    "balance:finishers": "node scripts/balance/run.mjs --finishers",
+    "balance:finisher-patches": "node scripts/balance/run.mjs --finisher-patches",
     "notes": "node scripts/notes.mjs",
     "lab:waiting": "NODE_USE_ENV_PROXY=1 node scripts/lab/waiting.mjs",
     "lab:opens": "node scripts/lab/opens.mjs",

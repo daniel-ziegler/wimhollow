@@ -175,6 +175,8 @@ export interface Den extends Spot {
   readonly stays?: true;
 }
 
+/** For kinds that live nowhere by themselves and only where a homeland puts them, such as the Snare imp. */
+const PLACED: Habit = { share: 0, group: [1], nearest: 0 };
 
 export class Dens {
   readonly all: Den[] = [];
@@ -183,7 +185,9 @@ export class Dens {
   private readonly trees = new Map<string, Spot[]>();
 
   /** Whether it is too close to those who guard a puzzle. */
-  private byPost(at: Spot) { return this.all.some(d => d.post && far(d, at) < POST.room); }
+  private byPost(at: Spot) { return this.posts.some(d => far(d, at) < POST.room); }
+  /** Those of `all` who guard a puzzle. Tens of thousands of spots are compared with them. */
+  private readonly posts: Den[] = [];
 
   /** What is left to plan. A world that starts does it over a hundred steps or so, because at once it would stand still for seconds online. */
   private planning: Generator<void> | null;
@@ -275,7 +279,7 @@ export class Dens {
     const made = this.made();
     const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
     if (places) { this.planAreas(places.regions); yield; this.planCountries(); yield; }
-    const offAreas = (at: Spot) => !this.byPost(at) && !map.countries?.some(c => insideOf(c, at.x, at.z) > -COUNTRY.off || LOOSE.some(l => far(l, at) < COUNTRY.loose)) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
+    const offAreas = (at: Spot) => !map.countries?.some(c => insideOf(c, at.x, at.z) > -COUNTRY.off) && !(map.countries && LOOSE.some(l => far(l, at) < COUNTRY.loose)) && !this.byPost(at) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
     // Most darts end here, tens of thousands of them, so this only looks at the homes around, and does without Math.hypot, which is slow.
     const wide = Math.max(apart, apartInHollow), row = Math.ceil(map.size / wide) + 4, homes = new Map<number, typeof spots>(), cell = (at: Spot) => (Math.floor(at.z / wide) + 2) * row + Math.floor(at.x / wide) + 2;
@@ -326,7 +330,8 @@ export class Dens {
   private *planPosts(): Generator<void> {
     const { land } = this.adventure, made = this.made(), isUp = (at: Spot) => !!climbAt(land.map, at.x, at.z), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
     const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at, true) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made, true));
-    for (const post of posts) this.all.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
+    for (const post of posts) this.posts.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
+    this.all.push(...this.posts);
   }
   /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */
   private *planRares(): Generator<void> {
@@ -420,7 +425,7 @@ export class Dens {
     const { from, to } = MOUNTAIN, share = (to.v - onMountain(at.x, at.z).v) / (to.v - from.v);
     return kinds[Math.max(0, Math.min(kinds.length - 1, Math.floor(share * kinds.length)))]!;
   }
-  private habit(den: Pick<Den, 'kind' | 'inHollow' | 'onMountain'>): Habit { const own = kindOf(den); return (den.onMountain ? own.mountain : den.inHollow ? own.hollow : own.forest) ?? (own.forest ?? own.hollow ?? own.mountain)!; }
+  private habit(den: Pick<Den, 'kind' | 'inHollow' | 'onMountain'>): Habit { const own = kindOf(den); return (den.onMountain ? own.mountain : den.inHollow ? own.hollow : own.forest) ?? own.forest ?? own.hollow ?? own.mountain ?? PLACED; }
 
   /** Whether a kind could have a home here, next to those that are there already. */
   private suits(kind: ImpKind, at: Spot, inHollow: boolean): boolean {

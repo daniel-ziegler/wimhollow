@@ -1,18 +1,19 @@
-// Someone's first weapon (rules/first-role.ts). When the step of the first trail begins where they make it, they look at all three and take one. Everyone in a group does so by themselves.
-// What they take is what their goal asks for, and nothing else hangs on it: they know all three recipes, making any of them ends the step, and a world or a browser that closes meanwhile only asks again. So nobody can end up without a weapon.
+// Someone's first weapon (rules/first-role.ts). At the step of the first trail where they make it, their workbench shows all three, and the one they take is crafted right there. Everyone in a group does so by themselves.
+// They know all three recipes, and making any of them in whatever way ends the step. Until then the workbench shows the choice each time, so nobody can end up without a weapon.
 // The Seamantis then leaves them the patch that goes with the weapon in their hands, and the first time they wear another of the three, its patch comes too.
 import type { Adventure, Note } from '../adventure';
 import { gearFor, isRole, ROLE_IDS, ROLES, roleWith, type Role } from '../first-role';
 import type { ItemId, RecipeId } from '../items';
 import { FIRST_ARMS, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
+import { craft } from './crafting';
 import { hasMade, madeNote } from './did';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { ownStep } from './guide-steps';
 
-/** asks: to one person, whether they still have to take one. roles: to everyone, who took what, by the numbers of those who are here. came: to one person, the patch that came because they wear this for the first time. */
-export type RoleNews = { asks: boolean } | { roles: Record<number, Role> } | { came: Role };
+/** asks: to one person, whether their workbench shows the choice. made: to one person, how crafting the one they took went, null when it didn't work. roles: to everyone, who took what, by the numbers of those who are here. came: to one person, the patch that came because they wear this for the first time. */
+export type RoleNews = { asks: boolean } | { made: Role | null } | { roles: Record<number, Role> } | { came: Role };
 /** Saved by each person's key: what they took. In worlds from before it can also be 'offered'. Never rename it. */
 const note = (key: string) => `first-role:${key}`;
 /** Saved by each person's key: whose patches they have had. It begins with what the Seamantis leaves them, so nothing comes to whoever beat her before there was such a patch. Never rename it. */
@@ -22,8 +23,8 @@ const LOOKS = 500, looked = new WeakMap<Adventure, number>(), told = new WeakMap
 export const roleTaken = (adventure: Adventure, player: Player): Role | null => { const saved = adventure.recall(note(adventure.key(player))); return isRole(saved) ? saved : null; };
 const patchesOf = (adventure: Adventure, player: Player): Role[] | null => { const saved: unknown = adventure.recall(patchNote(adventure.key(player))); return Array.isArray(saved) ? saved.filter(isRole) : null; };
 
-/** Whether somebody is at the moment of their first weapon: they know all three, have made none and haven't said which. */
-const asks = (adventure: Adventure, player: Player): boolean => adventure.intro && ownStep(adventure, player) === 'sword' && !roleTaken(adventure, player) && FIRST_ARMS.every(arm => adventure.hasLearned(player, arm) && !hasMade(adventure, player, arm) && !adventure.bag(player)[arm]);
+/** Whether somebody is at the moment of their first weapon: they know all three and have made none. */
+const asks = (adventure: Adventure, player: Player): boolean => adventure.intro && ownStep(adventure, player) === 'sword' && FIRST_ARMS.every(arm => adventure.hasLearned(player, arm) && !hasMade(adventure, player, arm) && !adventure.bag(player)[arm]);
 function tell(adventure: Adventure, player: Player) {
   const now = asks(adventure, player);
   if ((told.get(player) ?? false) === now) return;
@@ -66,9 +67,12 @@ export const firstRole: Feature = {
     looked.set(adventure, adventure.now);
     for (const player of adventure.players.values()) { tell(adventure, player); bringNext(adventure, player); }
   },
-  /** { choose }: what they take. */
+  /** { choose }: what they take, which is crafted at once, if they are at a workbench and have what it needs. */
   ask(adventure, player, { choose }) {
     if (!isRole(choose) || !asks(adventure, player)) return;
+    const made = craft(adventure, player, ROLES[choose].item, 1);
+    adventure.news('firstRole', { made: made ? choose : null }, player);
+    if (!made) return;
     adventure.remember(note(adventure.key(player)), choose);
     tell(adventure, player); tellRoles(adventure);
   },

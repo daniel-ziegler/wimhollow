@@ -20,6 +20,10 @@ const FILLS: Readonly<Record<Letters, readonly string[]>> = {
 const LINE = 0.12, FOOT = 0.03, INKS: Readonly<Record<Letters, string>> = {
   swing: '#4a3326', strong: '#5a3413', ability: '#5f3310', heal: '#1f4a2a', fire: '#5e2414', lightning: '#1f4060', shadow: '#2e1650', radiance: '#5c4212', life: '#24451f', wind: '#1f4a46', patch: '#5e2142', simmer: '#56122c', food: '#4c2f1a',
 };
+/** What was hard to notice beside the golden ones is brighter since round 12: your usual blows are white and not cream, and shadow, patches and the pot have lighter colors. `even` off brings back those before, to compare. */
+export const BRIGHT = { even: true };
+const FILLS_NOW: Partial<typeof FILLS> = { swing: ['#fffdf4'], shadow: ['#a45cf2', '#e3b8ff'], patch: ['#ffb3d2'], simmer: ['#f0557f', '#ffa0b2'] }, INKS_NOW: Partial<typeof INKS> = { swing: '#35241c', shadow: '#2a1150' };
+const fillsOf = (as: Letters) => (BRIGHT.even ? FILLS_NOW[as] : undefined) ?? FILLS[as], inkOf = (as: Letters) => (BRIGHT.even ? INKS_NOW[as] : undefined) ?? INKS[as];
 const kept = new Map<string, Drawn>();
 let ready = false;
 void document.fonts?.load(FONT, '0123456789').then(() => { ready = true; kept.clear(); }, () => { ready = true; });
@@ -35,7 +39,7 @@ function edges(ink: CanvasRenderingContext2D, w: number, h: number) {
 /** Whether the font is there. What is drawn before is drawn again. */
 export const lettersReady = () => ready;
 export function lettersFor(text: string, as: Letters): Drawn {
-  const key = `${as} ${text}`, had = kept.get(key);
+  const key = `${BRIGHT.even} ${as} ${text}`, had = kept.get(key);
   if (had) return had;
   if (kept.size > KEPT) kept.clear();
   const drawn = draw(text, as);
@@ -77,7 +81,7 @@ function draw(text: string, as: Letters): Drawn {
     if (as === 'radiance') { const cx = w / 2, cy = base - EM * 0.36, rx = long / 2 + EM * 0.1, ry = EM * 0.5; g.lineWidth = EM * 0.075; for (const a of [-2.3, -1.57, -0.84]) { const c = Math.cos(a), s = Math.sin(a); g.beginPath(); g.moveTo(cx + c * rx, cy + s * ry); g.lineTo(cx + c * (rx + EM * 0.09), cy + s * (ry + EM * 0.09)); g.stroke(); } }
     if (as === 'wind') { g.globalCompositeOperation = 'destination-out'; g.lineWidth = EM * 0.045; for (const [y, from, till] of [[0.5, -0.1, 0.62], [0.24, 0.3, 1.1]] as const) { g.beginPath(); g.moveTo(PAD + from * long, base - y * EM); g.lineTo(PAD + till * long, base - y * EM); g.stroke(); } }
     // Its colors, one flat step over the other.
-    const paint = canvas(w, h), p = paint.getContext('2d')!, fills = FILLS[as], from = base + EM * 0.08, step = EM * 0.86 / fills.length;
+    const paint = canvas(w, h), p = paint.getContext('2d')!, fills = fillsOf(as), from = base + EM * 0.08, step = EM * 0.86 / fills.length;
     p.drawImage(grown, 0, 0); p.globalCompositeOperation = 'source-in'; p.fillStyle = fills[0]!; p.fillRect(0, 0, w, h); p.globalCompositeOperation = 'source-atop';
     fills.slice(1).forEach((fill, i) => {
       const y = from - step * (i + 1), wave = as === 'fire' ? EM * 0.09 : as === 'shadow' || as === 'simmer' ? EM * 0.05 : 0;
@@ -86,11 +90,11 @@ function draw(text: string, as: Letters): Drawn {
       p.lineTo(w, 0); p.fill();
     });
     // The seam of a patch, close to its edge.
-    if (as === 'patch') { p.font = FONT; p.strokeStyle = '#8f2f5f'; p.lineWidth = EM * 0.035; p.setLineDash([EM * 0.085, EM * 0.07]); p.lineCap = 'butt'; const small = 0.86; for (const [i, c] of [...text].entries()) { p.save(); p.translate(PAD + p.measureText(text.slice(0, i)).width + p.measureText(c).width / 2, base - EM * 0.35); p.scale(small, small); p.strokeText(c, -p.measureText(c).width / 2, EM * 0.35); p.restore(); } }
+    if (as === 'patch') { p.font = FONT; p.strokeStyle = BRIGHT.even ? '#e07bab' : '#8f2f5f'; p.lineWidth = EM * 0.035; p.setLineDash([EM * 0.085, EM * 0.07]); p.lineCap = 'butt'; const small = 0.86; for (const [i, c] of [...text].entries()) { p.save(); p.translate(PAD + p.measureText(text.slice(0, i)).width + p.measureText(c).width / 2, base - EM * 0.35); p.scale(small, small); p.strokeText(c, -p.measureText(c).width / 2, EM * 0.35); p.restore(); } }
 
     const whole = canvas(w, h), o = whole.getContext('2d')!, line = EM * LINE / 2;
     // A line of ink around all of it, a little thicker below: the shape itself in that color, moved around in a circle.
-    const ink = canvas(w, h), k = ink.getContext('2d')!; k.drawImage(grown, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = INKS[as]; k.fillRect(0, 0, w, h);
+    const ink = canvas(w, h), k = ink.getContext('2d')!; k.drawImage(grown, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = inkOf(as); k.fillRect(0, 0, w, h);
     for (let a = 0; a < 16; a++) o.drawImage(ink, Math.cos(a * Math.PI / 8) * line, Math.sin(a * Math.PI / 8) * line);
     for (let a = 1; a < 8; a++) o.drawImage(ink, Math.cos(a * Math.PI / 8) * line, Math.sin(a * Math.PI / 8) * line + EM * FOOT);
     o.drawImage(paint, 0, 0);

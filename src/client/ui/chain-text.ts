@@ -14,7 +14,7 @@ export interface Step { from: number[]; text: string }
 /** by: the gear that starts it, or null if the fight does, such as an enemy that is defeated. from: every patch that it starts at. */
 export interface Chain { starts: string; /** The patches that it goes to first, by name. */ first: string; by: WearSlot | null; from: number[]; steps: Step[]; /** How the fight starts it, if a patch waits for that. */ how?: NonNullable<Link['starts']> }
 
-const STARTS: Record<NonNullable<Link['starts']>, string> = { hits: labelOf({ when: { nth: CHAIN.hits }, does: { k: 'uses' } }), kills: WHENS.kill, hurt: WHENS.hurt };
+const STARTS: Record<NonNullable<Link['starts']>, string> = { hits: labelOf({ when: { nth: CHAIN.hits }, does: { k: 'uses' } }), kills: WHENS.kill, hurt: WHENS.hurt, breaks: 'When a plate breaks' };
 /** What people do with a piece of gear that triggers the patches in front of it: "Dash", "Right Click or Finisher". */
 export function startOf(item: ItemId): string {
   const slot = wearOf(item);
@@ -73,7 +73,7 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
 }
 
 /** The steps, numbered if there is more than one. each: what goes into the tag of each step. */
-export const stepsList = ({ steps }: Chain, each: (step: Step) => string = () => '') => `<ol class="steps ${steps.length > 1 ? '' : 'one'}">${steps.map(s => `<li ${each(s)}>${upper(s.text)}</li>`).join('')}</ol>`;
+export const stepsList = ({ steps }: Chain, each: (step: Step) => string = () => '', mark: (step: Step) => string = () => '') => `<ol class="steps ${steps.length > 1 ? '' : 'one'}">${steps.map(s => `<li ${each(s)}>${mark(s)}${upper(s.text)}</li>`).join('')}</ol>`;
 /** For tooltips. to: what it goes to first, if that isn't what starts it. The short version leaves long steps out, see briefCard in brief.ts. */
 export const chainRow = (chain: Chain, to = chain.first) => `${row('sets', chain.starts, `triggers ${to}`)}${stepsList(chain)}`;
 

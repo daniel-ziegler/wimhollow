@@ -36,16 +36,14 @@ function without(shape: Poly, other: Poly): Poly[] {
 const size = (p: Poly) => Math.abs(p.reduce((sum, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]!; return sum + x * b - a * y; }, 0)) / 2;
 const holds = (p: Poly, [x, y]: P) => p.every((a, i) => { const b = p[(i + 1) % p.length]!; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0; });
 
-interface Lane { from: P; to: P; way: P; /** Its edges at both sides of the line from one end to the other. */ low: number; high: number; platform: boolean; shape: Poly; seams: [P, P][]; /** Which of its two ends lie on land, with nothing after them. */ ashore: boolean[]; /** It leads to the foot of stairs. */ landing: boolean }
+interface Lane { from: P; to: P; way: P; /** Its edges at both sides of the line from one end to the other. */ low: number; high: number; platform: boolean; shape: Poly; seams: [P, P][]; /** Which of its two ends lie on land, with nothing after them. */ ashore: boolean[]; /** It lies at the foot of stairs. */ landing: boolean; /** For a walk to the foot of stairs: it ends this far up. */ below: number | null }
 const spotOn = ({ from, way }: Pick<Lane, 'from' | 'way'>, along: number, side: number): P => [from[0] + way[0] * along - way[1] * side, from[1] + way[1] * along + way[0] * side];
 const longOf = ({ from, to }: Lane) => Math.hypot(to[0] - from[0], to[1] - from[1]);
 
-/** A walk to the foot of stairs, which are square to the screen: it widens until it is as wide as they are, and ends in a straight line below their last step. */
-function landingAt(l: Lane, [r, u]: P) {
-  const from = l.from, half = 1.62, below = u - 0.04;
-  l.to = [r, below - 0.3]; l.landing = true;
-  const long = Math.hypot(l.to[0] - from[0], l.to[1] - from[1]); l.way = [(l.to[0] - from[0]) / long, (l.to[1] - from[1]) / long];
-  l.shape = [spotOn(l, -0.6, -1.0), [r + half - 0.5, below - 0.75], [r + half, below - 0.5], [r + half, below], [r - half, below], spotOn(l, -0.6, 1.3)];
+/** The boards right below the last step of stairs, which are square to the screen: a little wider than they are, with planks that run on from them. It lies on the shore, so its right end is open. */
+function landingAt([r, u]: P): Lane {
+  const half = 1.8, deep = 0.6, top = u - 0.04, from: P = [r - half - 0.45, top - deep], to: P = [r + half, top - deep];
+  return { from, to, way: [1, 0], low: -deep, high: deep, platform: true, shape: [], seams: [], ashore: [false, false], landing: true, below: null };
 }
 
 /** Which lanes there are, the platforms first. */
@@ -56,15 +54,16 @@ function lanesOf(boards: readonly (readonly [number, number, number, number])[],
     // Beside one that is there already, with the same ends: both are one platform.
     const beside = lanes.find(l => Math.abs(l.way[0] * way[1] - l.way[1] * way[0]) < 0.02 && [[a, b], [c, d]].every(([x, y], i) => { const end = i ? longOf(l) : 0; return Math.abs((x! - l.from[0]) * l.way[0] + (y! - l.from[1]) * l.way[1] - end) < 0.3; }) && (() => { const s = (a - l.from[0]) * -l.way[1] + (b - l.from[1]) * l.way[0]; return s < l.high + 1.8 && s > l.low - 1.8; })());
     if (beside) { const s = (a - beside.from[0]) * -beside.way[1] + (b - beside.from[1]) * beside.way[0]; beside.low = Math.min(beside.low, s - DECK.half); beside.high = Math.max(beside.high, s + DECK.half); beside.platform = true; continue; }
-    lanes.push({ from: [a, b], to: [c, d], way, low: -DECK.half, high: DECK.half, platform: false, shape: [], seams: [], ashore: [false, false], landing: false });
+    lanes.push({ from: [a, b], to: [c, d], way, low: -DECK.half, high: DECK.half, platform: false, shape: [], seams: [], ashore: [false, false], landing: false, below: null });
   }
+  if (foot) for (const l of lanes) if (!l.platform && Math.hypot(l.to[0] - foot[0], l.to[1] - foot[1]) < 4.2) { l.below = foot[1] - 0.04; lanes.push(landingAt(foot)); break; }
   lanes.sort((a, b) => Number(b.platform) - Number(a.platform));
   const plain = (l: Lane, before: number, after: number): Poly => [spotOn(l, -before, l.low), spotOn(l, longOf(l) + after, l.low), spotOn(l, longOf(l) + after, l.high), spotOn(l, -before, l.high)];
   for (const l of lanes) l.shape = plain(l, 0, 0);
   const first = lanes.map(l => l.shape);
   lanes.forEach((l, i) => {
     if (l.platform) return;
-    if (foot && Math.hypot(l.to[0] - foot[0], l.to[1] - foot[1]) < 4.2) { landingAt(l, foot); return; }
+    if (l.below !== null) { l.shape = cutBy(plain(l, DECK.reach, 0), [1, l.below], [0, l.below]); return; }
     const cuts: [P, P][] = [], more = [l.from, l.to].map((end, e) => {
       const next = lanes.find((o, k) => k !== i && !o.platform && [o.from, o.to].some(p => Math.hypot(p[0] - end[0], p[1] - end[1]) < 0.3));
       if (next) {
@@ -109,7 +108,7 @@ export function deck(id: IsleId, /** The foot of the stairs that one of them lea
     for (let n = 0; n < rows; n++) {
       const at = -DECK.reach + n * step, from = Math.max(-DECK.reach, at);
       // A platform is too wide for one plank, so there are several one after the other, whose ends don't lie in one line.
-      const joints = l.platform ? [l.low, ...(n % 2 ? [0.36, 0.72] : [0.28, 0.6]).map((k, j) => l.low + wide * (k + 0.03 * Math.sin(n * 1.7 + j))), l.high] : [l.low, l.high];
+      const joints = l.platform && wide > 3 ? [l.low, ...(n % 2 ? [0.36, 0.72] : [0.28, 0.6]).map((k, j) => l.low + wide * (k + 0.03 * Math.sin(n * 1.7 + j))), l.high] : [l.low, l.high];
       for (let j = 0; j + 1 < joints.length; j++) {
         const a = joints[j]! + (j ? DECK.gap / 2 : 0), b = joints[j + 1]! - (j + 2 < joints.length ? DECK.gap / 2 : 0);
         // The last planks on land are of uneven length, as if laid one by one.
@@ -124,7 +123,7 @@ export function deck(id: IsleId, /** The foot of the stairs that one of them lea
     const others = lanes.filter(o => o !== l).map(o => o.shape), edges = l.shape.map((a, k): [P, P] => [a, l.shape[(k + 1) % l.shape.length]!]);
     for (const [a, b] of edges) {
       const long = Math.hypot(b[0] - a[0], b[1] - a[1]), way: P = [(b[0] - a[0]) / long, (b[1] - a[1]) / long], spot = (t: number, out: number): P => [a[0] + way[0] * t + way[1] * out, a[1] + way[1] * t - way[0] * out], many = Math.max(1, Math.round(long / 0.1));
-      const goesOn = (t: number) => others.some(o => holds(o, spot(t, 0.14))), end = !l.platform && Math.abs(way[0] * l.way[0] + way[1] * l.way[1]) < 0.9;
+      const goesOn = (t: number) => others.some(o => holds(o, spot(t, 0.14))), end = !l.platform && l.below === null && Math.abs(way[0] * l.way[0] + way[1] * l.way[1]) < 0.9;
       if (l.seams.some(([p, q]) => [p, q].every(s => Math.abs((s[0] - a[0]) * way[1] - (s[1] - a[1]) * way[0]) < 0.05))) continue;
       for (let n = 0, start = 0; n < many; n++) {
         const here = goesOn((n + 0.5) / many * long);
@@ -134,6 +133,7 @@ export function deck(id: IsleId, /** The foot of the stairs that one of them lea
         // A walk ends on land, where nothing stands in the way. Under another one it has no edge.
         if (to - from < 0.25 || before.some(o => holds(o, spot((from + to) / 2, -0.05)))) continue;
         if (l.landing && way[0] < -0.99) continue; // the last step of the stairs is here
+        if (l.landing && Math.abs(way[0]) < 0.01) { if (way[1] > 0) { post(spot(from, -DECK.inset)); post(spot(to, -DECK.inset)); } continue; }
         if (end) { post(spot(from, -DECK.inset)); post(spot(to, -DECK.inset)); continue; }
         beam(spot(from, -DECK.inset), spot(to, -DECK.inset), 0.12, 0.09, DECK.high + 0.075, woods[1]);
         const between = Math.max(1, Math.round((to - from) / DECK.postEvery));

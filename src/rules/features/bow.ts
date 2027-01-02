@@ -12,6 +12,7 @@ import type { Pull } from './gather';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { wrap, type Imp } from './imps';
+import { isLarge, kindOf } from './kinds';
 import { round } from '../numbers';
 import { dealsAs } from './sources';
 
@@ -49,7 +50,7 @@ const LAST = WEAPONS.willow_bow.moves.length - 1;
 /** The Rose Quartz Crossbow. last: which move is the huge bolt. wide: how far it bursts, in tiles, and part: how much of its damage that does to the others. */
 export const HUGE = { last: WEAPONS.emberwood_crossbow.moves.length - 1, wide: 2, part: 0.8 };
 
-type Enemy = Imp | Foe;
+export type Enemy = Imp | Foe;
 export type BowNews =
   /** far: where each comes down. lies: how long it stays there. n: arrows in this shot. */
   | { t: 'shot'; by: number; arrows: readonly (readonly [id: number, x: number, z: number, dir: number, far: number])[]; lies: number; kind: 'quick' | 'fan' | 'twin' | 'ray'; element: Element | null; /** The Wooden Bow's one big arrow. */ heavy?: true; /** How many enemies each goes through. */ through?: number }
@@ -149,10 +150,10 @@ function greatly(adventure: Adventure, a: Arrow) {
   const far = Math.hypot(a.x - a.by.x, a.z - a.by.z);
   for (const who of enemiesNear(adventure, a, BOW.heavy.wide)) if (!a.hit.has(who) && alive(adventure, who) && minds(who, far)) strike(adventure, a, who);
 }
-/** Everyone beside the way of such an arrow, from where it left to where it ended. */
+/** Everyone beside the way of such an arrow, from where it left to where it ended. Of a large one a part of its body is enough. */
 export function besideWay(adventure: Adventure, { x, z, dir, far }: { x: number; z: number; dir: number; far: number }, wide: number): Enemy[] {
   const sin = Math.sin(dir), cos = Math.cos(dir), on = (o: Enemy) => (o.x - x) * sin + (o.z - z) * cos;
-  return enemiesNear(adventure, { x: x + sin * far / 2, z: z + cos * far / 2 }, far / 2 + wide).filter(o => alive(adventure, o) && on(o) > 0 && on(o) < far + 0.5 && Math.abs((o.x - x) * cos - (o.z - z) * sin) <= wide && minds(o, on(o)));
+  return enemiesNear(adventure, { x: x + sin * far / 2, z: z + cos * far / 2 }, far / 2 + wide).filter(o => alive(adventure, o) && on(o) > 0 && on(o) < far + 0.5 && Math.abs((o.x - x) * cos - (o.z - z) * sin) <= wide + ('kind' in o && isLarge(o) ? kindOf(o).target : 0) && minds(o, on(o)));
 }
 /** The roots of such an arrow drag somebody along. Whom the arrow hit already stands on its way, and isn't hurt again. */
 export const drag = (adventure: Adventure, a: Arrow, who: Enemy, pulls: Pull) => { if (alive(adventure, who) && !a.hit.has(who)) strike(adventure, a, who, pulls); };

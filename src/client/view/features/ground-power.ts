@@ -77,14 +77,18 @@ function curtain(mark: Mark) {
   edgeOf(mark).forEach(([x, z], i, all) => { const was = all[i - 1]; if (was) gone += Math.hypot(x - was[0], z - was[1]); at.push(x, 0, z, x, 1, z); uv.push(gone, 0, gone, 1); if (i) { const a = i * 2; index.push(a - 2, a - 1, a, a - 1, a + 1, a); } });
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
 }
-interface Coming { group: THREE.Group; ground: THREE.ShaderMaterial; light: THREE.ShaderMaterial; rises: THREE.Mesh; age: number; lands: number; off: number }
+interface Coming { group: THREE.Group; ground: THREE.ShaderMaterial; light: THREE.ShaderMaterial; rises: THREE.Mesh; age: number; lands: number; off: number; fades: number; strong: number; /** Turns along with him until it hits. */ turns: Mark | null }
 const FADES = 0.2, /** How high the light is when it hits, in tiles. */ HIGH = 1.15;
 
 export class GroundPower {
   readonly group = new THREE.Group();
   readonly all = new Map<number, Coming>();
 
-  add(id: number, mark: Mark, lands: number, power: Power) {
+  private next = -1;
+
+  /** A slam that gave no warning on the ground: the ground breaks open in exactly what it hits, all at once, and goes out again. */
+  hits(mark: Mark, power: Power, fades: number, /** How bright, up to 1. Quick swings get less than a slam. */ strong: number) { const id = this.next--; this.add(id, mark, 0.001, power); const c = this.all.get(id)!; c.age = 1; c.off = 0; c.fades = fades; c.strong = strong; }
+  add(id: number, mark: Mark, lands: number, power: Power, turns = false) {
     const group = new THREE.Group(), colors = Object.fromEntries(Object.entries(PAINTS[power]).map(([name, c]) => [`u${name[0]!.toUpperCase()}${name.slice(1)}`, { value: new THREE.Color(c) }]));
     const shape = mark.shape === 'lane' || mark.shape === 'wedge' ? mark.shape : 'round', long = mark.shape === 'lane' ? mark.long : 0, radius = mark.shape === 'lane' ? 0 : mark.radius;
     const clock = { uShare: { value: 0 }, uShow: { value: 0 }, uAge: { value: 0 } };
@@ -98,17 +102,19 @@ export class GroundPower {
     const light = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fragmentShader: RISES, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', uniforms: { ...clock, uWarm: colors.uWarm!, uHot: colors.uLine! } });
     const rises = new THREE.Mesh(curtain(mark), light); rises.frustumCulled = false;
     group.add(flat, rises); group.position.set(mark.x, 0.05, mark.z); if ('way' in mark) group.rotation.y = mark.way;
-    this.group.add(group); this.all.set(id, { group, ground, light, rises, age: 0, lands, off: -1 });
+    this.group.add(group); this.all.set(id, { group, ground, light, rises, age: 0, lands, off: -1, fades: turns ? 0.5 : FADES, strong: 1, turns: turns ? mark : null });
   }
   off(ids: readonly number[]) { for (const id of ids) { const c = this.all.get(id); if (c && c.off < 0) c.off = 0; } }
   clear() { for (const id of [...this.all.keys()]) this.drop(id); }
   private drop(id: number) { const c = this.all.get(id)!; this.group.remove(c.group); c.ground.dispose(); c.light.dispose(); c.rises.geometry.dispose(); this.all.delete(id); }
-  frame(seconds: number) {
+  /** boss: where he is drawn, for what turns with him. */
+  frame(seconds: number, boss: { x: number; z: number; facing: number } | null = null) {
     for (const [id, c] of this.all) {
       c.age += seconds; if (c.off >= 0) c.off += seconds; else if (c.age >= c.lands) c.off = 0;
-      if (c.off > FADES) { this.drop(id); continue; }
-      const share = Math.min(1, c.age / c.lands), u = c.ground.uniforms;
-      u.uShare!.value = share; u.uShow!.value = Math.min(1, c.age / 0.12) * (c.off < 0 ? 1 : 1 - c.off / FADES); u.uAge!.value = c.age;
+      if (c.turns && 'way' in c.turns && boss && c.off < 0) { const { z, way } = c.turns; c.group.position.set(boss.x + Math.sin(boss.facing) * z, 0.05, boss.z + Math.cos(boss.facing) * z); c.group.rotation.y = boss.facing + way; }
+      if (c.off > c.fades) { this.drop(id); continue; }
+      const share = Math.min(c.strong, c.age / c.lands), u = c.ground.uniforms;
+      u.uShare!.value = share; u.uShow!.value = Math.min(1, c.age / 0.12) * (c.off < 0 ? 1 : 1 - c.off / c.fades); u.uAge!.value = c.age;
       c.rises.scale.y = HIGH * (0.18 + 0.82 * share ** 1.6) * (c.off < 0 ? 1 : 1 + c.off * 4);
     }
   }

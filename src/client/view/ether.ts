@@ -60,14 +60,51 @@ void main() {
   airy += (.25 + .75*uOn)*.8*exp(-r*r/(.012 + .03*uOn)); bright += uOn*uOn*.9*exp(-r*r/.006);
   float edge = smoothstep(1., .7, r); shine(bright*edge, airy*edge);
 }`;
-/** A curtain of light that stands on the ground, like the northern lights: bright at its foot, and torn into rays that wander along it. uOn: how high it is, from 0 to 1. */
+/** A curtain of light that stands on the ground, like the northern lights: bright at its foot, and torn into rays that wander along it. uOn: how high it is, from 0 to 1. uSpeed: how little of a bright line its foot is. */
 const VEIL = /* glsl */`${SHARED}
 void main() {
   float d = vAt.x, q = vAt.y/uSize.y*.5 + .5, bends = d + .3*wander(q*1.2 + d*.3 + uSeed + uT*.5);
   float high = uOn*(.3 + .75*soft(d*.55 + uSeed + uT*.6))*(.7 + .3*soft(bends*3.1 - uT*1.3)), up = q/max(.02, high);
   float rays = pow(soft(bends*2.6 + uSeed*2. + uT*.9), 2.2)*.8 + .4*pow(soft(bends*6.3 - uT*1.4), 3.);
-  float fades = pow(max(0., 1. - up), .95), airy = (.3 + 1.15*rays)*fades, bright = .9*rays*rays*fades*fades + .6*exp(-q*q/.0016)*min(1., uOn*2.);
-  float edge = smoothstep(0., 1.3, d)*smoothstep(uSize.x, uSize.x - 2.2, d); shine(bright*edge, airy*edge);
+  float fades = pow(max(0., 1. - up), .95), airy = (.3 + 1.15*rays)*fades, bright = .9*rays*rays*fades*fades + .6*(1. - uSpeed)*exp(-q*q/.0016)*min(1., uOn*2.);
+  float edge = smoothstep(0., 1.3, d)*smoothstep(uSize.x, uSize.x - 2.2, d)*mix(1., smoothstep(0., .16, q), uSpeed); shine(bright*edge, airy*edge);
+}`;
+/** Light that wells up out of the ground around somebody's feet and holds them, like roots made of light. It lies flat. uOn: how far it has spread, from 0 to 1. uSpeed: how bright it flares. */
+const POOL = /* glsl */`${SHARED}
+void main() {
+  vec2 p = vec2(vAt.x - uSize.x*.5, vAt.y)/uSize.y; float r = length(p), turn = atan(p.y, p.x), bright = 0., airy = 0.;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), many = 6. + 3.*k, at = (turn/6.28318 + .5 + .055*sin(r*7. + uSeed + k*3. + uT*.7))*many, cell = mod(floor(at), many), own = rnd(cell*2.3 + uSeed + k*17.), far = uOn*(.55 + .42*own), x = abs(fract(at) - .2 - .6*rnd(cell + uSeed*2. + k))*r*6.28/many;
+    float w = (.05 + .05*own)*max(0., 1. - r/far) + .006, part = smoothstep(far, far*.45, r)*smoothstep(.1, .3, r);
+    bright += part*exp(-x*x/(w*w)); airy += .5*part*exp(-x/(w*2.5));
+  }
+  float body = uOn*(.5 + .16*sin(turn*3. + uSeed + uT*.8) + .1*sin(turn*5. - uT*1.1 + uSeed*2.));
+  airy += (.75 + .6*uSpeed)*smoothstep(body, body*.25, r); bright = bright*(.55 + .5*uSpeed) + .5*uSpeed*smoothstep(body, 0., r);
+  float edge = smoothstep(1., .8, r); shine(bright*edge, airy*edge);
+}`;
+/** The light of that pool on whoever stands in it: it rises from below over their feet and is gone at their middle. It stands, and its foot follows the round of the pool. uSpeed: how bright it flares, which also carries it higher. */
+const RISES = /* glsl */`${SHARED}
+void main() {
+  float x = vAt.y/uSize.y, d = vAt.x/uSize.x - .2*(1. - sqrt(max(0., 1. - x*x))); if (d < 0.) discard;
+  float high = (.62 + .38*uSpeed)*(.6 + .55*soft(x*2.6 + uSeed + uT*.5)), rays = .35 + .9*pow(soft(x*5. + uSeed*3. - uT*.8), 1.6);
+  float fades = pow(max(0., 1. - d/high), 1.5)*uOn, side = pow(max(0., 1. - x*x), .8);
+  shine((.4 + .5*uSpeed)*rays*rays*fades*fades*side, (.55 + .75*rays)*fades*side);
+}`;
+/** What the last and strongest arrow of the greatbow leaves: one broad, straight body of white light, with the air torn open to both sides behind its tip. */
+const COMET = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, behind = uOn - d; if (behind < 0.) discard;
+  float age = clamp(behind/uSpeed/LASTS, 0., 1.), left = pow(1. - age, 1.6), q = abs(s), side = s < 0. ? 1. : 2.;
+  // The body: thick right behind the tip, and torn into long pieces as it goes.
+  float w = (.05 + .11*smoothstep(0., 1.6, behind))*(1. - .55*age)*(.75 + .5*soft(d*.5 + uSeed)), torn = smoothstep(.1 + .9*age, .45 + .9*age, soft(d*.8 + uSeed*3.) + .45);
+  float bright = exp(-s*s/(w*w))*left*(.35 + .65*torn), airy = .7*exp(-s*s/(w*w*7.))*left;
+  // Two wings of air, swept back from it, that open and tear.
+  float opens = (.1 + .62*(1. - exp(-behind*.42)))*(.8 + .4*soft(d*.6 + side*9. + uSeed)), wing = (.02 + .06*min(1., behind*.3))*(.5 + soft(d*.9 + side*5. + uSeed)), off = (q - (opens + .1*wander(d*.8 + side*21. + uSeed)*min(1., behind*.4))*uSize.y)/wing;
+  float wings = pow(max(0., 1. - age*1.7), 1.5)*smoothstep(.3 + .5*age, .75 + .4*age, soft(d*1.1 + side*13. + uSeed) + .12);
+  bright += .75*wings*exp(-off*off); airy += .4*wings*exp(-abs(off)*.5)*step(q, opens*uSize.y + wing);
+  // The air bursts open in front of the bow.
+  airy += 1.3*exp(-pow((d - 1.3)/.75, 2.) - s*s/.2)*pow(max(0., 1. - age*2.4), 2.);
+  float edge = smoothstep(uSize.y, uSize.y*.75, q)*smoothstep(0., .5, d)*smoothstep(uSize.x, uSize.x - .8, d)*smoothstep(0., .45, behind); shine(bright*edge, airy*edge);
 }`;
 /** A line that lies on the ground like light through mist. uOn: how far it has run. uSpeed: how lively it is, from 0 to 1. */
 const LINE = /* glsl */`${SHARED}
@@ -114,7 +151,7 @@ void main() {
 }`;
 /** How long an arrow's wake stays in the air, in seconds. */
 export const WAKE_LASTS = 0.46;
-const KINDS = { wake: WAKE, torrent: TORRENT, gathers: GATHERS, veil: VEIL, line: LINE, path: PATH, drawn: DRAWN };
+const KINDS = { wake: WAKE, torrent: TORRENT, gathers: GATHERS, veil: VEIL, pool: POOL, rises: RISES, comet: COMET, line: LINE, path: PATH, drawn: DRAWN };
 /** Its white heart, and the glow around that: moonlight on birch. */
 export const MOONLIT = { glow: '#b9c8ff', core: '#ffffff' };
 /** The glow of its right click, which is deeper, so that both are told apart at a glance. */

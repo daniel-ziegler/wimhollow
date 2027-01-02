@@ -6,7 +6,9 @@ import { FIRST, WITH_NEEDLE } from '../teaches';
 import { isThingKind } from '../things';
 import type { Player } from '../world';
 import { growHealth, heal, healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
+import { RADIANT_BOARD, TANK, TANK_BOARD } from '../tank-trial';
 import { bag } from './bag';
+import { boardWith } from './build';
 import { noFirstBench } from './crafting';
 import { wearAll, wornBy } from './gear';
 import { grudgesOf } from './grudges';
@@ -109,6 +111,7 @@ export class Situation {
       const at = (slot: ReturnType<typeof wornIn>) => worn.find(item => wornIn(item) === slot) ?? null;
       liftPockets(adventure, player, 11);
       lay(adventure, player, boardFor({ weapon: at('weapon') ?? 'thorn_sword', offhand: at('offhand'), pendant: at('pendant'), patch: worn.find(isPatch) ?? null } as Choice));
+      if (TANK.on) lay(adventure, player, boardWith(TANK.radiant ? RADIANT_BOARD : TANK_BOARD));
       const on = Object.values(wornBy(adventure, player));
       for (const item of worn) if (wornIn(item) && !on.includes(item)) this.unknown.push(`${item} (not worn)`);
     }
