@@ -20,7 +20,7 @@ import { Health, HEALTH_PATH } from './health';
 import type { Env } from './index';
 import { landFile, LandFile, readLand } from './land-file';
 import { goesOn, moveLand } from './move-land';
-import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
+import { beginTogether, beginWith, isNew, newWorldFile, TOGETHER_IN_ROWS, type NewWorld } from './new-world';
 import { Beat } from './beat';
 import { packed, takesPacks } from './packs';
 import { Room } from './room';
@@ -166,7 +166,7 @@ export class WorldHost extends DurableObject<Env> {
     const save = new Save(db), { begins } = this;
     this.begins = undefined;
     // Only this once: a world that was reset has its tables, and works it out by itself.
-    if (begins && wild && adventure) try { beginWith(begins, name, db, wild, adventure.save); } catch (error) { if (error instanceof SaveError) throw error; this.health.failed('What was made ahead for a new world was no use, so it works that out again', error); }
+    if (begins && wild && adventure) try { (TOGETHER_IN_ROWS ? beginTogether : beginWith)(begins, name, db, wild, adventure.save); } catch (error) { if (error instanceof SaveError) throw error; this.health.failed('What was made ahead for a new world was no use, so it works that out again', error); }
     const moved = wild && moveLand(db, goesOn(wild.land, WORLDS[name]), wild, save, adventure?.save, land => this.landOf(land), () => keepCopy(db, Date.now()));
     const stands = wild?.land ?? WORLDS[name], land = moved ?? this.landOf(stands);
     this.health.standsOn(stands, goesOn(stands, WORLDS[name]));
