@@ -116,6 +116,8 @@ function throwAt(now: number, { from, lets, let: left, small }: Throw): { pitch:
   return { pitch: (THROW.back + (THROW.out - THROW.back) * t * t) * much, up: THROW.up * (1 - t), part: 1 };
 }
 const bells = new Map<number, THREE.Object3D>(), RIM = { wide: 0.66, low: -0.95, apart: 0.62 }, on = new THREE.Vector3(), tip = new THREE.Vector3();
+/** How far apart two petals hang on the rim, in radians. */
+export const RIM_STEP = RIM.apart;
 /** Where a petal hangs on the front of its rim, and which way that points. side: which one, 0 in the middle. off: how far it has come away. */
 export function rimOf(id: number, side: number, off = 0): { x: number; y: number; z: number; dir: number; rises: number } | null {
   const bell = bells.get(id), a = side * RIM.apart;

@@ -132,10 +132,13 @@ export class Mountain {
 
   private tile(sheet: Sheet, i: number): Tile {
     const area = this.areas.find(a => a.area === sheet)?.area, base = sheet.y ?? 0, WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN + base * COS - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind, uBathers: BATHERS }, small = this.smalls.get(sheet), side = pad / (WIDE * px + pad * 2);
-    if (small) Object.assign(uniforms, { uSmall: small.color, uSmallDepth: small.depth, uHasSmall: small.has });
-    const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;${small ? ' out vec2 vSmall;' : ''}
-void main() { vUv = uv; vAt = aAt;${small ? ` vSmall = (vec2((uv.x - ${n(side)})/${n(1 - side * 2)}, uv.y) + vec2(${n(i % cols)}, ${n(Math.floor(i / cols))}))/vec2(${n(cols)}, ${n(sheet.rows)});` : ''} vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
-    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${small ? 'uniform sampler2D uSmall, uSmallDepth; uniform float uHasSmall; in vec2 vSmall;' : ''} ${LAND} ${COOL} ${area?.water ? waterGlsl(area) : ''}
+    // What differs from tile to tile is told in numbers beside the paint. Written into it, every tile would be a shader of its own, and the browser builds all of them before anyone can play.
+    const told = (...values: number[]) => values.map(value => Number(n(value)));
+    if (small) Object.assign(uniforms, { uSmall: small.color, uSmallDepth: small.depth, uHasSmall: small.has, uCell: { value: new THREE.Vector4().fromArray(told(i % cols, Math.floor(i / cols), cols, sheet.rows)) }, uSide: { value: new THREE.Vector2().fromArray(told(side, 1 - side * 2)) } });
+    if (area) uniforms.uDeep = { value: new THREE.Vector3().fromArray(told(Math.max(-13.4 - base * DEEPER, -19.9), -4.5 - base * DEEPER, Math.max(-10 - base * DEEPER, -19.9))) };
+    const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;${small ? ' out vec2 vSmall; uniform vec4 uCell; uniform vec2 uSide;' : ''}
+void main() { vUv = uv; vAt = aAt;${small ? ' vSmall = (vec2((uv.x - uSide.x)/uSide.y, uv.y) + uCell.xy)/uCell.zw;' : ''} vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
+    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${small ? 'uniform sampler2D uSmall, uSmallDepth; uniform float uHasSmall; in vec2 vSmall;' : ''} ${area ? 'uniform vec3 uDeep;' : ''} ${LAND} ${COOL} ${area?.water ? waterGlsl(area) : ''}
 void main() {
   vec2 d = ${small ? 'uShown <= 0. ? texture(uSmallDepth, vSmall).rg : ' : ''}texture(uDepth, vUv).rg;
   d = floor(d*255. + .5); float near = (d.x*256. + d.y - 2000.)/100.;
@@ -146,9 +149,9 @@ void main() {
   ${this.climb ? '' : 'if (near < .06 && inForest(vAt.x, vAt.y, vWorld)) discard;'}
 ${area ? /* glsl */`
   // An area ends in the mist, and past that others show, or only clouds. Where nothing was painted it says 20.9.
-  if (near < ${n(Math.max(-13.4 - base * DEEPER, -19.9))} || near > 20.) discard;
+  if (near < uDeep.x || near > 20.) discard;
   vec3 c = ${small ? 'uShown >= 1. ? texture(uColor, vUv).rgb : uHasSmall > 0. ? mix(texture(uSmall, vSmall).rgb, texture(uColor, vUv).rgb, uShown) : ' : ''}texture(uColor, vUv).rgb; c = cool(c);${area.water ? ' vec4 wet = texture(uWater, vUv); if (wet.g > .02) c = flowing(c, wet, vAt);' : ''}
-  float thick = max(${small ? 'uHasSmall > 0. ? 0. : ' : ''}1. - uShown, smoothstep(${n(-4.5 - base * DEEPER)}, ${n(Math.max(-10 - base * DEEPER, -19.9))}, near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
+  float thick = max(${small ? 'uHasSmall > 0. ? 0. : ' : ''}1. - uShown, smoothstep(uDeep.y, uDeep.z, near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
   // Past its own sides an area may begin, so nothing of it is left there, not even clouds.
