@@ -50,7 +50,7 @@ it('lets a master pick one of each level and any one more, and swaps only for a 
   const { adventure, ada } = start(), says = (ask: Record<string, Note>) => adventure.receive(ada, { t: 'ask', feature: 'knacks', ask });
   setLearned(adventure, ada, 'gathering', MASTER); says({ pick: 'hot_streak' }); says({ pick: 'treasure_map' }); expect(pickedBy(adventure, ada)).toEqual(['hot_streak']);
   adventure.give(ada, { glow_gem: 1 }); says({ pick: 'treasure_map' }); expect([pickedBy(adventure, ada), adventure.bag(ada).glow_gem]).toEqual([['treasure_map'], undefined]);
-  says({ pick: 'light_feet' }); expect(paceOf(adventure, ada)).toBeCloseTo(1.26); for (const ask of [{}, { pick: 'toString' }, { pick: 7, free: 'x' }, { pick: ['hot_streak'] }]) says(ask as never);
+  says({ pick: 'light_feet' }); expect(paceOf(adventure, ada)).toBeCloseTo(1.2); for (const ask of [{}, { pick: 'toString' }, { pick: 7, free: 'x' }, { pick: ['hot_streak'] }]) says(ask as never);
 });
 
 it('saves a streak with a Safety net, and sends a Shockwave to trees that the tool can cut but not to those at home', () => {

@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { Grade } from '../chopping';
 import { listItems, type ItemId, type Items } from '../items';
-import { armsFrom, KNACK, landed, luckFrom, NO_FLOW, paceFrom, pickedShare, plantsFrom, stacksFrom, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
+import { armsFrom, hiddenFrom, KNACK, landed, luckFrom, NO_FLOW, paceFrom, pickedShare, plantsFrom, stacksFrom, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
 import type { Player } from '../world';
 import { fedOf } from './fed';
 import { inCombat } from './in-combat';
@@ -25,14 +25,14 @@ export const luckOf = (adventure: Adventure, player: Player) => (1 + (fedOf(play
 /** How many times as wide the part of their blows is that counts as perfect. */
 export const wideOf = (adventure: Adventure, player: Player) => wideFrom(learned(adventure, player));
 /** How fast they walk right now, next to someone who has learned nothing. */
-export const paceOf = (adventure: Adventure, player: Player) => (inCombat(adventure, player) ? 1 : paceFrom(learned(adventure, player), hasOf(adventure, player)));
+export const paceOf = (adventure: Adventure, player: Player) => (inCombat(adventure, player) ? 1 : paceFrom(hasOf(adventure, player)));
 /** How many times as many gathered things fit in one of their stacks. */
 export const growsOf = (adventure: Adventure, player: Player) => stacksFrom(learned(adventure, player), hasOf(adventure, player));
 /** How many times as hard they hit trees and rocks. */
 export const armsOf = (adventure: Adventure, player: Player) => armsFrom(hasOf(adventure, player));
 
-/** What they get of something for their level. from: a tree or rock gives a beginner half and more with each level, a wild plant all of it, and what just lies there never changes. */
-type From = 'work' | 'plant' | 'ground';
+/** What they get of something for their level. from: a tree or rock gives a beginner half and more with each level, a wild plant all of it and as much more with each level, what is in a hiding place grows with their luck, and what just lies there never changes. */
+type From = 'work' | 'plant' | 'hidden' | 'ground';
 /**
  * Not by chance: what doesn't make a whole piece counts toward the next one, so half of 3 is 2, 1, 2, 1. Something always comes out.
  * kind: what they gather, for whoever gets more from the same again, or null for what doesn't count as gathering. Call it once for each thing, before `found`.
@@ -40,7 +40,7 @@ type From = 'work' | 'plant' | 'ground';
 export function haulOf(adventure: Adventure, player: Player, items: Readonly<Items>, from: From, kind: string | null): Items {
   if (!adventure.gear) return { ...items };
   const doing = doingOf(adventure, player), { owed } = doing, points = learned(adventure, player), got: Items = {};
-  const share = (from === 'work' ? yieldFrom(points) : from === 'plant' ? plantsFrom(points) : 1) * pickedShare(hasOf(adventure, player), kind !== null && kind === doing.kind);
+  const share = (from === 'work' ? yieldFrom(points) : from === 'plant' ? plantsFrom(points) : from === 'hidden' ? hiddenFrom(points) : 1) * pickedShare(hasOf(adventure, player), kind !== null && kind === doing.kind);
   for (const [item, many] of listItems(items)) {
     // The first half piece is rounded up, so that nobody begins with less than half.
     const sum = (owed.get(item) ?? 0.5) + many * share, whole = Math.floor(sum + 1e-6);
