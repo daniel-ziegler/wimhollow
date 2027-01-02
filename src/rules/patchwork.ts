@@ -149,7 +149,7 @@ export interface Link extends ChainPart { from: number; item: ItemId; much: numb
 /** Milliseconds and tiles. step: from one patch to the next. What a chain costs is all that limits it, see COSTS in spirit.ts. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
 export const CHAIN = {
   step: 130, sees: 9, hits: 4 as number, /** After every so many hits it waits at least this long, in milliseconds, before it counts again. 0: not at all. */ apart: 0 as number, jar: 3, grows: 1, stored: 2, most: 3,
-  burst: { damage: 16, reach: 2.6 }, echo: { part: 0.75, lasts: 3000 },
+  burst: { damage: 16, reach: 2.6 }, echo: { part: 0.25, lasts: 3000 },
 };
 /** How many steps most areas reach. */
 export const REACH = 2;
