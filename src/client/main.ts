@@ -1,7 +1,9 @@
 import { AtTip } from './at-tip';
 import './old-link';
 import './no-lab';
+import { clearedFirst } from '../rules/features/bosses';
 import { bossesFor } from '../rules/features/bosses/worlds';
+import { BARE } from '../rules/features/chopping';
 import { halt, isHalted } from './pace';
 import { opensMenu } from './escapes';
 import { drawCursors } from './cursor';
@@ -93,10 +95,12 @@ import { linedUp } from '../rules/features/grove';
 import { hasWaystones } from '../rules/waystones';
 import { cairnsEarly } from './view/features/cairns';
 import { landingOn } from '../rules/waterfall';
+import { asLeft, lastSpot, leftAt } from './left-at';
 import { breath, Loading } from './ui/loading';
 import { fetchFurniture } from './ui/furniture-pictures';
 import { showUpdate } from './ui/updated';
 import { world as opening } from './ui/start-button';
+import { warmFace } from './ui/features/you';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { ChipTip, guideFor, isCharging } from './ui/chip-tip';
@@ -193,12 +197,14 @@ void door?.open();
 /** On the page for fighting the camps together: who somebody is there, asked while the rest loads. */
 const comes = TOGETHER ? askWho() : null;
 /** Which of their worlds somebody plays. At the front screen they choose while the rest is made. */
+let front: Front | null = null;
 const chosen = FRONT ? new Promise<string | Friend>(go => {
-  void new Front({
+  front = new Front({
     list: listWorlds, remove: deleteWorld,
     // A browser that lets nothing be saved says so once the world opens, and they can play anyway.
     make: (title, difficulty) => makeWorld({ title, notes: Object.fromEntries([difficultyNote(difficulty)]) }).catch((error: unknown) => { if (error instanceof NoSaving && error.why === 'blocked') return null; throw error; }),
-  }, save => { loading.say('Walking in…'); go(save?.id ?? ''); }, friend => { loading.say('Walking in…'); go(friend); }).open();
+  }, save => { loading.say('Walking in…'); go(save?.id ?? ''); }, friend => { loading.say('Walking in…'); go(friend); });
+  void front.open();
 }) : FRIENDS !== null ? friends.find(FRIENDS) : SOLO;
 // Its place in the list may be gone with the rest of what this browser kept.
 if (FRIENDS !== null && chosen === null) location.replace(START);
@@ -317,6 +323,9 @@ await lit;
 const simply = drawsSimply();
 if (!simply) await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.9 + 0.04 * done, 0.1), 15_000);
 if (!simply) await hover?.warm(adventuring!.creatures, 5_000);
+// They come in a few seconds from now.
+if (FRIENDS !== null) friends.wake(FRIENDS);
+if (!simply && adventuring) await warmFace().catch(reportError);
 if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
 view.blind = true;
@@ -336,9 +345,17 @@ await inPieces((function* () { for (const job of simply ? [] : spare) { job(); y
 if (begins && adventuring) await inPieces(view.things.readies(begins.things), 0.97);
 /** The land, the rocks and the first puzzle where new worlds begin. Somebody who was here before probably goes on elsewhere. */
 const startsHere = (share?: number) => inPieces((function* () {
-  const { map } = game.land, start = landingOn(map), things = begins?.things ?? [];
+  const { map } = game.land, last = (front as Front | null)?.lastOne, left = last && !isNewHere ? lastSpot(last, landName) : null, start = left ?? landingOn(map), things = begins?.things ?? [];
+  if (left) view.goesTo(left);
   // As the new world will tell of it, or what grows here would have to make room once more.
-  if (begins) { const land = new Land(map, [], begins); for (const thing of things) land.putThing(thing); view.forest?.reset(land); yield; }
+  if (begins) {
+    const land = new Land(map, [], begins), gone = begins.notes.find(([key]) => key === BARE)?.[1];
+    for (const thing of things) land.putThing(thing);
+    for (const { x, z } of clearedFirst(map)) land.clear(Math.floor(x), Math.floor(z));
+    const bare = Array.isArray(gone) ? gone as number[] : [];
+    adventuring?.foretell('chopping', { bare: left ? asLeft(land, left, bare) : bare });
+    view.forest?.reset(land); yield;
+  }
   while (!view.settles()) yield;
   if (!adventuring) return;
   yield* miningOf(game).readies(things, start, 40);
@@ -375,7 +392,7 @@ else if (alone) {
 } else if (KEEPS) {
   const zoom = zoomBefore();
   if (zoom) view.zoomTo(zoom);
-  if (FRONT) { loading.rest(); if (!isNewHere) void startsHere(); }
+  if (FRONT) { loading.rest(); (front as Front | null)?.ready(); if (!isNewHere) void startsHere(); }
   void Promise.resolve(chosen).then(world => { if (typeof world === 'object' && world) visit(world); else if (FRIENDS === null) openSolo(world ?? ''); });
 } else {
   const zoom = zoomBefore();
@@ -392,10 +409,13 @@ function openSolo(id: string) {
     message: receive, say: text => hud.notice(text),
     ended: () => { online = false; connection = null; colors?.shut(); recorder.link('ended'); liftPicture(); },
   }, begins);
-  connection = heard(own);
+  connection = heard(own); remembersSpot(id);
   saveAndGo = () => own.leave(); giveUp = () => own.giveUp();
   if (adventuring) menu.addCombat(own);
 }
+
+/** Remembers where somebody is as they go, for the front screen. */
+function remembersSpot(id: string) { const keep = () => { if (loaded && game.me) leftAt(id, landName, game.land, game.position, view.forest?.bare ?? new Set()); }; document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); }); addEventListener('pagehide', keep); }
 
 /** Goes into a world for friends, which is on the server. */
 function visit(friend: Friend) {
@@ -403,7 +423,7 @@ function visit(friend: Friend) {
   // Loading the page again comes back to it.
   const address = new URL(location.href);
   address.searchParams.set('friends', friend.id); history.replaceState(null, '', address);
-  friends.played(friend.id);
+  friends.played(friend.id); remembersSpot(friend.id);
   menu.shares(new FriendsMenu(friend, () => location.assign(START)));
   if (friend.host) void friends.look(friend.id, 'state').then(({ difficulty }) => {
     let now = difficulty as Difficulty;

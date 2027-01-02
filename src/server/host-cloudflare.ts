@@ -314,8 +314,9 @@ export class WorldHost extends DurableObject<Env> {
       friends.key = key;
       this.health.started();
       await this.ctx.storage.setAlarm(Date.now() + UNUSED_MS);
-      // Whoever made it comes in right after this.
-      await this.ctx.blockConcurrencyWhile(() => this.fetchLands(this.world));
+      // Whoever made it comes in soon after this. They already have their code meanwhile.
+      void this.ctx.blockConcurrencyWhile(() => this.fetchLands(this.world));
+      this.opensSoon();
       return yes({ id, title, name, code });
     }
     const { world } = friends;
@@ -324,6 +325,7 @@ export class WorldHost extends DurableObject<Env> {
       const code = readCode(asks.code), name = seenName(asks.name);
       if (!code || !name) return no('wrong', 400);
       const person = friends.join(code, name, print, Date.now());
+      if (typeof person !== 'string') this.opensSoon();
       return typeof person === 'string' ? no(person, person === 'no-world' ? 404 : 409) : yes({ id: world.id, title: world.title, name: person.name, host: person.host });
     }
     if (what === 'back') {
@@ -336,7 +338,7 @@ export class WorldHost extends DurableObject<Env> {
     }
     const person = friends.person(print);
     if (!person) return no('not-yours', 403);
-    if (what === 'state') return yes(this.stateFor(friends, person.host));
+    if (what === 'state') { this.opensSoon(); return yes(this.stateFor(friends, person.host)); }
     if (!person.host) return no('not-yours', 403);
     switch (what) {
       case 'key': { if (!isSecret(asks.key)) return no('wrong', 400); const key = await fingerprint(world.id, asks.key); if (friends.world) friends.key = key; break; }
@@ -355,6 +357,8 @@ export class WorldHost extends DurableObject<Env> {
     }
     return friends.world ? yes(this.stateFor(friends, true)) : no('no-world', 404);
   }
+  /** Somebody who belongs here is about to come in, so the world gets up now and they wait less. If nobody comes, Cloudflare puts it to sleep again. */
+  private opensSoon() { setTimeout(() => { if (this.friends?.world) this.safely(() => void this.room); }); }
   private stateFor(friends: FriendsSave, host: boolean): FriendsState {
     const { title, code, difficulty } = friends.world!, here = this.opened?.here;
     return { title, host, code: host ? code : null, difficulty, people: friends.people().map(p => ({ name: p.name, host: p.host, here: here?.has(p.key) ?? false })) };

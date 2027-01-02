@@ -1,6 +1,7 @@
 // The Wartlock, the strong enemy of the Mushroom Hollow: a hermit crab wizard toad that leans on its staff.
 // It smashes and sweeps with its claw, and throws fireballs. The server decides every hit.
 // Hearts, being knocked out and the players' own blows are in combat.ts.
+import { toadGround } from './bosses/grounds';
 import { takesOf, tempoOf } from './sung';
 import { RARE_ODDS, TROPHIES } from './drops';
 import { BOSS_SILK } from './silk';
@@ -228,7 +229,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   if (fight.boss) return false;
   const at = exactly ? near : arena(adventure, near);
   // Tall grass would hide where the claw is about to land.
-  for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
+  for (const { x, z } of toadGround(at)) adventure.clearGround(x, z);
   const crowd = Math.max(1, crowdAt(adventure, near));
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), gear: adventure.gear, crowd, fewer: 0, helpers: -1, help: new Helpers(), health: healthOf(crowd, adventure.gear), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, at: null, after: null, each: [], had: new Map(), balls: [], stopped: false, chasing: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, lob: null, lobAt: 0, plain: 0, turn: 0, greatAt: steps(GREAT.first), fire: 0, healed: new Map(), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
