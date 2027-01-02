@@ -111,6 +111,25 @@ it('comes up where its solved puzzle sank, and teaches once, inside', () => {
   expect(adventure.thingsOf('garden').filter(t => t.state.board === old.id).map(t => of(s, t).cave)).toEqual([CAVE.left]);
 }, 60_000);
 
+it('nothing harms somebody from solving a puzzle until its cave is gone, and whoever falls elsewhere in between finds the cave open later', () => {
+  const s = started('old-puzzle'), { adventure, you, wait } = s, { old, thing } = plans(s, 'cairns2'), mine = () => of(s, thing).cave;
+  const hurts = () => hurtPlayer(adventure, you, 1, 0);
+  solve(s, 'cairns2'); wait(2500);
+  expect([of(s, thing).solved, hurts()]).toEqual([true, false]);
+  // They walk off and lose their last heart while it sinks.
+  adventure.moveTo(you, old.x + 25, old.z); wait(200); hurtPlayer(adventure, you, 9999, 0);
+  wait(TIMES.stays + TIMES.sinks + TIMES.rises + 30_000);
+  expect(mine()).toBe(CAVE.open);
+  const { x, z } = at(old, 0, 3.6); adventure.moveTo(you, x, z); wait(200);
+  expect([wayIn(s.land, you, old), hurts()]).toEqual([true, false]);
+  readIn(s, old); wait(TIMES.whirls + 300);
+  expect([mine(), hurts()]).toEqual([CAVE.given, false]);
+  adventure.moveTo(you, x, z); wait(200);
+  expect([mine(), hurts()]).toEqual([CAVE.goes, false]);
+  wait(TIMES.goes + 300);
+  expect([mine(), hurts()]).toEqual([CAVE.left, true]);
+}, 60_000);
+
 it('every puzzle has a sign that people can reach and room for its cave', () => {
   const s = started('cave'), { adventure, land } = s, all = oldPuzzles(adventure);
   expect(all.length).toBe(adventure.thingsOf('garden').length + adventure.thingsOf('cairns').length);
@@ -181,6 +200,12 @@ it('after the Seamantis everyone still earns their own rewards', () => {
   const canoe = plans(s, AFTER.board);
   solve(s, AFTER.board); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900); readIn(s, canoe.old); wait(TIMES.whirls + 500);
   expect([you, bo].map(p => [adventure.bag(p).canoe ?? 0, adventure.hasLearned(p, 'canoe')])).toEqual([[1, true], [0, false]]);
+  // Bo hasn't beaten the Wartlock, so no canoe comes. Knowing every recipe already, they still don't find an empty cave.
+  for (const recipe of recipesOf(true) as RecipeId[]) { adventure.learn(recipe); adventure.learnFor(bo, recipe); }
+  const held = (p: typeof bo) => Object.values(adventure.bag(p)).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  solve(s, AFTER.board, bo); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900);
+  const carried = held(bo); readIn(s, canoe.old, bo); wait(TIMES.whirls + 500);
+  expect([adventure.bag(bo).canoe ?? 0, held(bo) > carried]).toEqual([0, true]);
   // Enemies stay out of a cave that anyone has.
   expect(land.caves.some(c => c.x === canoe.old.x)).toBe(true);
 }, 60_000);

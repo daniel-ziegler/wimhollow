@@ -33,11 +33,13 @@ export function enclosed(from: Spot, cuts: Cuts, most: number, wall: (x: number,
     const cut = cuts.on(x, z);
     if (cut) { walls.add(`#${cut.id}`); sides++; walled++; }
     for (const [dx, dz] of WAYS) {
-      const nx = x + dx, nz = z + dz, ex = x + 0.5 + dx / 2, ez = z + 0.5 + dz / 2, shut = wall(ex, ez), open = !shut && ground(nx + 0.5, nz + 0.5);
-      let counted = false;
+      const nx = x + dx, nz = z + dz, ex = x + 0.5 + dx / 2, ez = z + 0.5 + dz / 2, shut = wall(ex, ez);
+      // Asked only once this part gets there: behind a slanting wall the ground beside its tile belongs to the other side.
+      let counted = false, open: boolean | null = null;
       for (const s of cut || cuts.on(nx, nz) ? ALONG : MIDDLE) {
         const at = dx ? { x: ex, z: z + s } : { x: x + s, z: ez };
         if (cut && cuts.partOf(x, z, at) !== part) continue;
+        open ??= !shut && ground(nx + 0.5, nz + 0.5);
         if (!open) { if (!counted) { counted = true; sides++; if (shut) { walled++; walls.add(name(ex, ez)); } } continue; }
         const next = cuts.partOf(nx, nz, at);
         if (parts.has(next)) continue;

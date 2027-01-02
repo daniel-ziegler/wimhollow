@@ -15,7 +15,7 @@ function begin() {
   let now = 1e12;
   const keep = () => {}, world = new World(map), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
   const ada = world.join('Ada', 0, { x: at.x + 2, z: at.z, facing: 0 });
-  adventure.joined(ada);
+  adventure.joined(ada); adventure.remember(`canoe:rode:${adventure.key(ada)}`, true);
   const ask = (what: object) => adventure.receive(ada, { t: 'ask', feature: 'homeward', ask: what as never });
   const wait = (ms: number) => { for (const end = now + ms; now < end;) { now += 100; FEATURES.homeward.step!(adventure); } };
   return { adventure, ada, ask, wait };

@@ -1,6 +1,6 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
 import { switchOff } from '../over-windows';
-import { CARD_MS, roseText, whereDish, xpText } from '../cooking-page';
+import { CARD_MS, closeOnNext, roseText, whereDish, xpText } from '../cooking-page';
 import { chestsBy, stockOf } from '../../../rules/features/storage';
 import { VERSION_NAMES, versionOf } from '../../../rules/dishes';
 import { stepOf } from '../../../rules/station';
@@ -31,7 +31,7 @@ export const slicing: StartScreen = app => {
   area.id = 'chop-area'; area.hidden = true;
   panel.id = 'chop'; panel.hidden = true; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Chopping board');
   panel.innerHTML = `<div class="left"></div><p class="says" role="status"></p><div class="beats" aria-hidden="true"></div><button type="button" class="again" hidden>Chop three berries</button><button type="button" class="shut" aria-label="Leave the table">${CROSS}</button>`;
-  card.id = 'chopped'; card.hidden = true; card.setAttribute('role', 'status');
+  card.id = 'chopped'; card.hidden = true; card.setAttribute('role', 'status'); closeOnNext(card);
   hud.append(area, panel, card);
   const get = <T extends HTMLElement = HTMLElement>(what: string) => panel.querySelector<T>(what)!;
   const says = get('.says'), beats = get('.beats'), again = get<HTMLButtonElement>('.again');

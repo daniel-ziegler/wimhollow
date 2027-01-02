@@ -70,7 +70,7 @@ function trySlants(adventure: Adventure, player: Player, home: { x: number; z: n
   const at = (a: number, b: number) => ({ x: x + a + b, z: z - a + b }), clear = (px: number, pz: number) => adventure.clearGround(px, pz);
   for (let a = -1; a <= wide + 1; a++) for (let b = -1; b <= deep + 3; b++) { const spot = at(a, b); clear(spot.x, spot.z); }
   // No trees in front of them, which would hide the roofs.
-  for (let tx = x - 8; tx < x + 34; tx++) for (let tz = z - 10; tz < z + 18; tz++) for (const { id, kind } of adventure.land.standing(tx, tz)) if (kind !== 'grand') adventure.fell(id);
+  for (let tx = x - 8; tx < x + 34; tx++) for (let tz = z - 10; tz < z + 24; tz++) for (const { id, kind } of adventure.land.standing(tx, tz)) if (kind !== 'grand') adventure.fell(id);
   const put = (kind: 'wall' | 'door' | 'floor' | 'roof', a: number, b: number, state: ThingState = {}) => { const spot = at(a, b); adventure.add(kind, spot.x, spot.z, { style: kind === 'wall' ? 'cream' : style, form: 1, turn: 0, ...state }); };
   const isBay = (a: number) => a > 3 && a < 6;
   for (let a = 0.5; a < wide; a++) {
@@ -88,6 +88,16 @@ function trySlants(adventure: Adventure, player: Player, home: { x: number; z: n
     for (let i = 0; i < 5; i++) { add('wall', i + 0.5, 0, { turn: 0 }); if (i && i < 3) add(i === 2 ? 'door' : 'wall', i + 0.5, 4, { turn: 0 }); }
     for (let j = 0; j < 4; j++) { if (j < 3) add('wall', 0, j + 0.5, { turn: 1 }); if (j < 2) add('wall', 5, j + 0.5, { turn: 1 }); }
     add('wall', 0.5, 3.5, { form: 1, turn: 1 }); add('wall', 4, 3, { form: 3, turn: 0 });
+  }
+  // A house with a slanting bay on both sides, as people really built one: with a few tiles of roof, then with all of them, with four slopes and with two.
+  for (const [n, [kind, gable, some]] of ([['thatch', false, true], ['thatch', false, false], ['clay', true, false]] as const).entries()) {
+    const hx = x - 2 + n * 12, hz = z + 14, add = (what: 'wall' | 'door' | 'floor' | 'roof', px: number, pz: number, state: ThingState = {}) => adventure.add(what, hx + px, hz + pz, { style: what === 'roof' ? kind : style, turn: 0, ...state });
+    for (let tx = -1; tx <= 10; tx += 2) for (let tz = -1; tz <= 6; tz += 2) clear(hx + tx, hz + tz);
+    for (const a of [0.5, 1.5, 7.5, 8.5]) for (const b of [1, 4]) add('wall', a, b);
+    for (const a of [3.5, 4.5, 5.5]) { add('wall', a, 0); add(a === 4.5 ? 'door' : 'wall', a, 5); }
+    for (const b of [1.5, 2.5, 3.5]) for (const a of [0, 9]) add('wall', a, b, { turn: 1 });
+    for (const [a, b, turn] of [[2.5, 0.5, 0], [6.5, 0.5, 1], [2.5, 4.5, 1], [6.5, 4.5, 0]] as const) add('wall', a, b, { form: 1, turn });
+    for (let a = 0.5; a < 9; a++) for (let b = 0.5; b < 5; b++) if ((b > 1 && b < 4) || (a > 2 && a < 7)) { add('floor', a, b); if (!some || b < 1 || (b < 2 && a < 2) || (b > 3 && a < 3)) add('roof', a, b, { gable }); }
   }
   const { x: px, z: pz } = at(wide / 2, deep + 2.6); adventure.moveTo(player, px, pz);
 }

@@ -10,6 +10,7 @@ import { hasPacks } from '../packs-trial';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { isTraderOpen } from './meet-trader';
 
 /** What it has, and what it wants for the first of each, the second and so on. Nobody gets more of one than it has prices.
  * It rubs beeswax into its pack against the rain, and bell petals look like the flower that it woke up in. Those come from Bellstilts, so they are only in the later prices. */
@@ -49,10 +50,10 @@ export function traderSpot({ wild }: Pick<WorldMap, 'wild'>): Spot | null {
   return out ? { x: out[0] + ASIDE.x, z: out[1] + ASIDE.z } : null;
 }
 
-/** Whether this person is close enough to trade. */
+/** Whether this person is close enough to trade, and Ondalo talks to them yet. */
 export function besideTrader(adventure: Adventure, player: Player): boolean {
   const [stands] = adventure.thingsOf('trader');
-  return stands !== undefined && Math.hypot(stands.x - player.x, stands.z - player.z) <= NEAR;
+  return stands !== undefined && Math.hypot(stands.x - player.x, stands.z - player.z) <= NEAR && isTraderOpen(adventure, player);
 }
 /** `has`: how many of it they had when they asked, so that asking twice never pays twice. */
 function trade(adventure: Adventure, player: Player, ware: Ware, has: unknown) {

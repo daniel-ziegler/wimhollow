@@ -11,7 +11,7 @@ import { arrivalOn } from '../waterfall';
 import { cavesOn } from '../cave';
 import type { Region } from '../wide-map';
 import { toGrove } from './grove';
-import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
+import { gardenAt, gardensIn, gardensOf, type GardenSpot, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { isMildAt } from './kinds/dread';
 import { rankOf } from './kinds/ranks';
@@ -72,6 +72,10 @@ export const DENS = {
   cook: 24,
   /** Nor this close to a yellow leaf that leads to the old spirit: as far as any kind sees and strolls together, so that nobody is attacked on that way. */
   leaves: 15,
+  /** Nor this close to the edge of a puzzle, because Becca wants nobody there to be noticed: how far from it people are at its sign (4.6), and how far any kind sees (9), strolls (3) and stands from the middle of its home (2). */
+  puzzle: 18.6,
+  /** The same for the first imps and those near the start, which only notice whoever bumps into them, and have to stay close. */
+  mildPuzzle: 10,
   /** Treetops hide what is this close to a spot a little south of them. */
   trees: 3.6,
   /** How near the water is for a kind that lives by it, and how far a kind stays from one that it shuns. */
@@ -196,13 +200,17 @@ export class Dens {
   /** How far this is from the start: from its middle, or from where people arrive if that is closer. */
   private fromStart(at: Spot) { const { map } = this.adventure.land; return Math.min(far(at, map.spawn), far(at, arrivalOn(map))); }
 
+  /** Whether whoever lives there could notice somebody at a puzzle. Those who guard one have a distance of their own (POST). */
+  private byPuzzle(at: Spot, gap: number, gardens: readonly GardenSpot[] = gardensOf(this.adventure)): boolean { return gardens.some(g => far(g, at) - g.reach < gap); }
+
   /** The same on the mountain, which has rules of its own for where there is ground. */
-  private isGoodUp(at: Spot): boolean {
+  private isGoodUp(at: Spot, guards = false): boolean {
     const { land } = this.adventure, climb = land.map.mountain === 'climb', peak = !climb && land.map.places ? peakAt(at) : null;
     const { u, v } = onMountain(at.x, at.z), { from, to, quiet, around, free } = MOUNTAIN;
     if (!land.isFree(at.x, at.z, 0.85) || inLamplight(land, at)) return false;
     if (climb ? !climbAt(land.map, at.x, at.z) || far(at, land.map.ram!) < CLIMB_RAM || CLIMB_SHRINES.some(s => far(s, at) < CLIMB_QUIET) : (!peak && (u < from.u || u > to.u || v < from.v || v > to.v)) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
     if (campAt(land.map, at.x, at.z, DENS.camps) || (climb && offWay(UP_MOUNTAIN, at) < DENS.story)) return false;
+    if (!guards && this.byPuzzle(at, DENS.puzzle)) return false;
     const things = [...this.adventure.things.values()];
     if (gardenAt(gardensIn(things), at) !== null || things.some(t => (t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns) || (t.kind === 'waystone' && far(t, at) < DENS.waystone))) return false;
     const up = mountainOf(this.adventure.land.map);
@@ -232,7 +240,8 @@ export class Dens {
     return true;
   }
   /** Whether nothing made by people, and no puzzle or ruin, is too close. The first imps of the longer first trail don't mind a workbench or a wall, because the trail can't go on without them. */
-  private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made(), guards = false): boolean {
+  private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made(), guards = false, mild = onTrail): boolean {
+    if (!guards && this.byPuzzle(at, mild ? DENS.mildPuzzle : DENS.puzzle, gardens)) return false;
     if (!onTrail && hedged && toGrove(this.adventure.land.map, at) < DENS.grove) return false;
     // Who guards a puzzle stays there, also beside that way.
     if (!onTrail && !guards && isOnHerWay(this.adventure.land.map, at)) return false;
@@ -306,7 +315,7 @@ export class Dens {
   /** Those who guard the puzzles come first, and all other homes keep away from them. */
   private *planPosts(): Generator<void> {
     const { land } = this.adventure, made = this.made(), isUp = (at: Spot) => !!climbAt(land.map, at.x, at.z), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
-    const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made, true));
+    const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at, true) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made, true));
     for (const post of posts) this.all.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
   }
   /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */
@@ -523,7 +532,7 @@ export class Dens {
     let grown = 0;
     for (let i = 0; i < 8 * den.more && grown < den.more; i++) {
       const way = adventure.random() * Math.PI * 2, r = NIGHT.from + adventure.random() * (NIGHT.to - NIGHT.from), at = { x: den.x + Math.sin(way) * r, z: den.z + Math.cos(way) * r };
-      if (!(den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) || !this.isLonely(at, false, made) || out.some(p => far(p, at) < DENS.people)) continue;
+      if (!(den.onMountain ? this.isGoodUp(at, !!den.post) : this.isGood(at, den.inHollow)) || !this.isLonely(at, false, made, !!den.post, !!den.start) || out.some(p => far(p, at) < DENS.people)) continue;
       const imp = this.lives(den, at, den.crew?.[grown % den.crew.length] ?? den.kind, ranks[grown]);
       if (imp) { imp.troupe.band = den; imp.night = true; grown++; }
     }
@@ -545,7 +554,7 @@ export class Dens {
     const { adventure } = this, { random } = { random: () => adventure.random() };
     let at: Spot | null = den.used && !den.stays ? null : den;
     for (let i = 0; i < 12; i++) {
-      if (at && (den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) && this.isLonely(at, den === this.first)) break;
+      if (at && (den.onMountain ? this.isGoodUp(at, !!den.post) : this.isGood(at, den.inHollow)) && this.isLonely(at, den === this.first, undefined, !!den.post, den === this.first || !!den.start)) break;
       const angle = random() * Math.PI * 2, r = random() * (den.start ? START.strays : DENS.strays);
       at = i < 11 ? { x: den.x + Math.sin(angle) * r, z: den.z + Math.cos(angle) * r } : null;
     }

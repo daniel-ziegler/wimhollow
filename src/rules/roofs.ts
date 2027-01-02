@@ -117,11 +117,13 @@ function cutWord(roofs: Roofs, roof: Tile, away: readonly number[]): string {
     if (!isOwn && (isGable(roof) || Math.max(Math.abs(box.along), Math.abs(box.across)) > FAR * long)) continue;
     const seenTile = layOf({ x: tile.x, z: tile.z, state: roof.state }), ways = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, goesRound = ways.map(([dx, dz]) => { const there = next(roofs, seenTile, dx, dz), beside = there && roofs.at.get(key(there.x, there.z, there.story)); return beside !== undefined && roofs.cuts.get(beside)?.some(cut => cut.round) === true; }), on = ways.map(([dx, dz]) => goesOn(roofs, seenTile, dx, dz));
     for (const { planes, round } of cuts) {
-      const goes = on.map((is, i) => is && !(round && goesRound[i]));
+      // What is cut off ends at the side of its tile where the roof goes on, and where it only has a corner there: that side is indoors, with no roof yet. On the others it goes on for one tile, and never further, or it would lower a part of the house beyond that.
+      const meets = ways.map(([a, b]) => [-0.4, -0.2, 0, 0.2, 0.4].some(t => { const along = a * 0.49 - b * t, across = b * 0.49 + a * t, x = tile.x + along * seenTile.c + across * seenTile.s, z = tile.z - along * seenTile.s + across * seenTile.c; return cuts.some(cut => cut.planes.every(p => p.x * x + p.z * z < p.far)); }));
+      const goes = on.map((is, i) => (is ? (round && goesRound[i] ? 0 : 1) : meets[i] ? 2 : 1));
       const seen = planes.map(p => ({ x: p.x * c - p.z * s, z: p.x * s + p.z * c, far: p.far - p.x * roof.x - p.z * roof.z, wall: p.wall, reach: p.reach, from: inTile(roof, p.from) }));
-      const farAt = (x: number, z: number) => Math.max(...[x - box.along, box.along - x, z - box.across, box.across - z].flatMap((far, i) => (goes[i] ? [far - half] : [])), ...seen.map(p => p.x * x + p.z * z - p.far));
+      const farAt = (x: number, z: number) => Math.max(...[x - box.along, box.along - x, z - box.across, box.across - z].flatMap((far, i) => (goes[i] ? [far - half - (goes[i]! - 1) * long] : [])), ...seen.map(p => p.x * x + p.z * z - p.far));
       const lowers = () => { if (farAt(0, 0) - half * Math.SQRT2 >= highest) return false; for (let i = 0; i <= 4; i++) for (let k = 0; k <= 4; k++) if (farAt((i / 2 - 1) * half, (k / 2 - 1) * half) < between(away, i / 2, k / 2) * long - 1e-6) return true; return false; };
-      if (isOwn || lowers()) (isOwn ? own : others).push([`${n(box.along)},${n(box.across)},${goes.map(Number).join('')}`, ...seen.map(p => `${n(p.x)},${n(p.z)},${n(p.far)},${n(p.from.along)},${n(p.from.across)},${n(p.reach)},${p.wall ?? '-'}`)].join('/'));
+      if (isOwn || lowers()) (isOwn ? own : others).push([`${n(box.along)},${n(box.across)},${goes.join('')}`, ...seen.map(p => `${n(p.x)},${n(p.z)},${n(p.far)},${n(p.from.along)},${n(p.from.across)},${n(p.reach)},${p.wall ?? '-'}`)].join('/'));
     }
   }
   return own.length || others.length ? `|${own.sort().join(';')}|${others.sort().join(';')}` : '';
@@ -130,13 +132,13 @@ function cutWord(roofs: Roofs, roof: Tile, away: readonly number[]): string {
 interface Plane { x: number; z: number; far: number; wall: string | null; from: Spot; /** How far that wall goes on from there to each side. */ reach: number }
 /** A piece without a dent in it that is taken off a tile of roof, as the walls around it part it from the rest. */
 export interface Cutoff { planes: readonly Plane[]; /** It lies around a room in a curve, and goes on like that in the next tile with such a cut. */ round?: true }
-/** The same in the word of a tile: the middle of the tile that it is taken off, on which of its sides the roof goes on (to the right, left, front and back), and then the sides of the cut. */
-export interface CutSeen { x: number; z: number; goes: readonly boolean[]; planes: { x: number; z: number; far: number; fromX: number; fromZ: number; reach: number; wall: string | null }[] }
+/** The same in the word of a tile: the middle of the tile that it is taken off, where it ends to the right, left, front and back (1: at the side of that tile, 2: one tile further, 0: nowhere), and then the sides of the cut. */
+export interface CutSeen { x: number; z: number; goes: readonly number[]; planes: { x: number; z: number; far: number; fromX: number; fromZ: number; reach: number; wall: string | null }[] }
 /** Reads the cuts in a word: those of the tile itself, and those that only lower it. */
 export const cutsIn = (word: string): readonly [CutSeen[], CutSeen[]] => {
   const read = (text = '') => text.split(';').filter(Boolean).map((cut): CutSeen => {
     const [at, ...planes] = cut.split('/'), [x, z, goes] = at!.split(',') as [string, string, string];
-    return { x: Number(x), z: Number(z), goes: [...goes].map(g => g === '1'), planes: planes.map(p => { const [px, pz, far, fromX, fromZ, reach, wall] = p.split(','); return { x: Number(px), z: Number(pz), far: Number(far), fromX: Number(fromX), fromZ: Number(fromZ), reach: Number(reach), wall: wall === '-' ? null : wall! }; }) };
+    return { x: Number(x), z: Number(z), goes: [...goes].map(Number), planes: planes.map(p => { const [px, pz, far, fromX, fromZ, reach, wall] = p.split(','); return { x: Number(px), z: Number(pz), far: Number(far), fromX: Number(fromX), fromZ: Number(fromZ), reach: Number(reach), wall: wall === '-' ? null : wall! }; }) };
   }), [, own, others] = word.split('|');
   return [read(own), read(others)];
 };
