@@ -3,27 +3,30 @@
 // `useTouch` changes what patches are for the whole page, so only worlds that run in one page may call it. What follows from it is in `work` (patchwork.ts).
 import { ITEMS } from './items';
 import type { ItemId, WearSlot } from './items';
-import { PIECES, type Change, type PieceInfo, type Tends } from './patchwork';
+import { PIECES, type Change, type PieceInfo, type Tended, type Tends } from './patchwork';
 import { PLACES } from './patch-places';
 import { useLadders } from './patch-ladders';
 
 /** What a patch does for one kind of gear. change: all the time. moment: each use of that gear gives the main hand something once, as the Firefly (stronger) and the Balm Leaf (mends) do, and this many times as much. says: in a few words. costs: it is a penalty. */
 export interface Gift { readonly change?: Change; readonly moment?: { readonly gives: 'stronger' | 'mends'; readonly much: number }; readonly tends?: Tends; readonly says: string; readonly costs?: true }
-/** wisp: for the Healing Wisp, if it touches that. */
-export type Gifts = { readonly [S in WearSlot | 'wisp']?: Gift };
+/** wisp, pod, bolt: for the Healing Wisp, the Seed Pod and the Spirit Bolt, if it touches them. */
+export type Gifts = { readonly [S in WearSlot | Tended]?: Gift };
 /** every: a dash or Shift gives something this often at most, in milliseconds. Shorter than in the game, so that faster boots bring more of it. */
 export const TOUCH = { on: false, every: 1500, /** What a heart gives more for each other heart that it touches. */ heart: 6 };
 /** The Healing Wisp: it flies to whoever needs it most and heals them so much, so many times. */
 export const WISP = { on: false, heals: 6, times: 4, every: 1000, flies: 450 };
 
-/** What the supporter's patches give: see features/healed-more.ts. reach: in tiles. */
-export const TENDS = { jumps: { reach: 8 }, bright: { stronger: 0.25, lasts: 4000 } };
-const tending = (tends: Tends, says: string): Gifts => ({ weapon: { tends, says }, wisp: { tends, says } });
+/** What jumps on, and the Candle: see features/jumps.ts and healed-more.ts. reach: in tiles. What jumped sets off nothing more.
+ * gives: 'guards' for less damage taken, or 'stronger' for as much more damage dealt. Tobias hasn't said yet which of the two it is to be. Each source has a candle of its own that it only renews, and candles of several sources add up, to `most`. */
+export const TENDS = { jumps: { part: 0.25, heals: 8, hits: 5 }, candle: { gives: 'guards' as 'guards' | 'stronger', much: 0.1, lasts: 3000, most: 0.5 } };
+const jumping = (says: string): Gift => ({ tends: { jumps: TENDS.jumps.part }, says });
+const lit = `${TENDS.candle.gives === 'guards' ? `takes ${TENDS.candle.much * 100}% less damage` : `hits ${TENDS.candle.much * 100}% harder`} for ${TENDS.candle.lasts / 1000} seconds`, candle: Tends = { candle: TENDS.candle.much };
 const weapon = (change: Change, says: string): Gifts => ({ weapon: { change, says } });
 /** Patches that do something for gear. Whatever isn't here and has no chain or element works anywhere. */
 export const GIFTS: { readonly [I in ItemId]?: Gifts } = {
   ladybird: { weapon: { change: { stronger: 0.15 }, says: '+15% damage' }, boots: { moment: { gives: 'stronger', much: 1 / 3 }, says: '+20% damage in your next combo after a dash' }, pendant: { moment: { gives: 'stronger', much: 1 }, says: '+60% damage in your next combo after Shift' } },
-  quick_feather: { weapon: { change: { quicker: 0.35 }, says: 'attacks 35% faster' }, boots: { change: { quicker: -0.35 }, says: 'dash again 50% later', costs: true }, pendant: { change: { quicker: 0.35 }, says: '35% more energy, and Shift again sooner' } },
+  // It points, see POINTS.
+  quick_feather: { weapon: { says: 'attacks faster' }, boots: { says: 'dashes again sooner' }, pendant: { says: 'gives more energy, and Shift again sooner' } },
   mosquito: { weapon: { change: { steals: 0.06 }, says: 'hits heal you for 6% of their damage' }, boots: { moment: { gives: 'mends', much: 1 }, says: 'your next hit after a dash heals you' }, pendant: { moment: { gives: 'mends', much: 4 }, says: 'your next hit after Shift heals you a lot' } },
   // Strong, and it slows down whatever else it touches, so it wants to lie by itself.
   grumpy_stone: { weapon: { change: { stronger: 0.5 }, says: '+50% damage' }, boots: { change: { quicker: -0.3 }, says: 'dash again 30% later', costs: true }, pendant: { change: { quicker: -0.3 }, says: '30% less energy', costs: true } },
@@ -34,10 +37,12 @@ export const GIFTS: { readonly [I in ItemId]?: Gifts } = {
   // Whoever protects draws enemies by it, so that takes no patch of its own.
   turtle: { weapon: { change: { plates: 0.35, grudge: 0.4 }, says: 'each Finisher brings a plate that takes 35% off one hit, and enemies go for you' }, boots: { change: { quicker: -0.25 }, says: 'dash again 33% later', costs: true } },
   red_kerchief: { boots: { change: { dares: 40 }, says: 'dash through enemies, and they go for you while you have +40 armor for 3 seconds' } },
-  honey_drop: tending({ jumps: 0.5 }, 'half of what it heals jumps on to another hurt friend'),
-  candle: tending({ bright: 1 }, 'whoever it heals hits 25% harder for 4 seconds'),
-  garden_gnome: tending({ plates: 0.35 }, 'whoever it heals gets a plate that takes 35% off their next hit'),
+  honey_drop: { weapon: jumping('25% of each heal or hit jumps on to the nearest other'), wisp: jumping('25% of each heal jumps on to the nearest hurt friend'), pod: jumping('25% of each hit jumps on to the nearest other enemy'), bolt: jumping('jumps on to the nearest other enemy with 25%') },
+  candle: { weapon: { tends: candle, says: `whoever it heals ${lit}` }, wisp: { tends: candle, says: `whoever it heals ${lit}, on top of other candles` } },
+  garden_gnome: { weapon: { tends: { plates: 0.35 }, says: 'its Finisher on a friend gives them a plate that takes 35% off one hit' }, wisp: { tends: { plates: 0.35 }, says: 'whoever it flies to gets a plate that takes 35% off one hit' } },
 };
+/** The few patches that still have a front. Tobias: one side makes a thing stronger, all others make weaker what they touch, and each of those helps the front more. */
+export const POINTS: { readonly [I in ItemId]?: NonNullable<PieceInfo['points']> } = { quick_feather: { quicker: 0.25, each: 0.1, gear: 0.25, patch: 0.5 } };
 /** Other patches that touch these stop working. */
 const CHOKES: ReadonlySet<ItemId> = new Set<ItemId>(['hot_coal']);
 /** What those do that work wherever they lie. */
@@ -61,7 +66,7 @@ export function useTouch() {
   TOUCH.on = true; PLACES.on = 'off';
   useWisp();
   const all = PIECES as { [I in ItemId]?: PieceInfo };
-  for (const [item, gifts] of Object.entries(GIFTS) as [ItemId, Gifts][]) all[item] = { cells: PIECES[item]!.cells, arrows: [], charm: true, gifts, ...(CHOKES.has(item) && { chokes: true as const }) };
+  for (const [item, gifts] of Object.entries(GIFTS) as [ItemId, Gifts][]) all[item] = { cells: PIECES[item]!.cells, arrows: [], charm: true, gifts, ...(POINTS[item] && { points: POINTS[item]! }), ...(CHOKES.has(item) && { chokes: true as const }) };
   for (const item of Object.keys(CHAINED) as ItemId[]) all[item] = { ...PIECES[item]!, arrows: [] };
   all.hedgehog = { ...all.hedgehog!, chain: { starts: 'hurt', does: 'bursts' } };
   for (const item of ['cloth_heart', 'quilted_heart', 'gem_heart'] as const) { const { health: had = 0, ...info } = PIECES[item]!, health = item === 'cloth_heart' ? 32 : had; all[item] = { ...info, health, sewn: { spread: health, near: 0, least: health } }; }
