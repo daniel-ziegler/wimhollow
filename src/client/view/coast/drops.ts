@@ -10,7 +10,7 @@ import { along } from '../../../rules/trail';
 import { HIDDEN } from '../forest/plants';
 import type { Look } from '../land';
 import type { Rim } from './line';
-import { boulder, face, KIND, outcrop, Shapes } from './rock';
+import { block, boulder, face, KIND, outcrop, Shapes } from './rock';
 
 export const DOWN = { x: 0.669, z: 0.743 }, EACH = 0.17, LONG = 110, SOON = 14;
 /** How far a face comes out at most. `stepDown` in divided-land.ts keeps people about this far off, and rock that came out further would cover them. Where it runs up the screen nothing of its height shows, only how far it comes out, so there it is wider. */
@@ -37,7 +37,7 @@ export class Drops {
   private readonly parts: Part[] = [];
   /** Where the part that is being made goes. */
   private into = this.group;
-  constructor(drops: readonly Drop[], private readonly coast: Coast | undefined, private readonly paint: THREE.Material) {
+  constructor(private readonly drops: readonly Drop[], private readonly coast: Coast | undefined, private readonly paint: THREE.Material, /** Whether planks lie there, where no rock may stand. */ private readonly planked: (x: number, z: number) => boolean = () => false) {
     for (const drop of drops) {
       const rims = rimsOf(drop);
       // A bank is painted into the grass, see bank.ts.
@@ -47,6 +47,7 @@ export class Drops {
       }
       // Where the rim runs on over the sea there is nothing to go down to.
       // A bank has none either: people walk over it anywhere, and steps without rock beside them looked like a wall across the path.
+      if (drop.own) for (const [n, stairs] of drop.stairs.entries()) this.parts.push({ x: stairs.x, z: stairs.z, reach: 7, job: this.shoulders(stairs, drop.high, n), made: this.room() });
       if (!drop.own && !drop.bank) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n), made: this.room() });
     }
   }
@@ -78,11 +79,14 @@ export class Drops {
       // Large and small ones lie in no order. They overlap, so that no gap looks like a way through.
       const next = roll < 0.6 ? size * 1.12 : roll < 0.86 ? size * 0.62 : size * 0.36;
       if (Math.hypot(a - x, b - z) < (long + next) * 0.72) continue;
+      x = a; z = b; long = next;
+      if (this.overStairs(a, b, next * 0.5)) continue;
       const aside = (chance(seed, 3, 961) - 0.5) * 0.7 * (0.56 - Math.min(0.5, 0.24 + next * 0.42) + 0.1);
       yield* outcrop({ ...r, x: a + r.nx * aside, z: b + r.nz * aside }, next, seed, into);
-      x = a; z = b; long = next;
     }
   }
+  /** Whether a rock as wide as that would lie on the stairs of a camp, which may belong to the step beside this one. */
+  private overStairs(x: number, z: number, wide: number) { return this.drops.some(d => d.own && d.stairs.some(s => { const a = x - s.x, b = z - s.z, out = a * s.dx + b * s.dz; return out > -0.4 && out < Math.max(2.45, d.high * SEEN_DOWN) + 0.5 && Math.abs(a * s.dz - b * s.dx) < 1.75 + wide; })); }
   /** Where the front of the step is turned away, only its rim shows. The lower ground right behind it lies in its shade, so that people see that it is lower. */
   private shade(rims: readonly Rim[]) {
     const at: number[] = [], dark: number[] = [], index: number[] = [], OUT = [0, 0.5, 1.3, 2.6], DARK = [0.5, 0.42, 0.24, 0];
@@ -127,6 +131,24 @@ export class Drops {
     for (const side of [-1, 1]) for (const [k, out, low] of [[0, 0.1, 0.1], [1, long * 0.6, high * 0.6], [2, long + 0.1, high]] as const) {
       const [a, , c] = at(out, side * (WIDE + 0.35), low, 0) as [number, number, number];
       yield* boulder(a, c, 0.36 + 0.2 * chance(n * 5 + side, k, 956), n * 13 + k + side * 3 + 40, () => 0, into);
+    }
+    this.add(into, 0);
+  }
+  /** Beside the stairs of a camp, which are things of their own: the rock face ends in a few broken rocks of the same stone, tall against the face and lower toward the foot, so that the stairs look cut into it. */
+  private *shoulders({ x, z, dx, dz }: Stairs, high: number, n: number): Generator<void> {
+    const into = new Shapes(() => -9), long = Math.max(2.45, high * SEEN_DOWN);
+    for (const side of [-1, 1]) {
+      const roll = (salt: number) => chance(n * 7 + Math.floor(Math.abs(x) * 3) + (side > 0 ? 3 : 0), salt, 961);
+      // wide, deep: half of each. aside: from the middle of the stairs to its near side. top: how far up the rock face it reaches, from 0 to 1.
+      for (const [k, [wide, deep, aside, before, top]] of ([[0.95, 0.66, 1.92, -0.3, 0.95], [0.6, 0.5, 1.96, -0.55, 0.56], [0.8, 0.5, 3.3, -0.55, 0.38], [0.34, 0.32, 2.15, -0.95, 0.14]] as const).entries()) {
+        const w = wide * (0.88 + 0.24 * roll(k)), off = side * (aside + w);
+        let out = long - before;
+        const spot = () => [x + dx * out - dz * off, z + dz * out + dx * off] as const, clear = () => [-1, 0, 1].every(a => [-1, 0, 1].every(b => { const [p, q] = spot(); return !this.planked(p - dz * a * w + dx * b * deep, q + dx * a * w + dz * b * deep); }));
+        while (out > 1 && !clear()) out -= 0.3;
+        if (out <= 1) continue;
+        const [p, q] = spot(), tall = Math.max(0.3, (out - long * (1 - top)) / SEEN_DOWN * (0.92 + 0.16 * roll(k + 5)));
+        yield* block({ x: p, z: q, turn: Math.atan2(dx, dz) + (roll(k + 9) - 0.5) * 0.5, size: [w, tall, deep], seed: n * 31 + k * 7 + (side > 0 ? 113 : 17) + Math.floor(x) }, into);
+      }
     }
     this.add(into, 0);
   }

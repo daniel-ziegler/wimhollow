@@ -2,6 +2,7 @@
 import { onStairs, SEEN_DOWN, type Drop } from '../../../rules/divided-land';
 import { floraAt } from '../areas/flora';
 import { groundOf } from '../areas/things';
+import { onWalk } from '../../../rules/decks';
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
 import type { Stamp } from './stamps';
@@ -235,6 +236,8 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
       const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
       if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       if (onStairs(steps, t.x + dx, t.z + dz)) continue;
+      // Nor on the walks of a camp, whose ends lie on land.
+      if (onWalk(wild.decks, t.x + dx, t.z + dz)) continue;
       const x = t.x + dx, z = t.z + dz, land = wild.coast?.land(x, z) ?? 9;
       let [past, front] = pastRim(x, z);
       if (land < 0.03 - past) { past = 0.03 - land; front = past < 1 ? (land - wild.coast!.land(x + DOWN.x * 0.5, z + DOWN.z * 0.5)) * 2 : 0; }
