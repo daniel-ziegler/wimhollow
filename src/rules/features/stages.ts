@@ -100,6 +100,8 @@ export interface Stage {
   /** Fence gardens by their board, and cairns by their place (puzzle-places.ts). */
   /** An old garden, still asleep, whose fence only lacks its last piece, only here. */
   readonly nearly?: string;
+  /** Stacked stones that are out of the ground already, at their last step, only here. */
+  readonly stones?: CairnPlace;
   readonly solves?: readonly string[]; readonly stacks?: readonly CairnPlace[];
   /** `just`: right after it, so it isn't back yet. */
   readonly beats?: Win; readonly just?: true;
@@ -172,6 +174,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'onward', part: 'The wide forest', name: 'After the first trail', about: 'What to do next: a Cloth Heart, another patch and your first level', step: 'done', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 1, glow_gem: 2, amber: 2, pale_silk: 1 } },
   { id: 'shrine', name: 'First shrine', about: 'Level up, and make a shield or staff', gets: { cloth_heart: 1, ladybird: 2 }, at: a => below(a.thingsOf('shrine').sort((a, b) => far(a, CAMP) - far(b, CAMP))[0] ?? CAMP, 4), level: 1, xp: 70, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0], ['cloth_heart', 4, 2, 0]] }, bag: { birch_wood: 6, branch: 14, stone: 10, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
   { id: 'cave', name: 'The cave of the old spirits', about: 'Wake the puzzle at its sign and finish the fence', at: atSign('even-2'), nearly: 'even-2', learns: ['pick_amber', 'axe_amber'] },
+  { id: 'stone-hints', name: 'The crow at the stacked stones', about: 'Ask it for hints, also after a wrong move', at: a => below(cairnsIn(a.things.values(), 'cairns6')!, 3.4), stones: 'cairns6', bag: { golden_acorn: 6 } },
   {
     id: 'hollow', name: 'The Mushroom Hollow', about: 'The stacked stones puzzle', at: a => below(cairnsIn(a.things.values())!, 7), level: 3, xp: 70,
     solves: ['even-1', 'mole-first'], learns: ['lightning_patch', 'wind_patch', 'willow_bow', 'sun_button', 'honey_drop'],
@@ -429,6 +432,9 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   // Whoever tries a stage falls back to the waystone of its area, as if they had come there on foot.
   const stone = hasWaystones(land.map) ? stoneFor(land, player)?.state.stone : null;
   if (isWaystoneId(stone)) pass(adventure, player, stone);
+  // Only now, because they sink again when nobody is there.
+  const awake = stage.stones && cairnsIn(adventure.things.values(), stage.stones);
+  if (awake) changeStones(adventure, player, awake, { step: stepsAt(stage.stones!).length - 1, moves: '', solved: false, hint: '', up: true });
   if (id === 'mount-garden') stageGarden(adventure, player);
   if (id === 'house' || id === 'large-house') stageHouse(adventure, player, id === 'large-house');
   wait(500);
