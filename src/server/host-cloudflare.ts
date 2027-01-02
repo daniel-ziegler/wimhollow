@@ -8,6 +8,7 @@ import { isDifficulty } from '../rules/features/difficulty';
 import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, seenName, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
 import { ADVENTURES, HOME, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
+import { BOARDS_PATH, savedBoards } from './boards';
 import { SaveError } from '../rules/adventure';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, MAX_MESSAGE_LENGTH } from '../rules/protocol';
@@ -205,6 +206,8 @@ export class WorldHost extends DurableObject<Env> {
     if (this.friends) return this.knock(this.friends);
     // Without waking the room: if it sleeps, nobody is in it.
     if (this.together && new URL(request.url).pathname === BUSY_PATH) return Response.json({ busy: !!this.opened && !this.opened.empty }, { headers: { 'Cache-Control': 'no-store' } });
+    // From the save alone, without waking the room.
+    if (new URL(request.url).pathname === BOARDS_PATH) { const boards = savedBoards(this.db, Number(new URL(request.url).searchParams.get('back')) || 0); return Response.json(boards ?? { state: 'not-found' }, { status: boards ? 200 : 404, headers: { 'Cache-Control': 'no-store' } }); }
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === HEALTH_PATH && !this.opened) { const from = Date.now(); void this.room; await clockGoesOn(); this.health.took('worldOpened', Date.now() - from); }
     if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, saveBytes: this.ctx.storage.sql.databaseSize, ...this.health.report() });

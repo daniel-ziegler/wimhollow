@@ -7,6 +7,7 @@ import './toad.css';
 import './bosses.css';
 import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
+import { ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
 import { DOLLS, DUSK } from '../../../rules/features/bosses/last';
@@ -54,7 +55,7 @@ export const bosses: StartScreen = app => {
   /** Where she kneels, and when she was beaten. */
   let yields: { x: number; z: number; at: number } | null = null;
   /** Where Brightbeard is while he says something, and until when. */
-  let speaks: { x: number; z: number; text: string; until: number } | null = null;
+  let speaks: { x: number; z: number; text: string; until: number; /** Out in the world people may not know who he is. */ named?: true } | null = null;
   // The light goes dim while the Bellwether's storm is out.
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
@@ -109,6 +110,12 @@ export const bosses: StartScreen = app => {
       if (m.t === 'boss') {
         bossIs(songOf(kind), m.act !== 'home' && m.act !== 'beaten', m, app.game.position);
         bossStands(app.game.land, m);
+        if (kind === 'knightshift' && m.act === 'home') {
+          // His bubble goes along with him, for as long as the rules say that he speaks.
+          const roams = m.more.roams as RoamNews | undefined;
+          if (roams?.says && roams.age > 0.25 && !(roams.does === 'dares' && roams.age > ROAMS.leaves)) speaks = { x: m.x, z: m.z, text: roams.says, until: performance.now() + 400, named: true }; else if (speaks?.named) speaks.until = 0;
+          if (roams?.out) { hide(kind); return; }
+        }
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
         if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3 && m.act !== 'feast') { kept.write(SHADOWS, met + 1); app.say(isLast ? CLONE : SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') darken(((m.more.dusk ?? []) as [number, number][]).find(([id]) => id === app.game.you)?.[1] ?? 0);
@@ -156,12 +163,12 @@ export const bosses: StartScreen = app => {
       let over: { x: number; y: number; z: number };
       if (speaks) {
         if (now > speaks.until || Math.hypot(speaks.x - app.game.position.x, speaks.z - app.game.position.z) > BOSS.shares) { speaks = null; app.pin(says, null); return; }
-        over = { x: speaks.x, y: KNIGHT.high, z: speaks.z }; if (says.textContent !== speaks.text) says.textContent = speaks.text;
+        over = { x: speaks.x, y: KNIGHT.high, z: speaks.z }; if (says.textContent !== speaks.text) says.textContent = speaks.text; says.classList.toggle('named', !!speaks.named);
       } else {
         if (!yields) return;
         const { farewell } = MANTIS, age = (now - yields.at) / 1000; over = { x: yields.x, y: OVER, z: yields.z };
         if (age < farewell.says || age > farewell.quiet || Math.hypot(yields.x - app.game.position.x, yields.z - app.game.position.z) > BOSS.shares) { if (!says.hidden) app.pin(says, null); return; }
-        if (says.textContent !== LINE) says.textContent = LINE;
+        if (says.textContent !== LINE) says.textContent = LINE; says.classList.remove('named');
       }
       app.pin(says, over);
       // On a small screen it moves in from the edges, and its tip stays over her.

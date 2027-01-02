@@ -8,11 +8,15 @@ const FIRSTS: ReadonlySet<string> = new Set([
 ]);
 const isFirst = (key: string) => FIRSTS.has(key) || key.startsWith('wimhollow-led-') || key.startsWith('hint-');
 
-/** Before a page opens a world that is new to somebody. Says whether there was anything, because then a page that runs already has read it and has to load again. */
+const heard: (() => void)[] = [];
+/** Whoever keeps a first time in a variable too forgets it here, so that a page which runs already can begin a new world without loading again. */
+export const onForget = (then: () => void) => { heard.push(then); };
+
+/** Before a page opens a world that is new to somebody. Says whether there was anything. */
 export function forgetFirsts(): boolean {
   try {
     const all = Object.keys(localStorage).filter(isFirst);
     for (const key of all) localStorage.removeItem(key);
     return all.length > 0;
-  } catch { return false; /* private browsing */ }
+  } catch { return false; /* private browsing */ } finally { for (const then of heard) then(); }
 }
