@@ -9,7 +9,7 @@ import { CLONE } from '../../../rules/features/bosses/clones';
 import type { WeaponName } from '../../../rules/features/combat';
 import { CLOCK, DOLLS, DUSK, numsOf, TIDES, TWIN } from '../../../rules/features/bosses/last';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
-import { isLight, type RoamNews } from '../../../rules/features/bosses/roams';
+import { isLight, ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { LARGE, MANTIS, THROW, THREAD, mantisLies } from '../../../rules/features/bosses/seamantis';
 import { doll, dollArms } from './last-shapes';
@@ -291,7 +291,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (hauled > 0.3) { hauled = 0; burst('dust', headAt.x, 0.12, headAt.z, 4, 1.8, 1.3); burst('chunk', headAt.x, 0.12, headAt.z, 1, 2, 0.6); if (scraped > 0.75) { scraped = 0; sound('skid'); } }
   };
   const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: airBy(body), ...more }, performance.now());
-  const shake = (strong: number) => { const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
+  const shake = (strong: number) => { /** What he does out in the world is not against anybody. */ if ((news?.more.roams as RoamNews | undefined)?.blow) return; const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
   const bandOf = (mesh: THREE.Mesh, r: Ring, from: number, to: number) => {
@@ -608,7 +608,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (news && performance.now() - heard > 320) again = performance.now();
           // From his round in the world to his yard, or the other way: he is simply there.
           if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; dashes?.begins(); }
-          news = m; heard = performance.now();
+          // Among somebody's enemies out in the world he is drawn as in his own fight, only faster.
+          const { blow: strikes, age: into } = (m.more.roams ?? {}) as Partial<RoamNews>;
+          news = strikes ? { ...m, act: strikes.act, age: into!, more: { ...m.more, weapon: strikes.weapon, stage: 1, begun: 1, haste: ROAMS.hastes, air: strikes.air } } : m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
           for (const [id, x, z] of list) { const b = boulders.get(id); if (!b || b.broke >= 0 && far(b, { x, z }) > 0.1 || b.broke < 0 && far(b, { x, z }) > 0.1) boulders.set(id, { x, z, age: 0, broke: -1, lean: id * 1.9 }); }
@@ -637,7 +639,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000, home = homeOf(game.land.map, kind), me = game.people.get(game.you)?.shown;
       if (home && me) { const under = heightAt(me.x, me.z), floor = heightAt(home.x, home.z); lift += (under - lift) * (Math.abs(under - lift) > 3 ? 1 : 1 - Math.exp(-elapsed / 70)); group.position.y = floor ? floor + OVER - lift : 0; }
-      const roams = news?.act === 'home' ? news.more.roams as RoamNews | undefined : undefined, doing = roams ? roams.age + Math.min(0.3, (now - heard) / 1000) : 0; if (roams?.out && me) { const floor = heightAt(at.x, at.z); group.position.y = floor ? floor + OVER - lift : 0; }
+      const roams = news?.more.roams as RoamNews | undefined, doing = roams ? roams.age + Math.min(0.3, (now - heard) / 1000) : 0; if (roams?.out && me) { const floor = heightAt(at.x, at.z); group.position.y = floor ? floor + OVER - lift : 0; }
       const seen = figure !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (figure) figure.group.visible = seen && (open || !silk);
       if (silk) silk.group.visible = seen && !open;
@@ -674,7 +676,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
         // Before a fight, out in the world: nobody can fight him there.
-        fight.roams = roams?.out && !roams.does.match(/^(dashes|flies)$/) ? { x: at.x, z: at.z } : null;
+        fight.roams = roams?.out && !roams.does.match(/^(dashes|flies|fells)$/) ? { x: at.x, z: at.z } : null;
         const wasLight = errand.endsWith('light'), does = roams ? `${roams.does}${isLight({ ...roams, age: doing }) ? ' light' : ''}` : '';
         if (roams && does !== errand) {
           const note = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });

@@ -103,6 +103,10 @@ const SEWN = {
   verbs_fire: { name: 'Only Fire', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_fire', 4, 2, 0]] },
   verbs_wind: { name: 'Only Wind', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_wind', 1, 2, 0]] },
   verbs_sword: { name: 'A sword with both', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_wind', 1, 2, 0], ['greater_fire', 4, 2, 0]] },
+  bolts_sword: { name: 'A sword with both', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_lightning', 1, 2, 0], ['greater_fire', 4, 2, 0]] },
+  clones_sword: { name: 'A sword with both', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_wind', 1, 2, 0], ['greater_shadow', 4, 2, 0]] },
+  clones_alone: { name: 'Only Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_shadow', 4, 2, 0]] },
+  bolts_alone: { name: 'Only Lightning', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_lightning', 1, 2, 0]] },
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 1], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 5, 1]] },
   /** For the places on weapons where patches connect (/?test=spots): two patches are on the sword, and its third place waits for one. */
   loops: { name: 'Places for patches', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 0, 0, 0], ['leather_boots', 5, 0, 0], ['ladybird', 2, 4, 0], ['mosquito', 4, 4, 2], ['fire_patch', 4, 2, 0]], room: [[2, 2], [2, 3], [4, 3], [3, 5], [3, 1]] },
@@ -254,6 +258,8 @@ export const RUN_BOARDS = ['runs_all', 'runs_two', 'runs_little', 'runs_rush', '
 /** What only these boards bring, since no other page has patches on trial. */
 const RUN_PATCHES: Items = { fire_patch: 2, greater_fire: 1, wind_patch: 2, greater_wind: 1, spirit_bolt: 2, firecracker: 2 };
 /** Those for elements that work on each other. */
+export const CLONE_BOARDS = ['clones_sword', 'clones_alone', 'verbs_sword'] as const satisfies readonly (keyof typeof SEWN)[];
+export const BOLT_BOARDS = ['bolts_sword', 'bolts_alone', 'verbs_fire'] as const satisfies readonly (keyof typeof SEWN)[];
 export const VERB_BOARDS = ['verbs_sword', 'verbs_fire', 'verbs_wind', 'verbs_both'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for where patches lie. */
 export const PLACE_BOARDS = ['likes_first', 'likes_hearts', 'likes_fights', 'likes_helps', 'likes_damage', 'likes_tank'] as const satisfies readonly (keyof typeof SEWN)[];

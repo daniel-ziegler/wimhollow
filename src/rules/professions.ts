@@ -29,19 +29,19 @@ const RANKS = ['Apprentice', 'Journeyman', 'Adept', 'Expert', 'Artisan', 'Master
 export const rankOf = (craft: Craft, level: number) => RANKS[bigsOf(craft).filter(big => level >= big).length]!;
 export const titleOf = (craft: Craft, level: number) => `${rankOf(craft, level)} ${CRAFTS[craft].who}`;
 // ---- what the levels bring ----
-/** Every level of gathering, big ones too, brings more of everything and bigger stacks, and most of them one of these. Nothing shows on the map for a level: only a Treasure map does that, Tobias's rule. at: the levels that bring it. luck: how much likelier rare finds are. gold: how much wider the part of each blow is that counts as perfect. pace: how much faster people walk outside fights. */
-export const GAINS = { luck: { each: 0.09, at: [2, 5, 8, 11, 14] }, gold: { each: 0.03, at: [3, 6, 9, 12, 15] }, pace: { each: 0.03, at: [7, 13] } } as const;
+/** The levels of gathering take turns through these four, two at each level and one where there is something to pick, so that a level is read at a glance and each step is large: Tobias's wish. Nothing shows on the map for a level: only a Treasure map does that, his rule too. at: the levels that bring it. much: how much more everything gives that people gather. luck: how much likelier rare finds are. stacks: how much more of a gathered thing fits in one stack, next to level 1, so that a stack of 30 grows by 5 each time and holds 60 at the last. gold: how much wider the part of each blow is that counts as perfect. */
+export const GAINS = { much: { each: 0.3, at: [2, 4, 6, 9, 11, 14, 16] }, luck: { each: 0.1, at: [2, 5, 7, 9, 12, 14] }, stacks: { each: 1 / 6, at: [3, 5, 8, 10, 12, 15] }, gold: { each: 0.05, at: [3, 6, 8, 11, 13, 15] } } as const;
 type Gain = keyof typeof GAINS;
 /** What the levels up to this one add up to. */
 const sumOf = (gain: Gain, level: number) => GAINS[gain].at.filter(at => level >= at).length * GAINS[gain].each;
-/** How much of the wood and stone in WOODS and ORES a tree or rock gives someone: first at level 1, and more with each level, so that it is about all of it at level 8 and three times the first at level 16. Players read how much more it is than at level 1. `first` is the one number for it: Tobias wanted the base halved. */
-export const YIELD = { first: 0.5, more: 1 / 15 } as const;
-const yieldAt = (level: number) => YIELD.first + (level - 1) * YIELD.more;
 const gatherer = (learned: number) => levelAt('gathering', learned);
-export const yieldFrom = (learned: number) => yieldAt(gatherer(learned));
-/** Wild plants give everything at level 1 already, and this much more at the last level. */
-const PLANTS_GROW = 0.5;
-export const plantsFrom = (learned: number) => 1 + PLANTS_GROW * (gatherer(learned) - 1) / (topOf('gathering') - 1);
+/** How much of the wood and stone in WOODS and ORES a tree or rock gives someone at level 1. With the levels it is about all of it at level 8 and three times the first at level 16. Tobias wanted the base halved. */
+export const YIELD = { first: 0.5 } as const;
+/** How many times as much as at level 1 they get of everything they gather: wood, stone and wild plants alike. */
+export const plantsFrom = (learned: number) => 1 + sumOf('much', gatherer(learned));
+export const yieldFrom = (learned: number) => YIELD.first * plantsFrom(learned);
+/** The same for what lies in a hiding place, which is a find and no harvest, so it grows with the luck. */
+export const hiddenFrom = (learned: number) => 1 + sumOf('luck', gatherer(learned));
 type Has = (id: KnackId) => boolean;
 /** What people are in the middle of. chain: perfect blows in a row, from one tree or rock to the next. net: how far a Safety net is charged. beat: perfect blows in a row since the last Shockwave. */
 export interface Flow { readonly chain: number; readonly net: number; readonly beat: number }
@@ -52,14 +52,13 @@ const sumIf = (has: Has, all: { readonly [K in KnackId]?: number }) => (Object.e
 export const luckFrom = (learned: number, has: Has, { chain }: Flow) => (1 + sumOf('luck', gatherer(learned))) * (1 + sumIf(has, { hot_streak: Math.min(KNACK.chain.most, chain) * KNACK.chain.luck }));
 /** How much of everything their picks give them. same: whether it is the same kind as the last thing. */
 export const pickedShare = (has: Has, same: boolean) => 1 + sumIf(has, { more_of_same: same ? KNACK.same : 0, bigger_bundles: KNACK.bundles.more });
-/** How many times as many of a gathered thing fit in one stack, next to somebody at level 1. Every level counts, big ones too, so that a stack of 30 grows by 2 each time and holds 60 at the last one. Tobias wanted that, and never more slots. */
-export const STACKS = { each: 1 / 15 } as const;
-const stacksAt = (level: number) => 1 + (level - 1) * STACKS.each;
+/** How many times as many of a gathered thing fit in one stack, next to somebody at level 1. Never more slots: Tobias's rule. */
+const stacksAt = (level: number) => 1 + sumOf('stacks', level);
 export const stacksFrom = (learned: number, has: Has) => stacksAt(gatherer(learned)) * (1 + sumIf(has, { big_bundles: KNACK.bundles.stacks, bigger_bundles: KNACK.bundles.stacks }));
 /** How many times as fast their Spirit Mount goes. Boots and everything else change nothing there. */
 export const mountFrom = (has: Has) => 1 + sumIf(has, { light_feet: KNACK.hooves });
 /** How many times as fast they walk outside fights, with what boots do on top. The server and the browser both walk with this, so the server says when it changes. */
-export const paceFrom = (learned: number, has: Has) => 1 + sumOf('pace', gatherer(learned)) + sumIf(has, { light_feet: KNACK.feet });
+export const paceFrom = (has: Has) => 1 + sumIf(has, { light_feet: KNACK.feet });
 /** How many times as wide the gold part of their next blow is. */
 export const wideFrom = (learned: number) => 1 + sumOf('gold', gatherer(learned));
 /** How many times as hard they hit trees and rocks. */
@@ -102,7 +101,7 @@ export const waterFrom = (learned: number) => farmer(learned).water;
  * farm: how far one watering goes, in tiles, how much more a harvest gives with each of three, how much likelier the garden's finds are, how much faster everything grows, every which plant brings a Starlit Fruit, how much of a harvest a ghost brings, how long it leaves ripe plants for people first, in milliseconds, and how far its chest can be, how many plants grow huge and how much those give, how many bring a find from the wild, how many are ripe again at once, and how many of the garden's finds are two. */
 export const KNACK = {
   chain: { luck: 0.05, most: 20, waits: 120_000 }, net: 5, eye: 2, wave: { every: 5, reach: 6, hits: 2 },
-  map: { far: 80, near: 40 }, feet: 0.2, hooves: 0.1, double: 0.5, better: 0.05, same: 0.4, bundles: { stacks: 0.5, more: 0.2 }, arms: 0.4,
+  map: 80, feet: 0.2, hooves: 0.1, double: 0.5, better: 0.05, same: 0.4, bundles: { stacks: 0.5, more: 0.2 }, arms: 0.4,
   cook: { another: 0.2, slow: 0.15, saves: 0.5, strong: 0.25, every: 300_000, reach: 2.5, exquisite: 0.5 },
   farm: { pours: 6, full: 0.2, alike: 0.4, fuller: 0.5, lucky: 0.4, soil: 0.25, star: 25, ghost: 0.6, waits: 60_000, reach: 8, giant: 1 / 5, huge: 3, digs: 1 / 12, again: 1 / 5, twins: 0.5 },
 } as const;
@@ -117,7 +116,7 @@ interface Knack { craft: Craft; at: Big; name: string; text: string; /** Its pic
 export const KNACKS = {
   // Three ways to gather, for people to mix: a rhythm of perfect blows, exploring, and hauling.
   hot_streak: { craft: 'gathering', at: 4, name: 'Hot streak', text: `Each perfect blow in a row: rare finds come ${pc(KNACK.chain.luck)} more often (up to ${pc(KNACK.chain.luck * KNACK.chain.most)}). Any other blow halves that`, item: 'golden_leaf' },
-  treasure_map: { craft: 'gathering', at: 4, name: 'Treasure map', text: `Your map: shows rare trees, and rocks with more than stone, within ${KNACK.map.far} tiles, and wild plants, rare things and hiding places within ${KNACK.map.near}`, item: 'amber' },
+  treasure_map: { craft: 'gathering', at: 4, name: 'Treasure map', text: `Your map: shows rare trees, rocks with more than stone, wild plants and rare things within ${KNACK.map} tiles`, item: 'amber' },
   big_bundles: { craft: 'gathering', at: 4, name: 'Big bundles', text: `Everything you gather: ${pc(KNACK.bundles.stacks)} more fits in each stack`, item: 'deeper_backpack' },
   safety_net: { craft: 'gathering', at: 7, name: 'Safety net', text: `After every ${KNACK.net} perfect blows: your next good one counts as perfect too`, item: 'pick_amber' },
   light_feet: { craft: 'gathering', at: 7, name: 'Light feet', text: `Outside fights: you walk ${pc(KNACK.feet)} faster. Your Spirit Mount runs ${pc(KNACK.hooves)} faster`, item: 'cloud_wool' },
@@ -179,17 +178,17 @@ export function pickedWith(id: KnackId, free: boolean, level: number, picked: re
 
 // ---- in words ----
 /** One thing that levels make better, and how much it is at a level. The two read as one sentence, and the value says what kind of more it is: “13% more”, “3% wider”, never a bare “+13%”, which Tobias couldn't read. */
-export interface Gained { readonly name: string; readonly value: string; /** Both in as few words as possible, for the path of levels (client/ui/level-path.ts). Its first number is the one that grows. */ readonly line: string }
+export interface Gained { readonly name: string; readonly value: string; /** Both in as few words as possible, for the path of levels (client/ui/level-path.ts). Its first number is the one that grows. Empty where another line says it too. */ readonly line: string }
 /** All that the levels up to this one bring, next to level 1. */
 export function gainedAt(craft: Craft, level: number): Gained[] {
-  const all: (Gained | false)[] = [], by = (part: number, how: string) => `${pc(part)} ${how}`, steps = level - 1;
+  const all: (Gained | false)[] = [], by = (part: number, how: string) => `${pc(part)} ${how}`;
   if (craft === 'gathering') {
-    const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level);
-    all.push(steps > 0 && { name: 'Wood and stone from each tree and rock', value: by(steps * YIELD.more / YIELD.first, 'more'), line: `${pc(steps * YIELD.more / YIELD.first)} more wood and stone` }, steps > 0 && { name: 'Harvest from each wild plant', value: by(PLANTS_GROW * steps / (topOf(craft) - 1), 'more'), line: `${pc(PLANTS_GROW * steps / (topOf(craft) - 1))} more from wild plants` }, steps > 0 && { name: 'Gathered things in one stack', value: `${Math.round(STACK * (stacksAt(level) - 1))} more`, line: `${Math.round(STACK * (stacksAt(level) - 1))} more in each stack` },
-      luck > 0 && { name: 'Rare finds turn up', value: by(luck, 'more often'), line: `${pc(luck)} more rare finds` }, gold > 0 && { name: 'Time to land a perfect blow', value: by(gold, 'longer'), line: `${pc(gold)} more time to land a perfect blow` }, pace > 0 && { name: 'Walking outside fights', value: by(pace, 'faster'), line: `You walk ${pc(pace)} faster outside fights` });
+    const much = sumOf('much', level), luck = sumOf('luck', level), stacks = Math.round(STACK * (stacksAt(level) - 1)), gold = sumOf('gold', level);
+    all.push(much > 0 && { name: 'Yield from trees, rocks and wild plants', value: by(much, 'more'), line: `${pc(much)} more yield from all gathering` }, luck > 0 && { name: 'Rare finds turn up', value: by(luck, 'more often'), line: `${pc(luck)} more rare finds` },
+      stacks > 0 && { name: 'Gathered things in one stack', value: `${stacks} more`, line: `${stacks} more in each stack` }, gold > 0 && { name: 'Time to land a perfect blow', value: by(gold, 'longer'), line: `${pc(gold)} more time to land a perfect blow` });
   } else if (craft === 'cooking') {
     const { tasty, delicious, back, batch, quick, lasts } = cookAt(level);
-    all.push({ name: 'Chance of a tasty dish, at the best kitchen', value: chance(tasty), line: `Up to ${chance(tasty)} chance of a tasty dish` }, { name: 'Chance of a delicious dish, at the best kitchen', value: chance(delicious), line: `Up to ${chance(delicious)} chance of a delicious dish` }, lasts > 0 && { name: 'Effects of your dishes last', value: `${lasts}% longer`, line: `Your dishes last ${lasts}% longer` },
+    all.push({ name: 'Chance of a tasty dish, at the best kitchen', value: chance(tasty), line: `Up to ${chance(tasty)} tasty and ${chance(delicious)} delicious dishes` }, { name: 'Chance of a delicious dish, at the best kitchen', value: chance(delicious), line: '' }, lasts > 0 && { name: 'Effects of your dishes last', value: `${lasts}% longer`, line: `Your dishes last ${lasts}% longer` },
       back > 0 && { name: 'Chance to get an ingredient back', value: pc(back), line: `${pc(back)} chance to get an ingredient back` }, batch > 0 && { name: 'Dishes you can cook at once', value: `${batch} more`, line: `Cook ${batch} more at once` }, quick > 1 && { name: 'Your dishes are done', value: by(quick - 1, 'faster'), line: `Your dishes are done ${pc(quick - 1)} faster` });
   } else {
     const farms = farmerAt(level);

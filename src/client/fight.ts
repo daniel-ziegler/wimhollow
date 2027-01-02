@@ -106,10 +106,12 @@ const APART = 0.55;
 const RUSHING = 0;
 
 /** A throw that this browser shows by itself, from the moment of the hit on. ends: when it is over by the server's clock, once the server has said so. flies: see Throw. */
-interface Flung { from: { x: number; z: number }; to: { x: number; z: number }; at: number; ms: number; flies: boolean; ends: number | null; /** Somebody else's blow: it sets off softly instead of with a jerk. */ glides?: true; /** Through the air, so many tiles high in the middle, and turning over once. */ high?: number; /** On the hook of a Nightglass Halberd, around whoever swings it. off, gap: where it was as it was caught, from the way they look, and caught: when that shows here. */ around?: { by: number; dir: number; off: number; gap: number; caught: number } }
+interface Flung { from: { x: number; z: number }; to: { x: number; z: number }; at: number; ms: number; flies: boolean; ends: number | null; /** Somebody else's blow: it sets off softly instead of with a jerk. */ glides?: true; /** It is sucked in: it holds out for a moment, and then it flies there faster and faster. */ sucked?: true; /** Through the air, so many tiles high in the middle, and turning over once. */ high?: number; /** On the hook of a Nightglass Halberd, around whoever swings it. off, gap: where it was as it was caught, from the way they look, and caught: when that shows here. */ around?: { by: number; dir: number; off: number; gap: number; caught: number } }
 /** So long a throw waits for the server's word before it is taken back, and how soon a difference between the two is gone, in milliseconds. */
 /** The first part of the way comes on slowly, and from then on it is where it really is. */
 const softly = (q: number) => q * smooth(Math.min(1, q / 0.35));
+/** How far it has come when it is sucked in, this far through the time that takes: it leans away a little, and then it whips in, and is there by SUCKED. */
+export const SUCKED = 0.82, suckedBy = (q: number) => { const p = Math.min(1, q / SUCKED); return p * p * (1.7 * p - 0.7); };
 /** An enemy that gets no news for longer than this stands still, and then glides to where it really is, most of the way in so many milliseconds. */
 const STARVED = 60, CATCHES_UP = 140;
 const FLUNG = { waits: 700, eases: 90, /** How far apart the two may end, in tiles. */ lets: 0.8 };
@@ -184,7 +186,7 @@ export type Happening =
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */
   | { t: 'thrown' | 'turned' | 'shield-caught'; by: number; x: number; z: number; dir: number; item: ItemId }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
-  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts' | 'roots'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts' | 'roots' | 'slams' | 'finale'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean; /** The last one that a swing came to, of several. */ last?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. `block`: petals stop a whole blow on someone, see view/features/right-clicks-more.ts. */
   | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** On top of a blow, such as a burn. */ extra?: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
@@ -593,6 +595,9 @@ export class Fight {
   }
   /** How far ahead of you the blow that lands now brings everyone together, or 0. */
   private gathersTo(): number { const swing = this.swings.get(this.game.you); return swing ? (this.moveOf(swing).gathers ?? 0) * this.bigOf(this.game.you) : 0; }
+  /** These are about to be sucked in by the line of an Emberwood Greatbow, until then. */
+  sucks(ids: readonly number[], until: number) { for (const id of ids) this.sucking.set(id, until); }
+  private readonly sucking = new Map<number, number>();
   private fling(imp: SeenImp, { x, z }: { x: number; z: number }, ms: number, flies: boolean, now: number, ends: number | null) { delete imp.off; imp.flung = { from: { x: imp.x, z: imp.z }, to: { x, z }, at: now, ms, flies, ends }; }
   /** Somebody tossed it over their head. ends: by the server's clock. */
   tossed(id: number, to: { x: number; z: number }, ms: number, ends: number, high: number) { const imp = this.imps.get(id); if (imp) { this.fling(imp, to, ms, false, this.now, ends); imp.flung!.high = high; } }
@@ -631,6 +636,7 @@ export class Fight {
     // Your own blows are on the list already, but not what you threw or shot.
     if ((m.by !== this.game.you || !flung || flung.ends !== null) && !m.drags) imp.pushes = pushedBy(imp.pushes, num(m.by), Math.hypot(to.x - imp.x, to.z - imp.z), now);
     if (flung?.around) { flung.ends = num(m.ends); return; }
+    if (m.drags && (this.sucking.get(imp.id) ?? 0) > now) { this.sucking.delete(imp.id); this.fling(imp, to, num(m.ms), false, now, num(m.ends)); imp.flung!.sucked = true; return; }
     if (!flung || flung.ends !== null || m.by !== this.game.you) { this.fling(imp, to, num(m.ms), m.flies === true, now, num(m.ends)); if (!moves(num(m.by))) imp.flung!.glides = true; return; }
     // A little further here or there is made up for once it has landed, so that a hit always looks the same.
     flung.ends = num(m.ends);
@@ -778,7 +784,7 @@ export class Fight {
     if (leaps) { const far = Math.hypot(imp.x - x, imp.z - z); if (far > CATCH_UP.from * elapsedMs && far < CATCH_UP.most) imp.off = { x: x - imp.x, z: z - imp.z, eases: CATCHES_UP }; }
     imp.starved = starved;
     if (flung) {
-      const t = this.now - flung.at, over = flung.ends === null ? t > FLUNG.waits : at >= flung.ends, q = Math.min(1, t / flung.ms), here = flung.around ? this.onHook(flung) : flung.high ? { x: flung.from.x + (flung.to.x - flung.from.x) * q, z: flung.from.z + (flung.to.z - flung.from.z) * q } : alongThrow(flung.from, flung.to, flung.glides ? softly(q) : q);
+      const t = this.now - flung.at, over = flung.ends === null ? t > FLUNG.waits : at >= flung.ends, q = Math.min(1, t / flung.ms), here = flung.around ? this.onHook(flung) : flung.high ? { x: flung.from.x + (flung.to.x - flung.from.x) * q, z: flung.from.z + (flung.to.z - flung.from.z) * q } : flung.sucked ? { x: flung.from.x + (flung.to.x - flung.from.x) * suckedBy(q), z: flung.from.z + (flung.to.z - flung.from.z) * suckedBy(q) } : alongThrow(flung.from, flung.to, flung.glides ? softly(q) : q);
       if (over && t >= flung.ms) { imp.off = { x: (imp.off?.x ?? 0) + here.x - imp.x, z: (imp.off?.z ?? 0) + here.z - imp.z }; imp.off.eases = Math.max(FLUNG.eases, Math.min(CATCHES_UP * 1.7, Math.hypot(imp.off.x, imp.off.z) * 80)); /* A friend's blow can have sent it another way. */ imp.flung = undefined; }
       else { imp.x = here.x; imp.z = here.z; }
     }

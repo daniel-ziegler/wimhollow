@@ -41,7 +41,7 @@ function picks(craft: Craft, at: Big, bag: Readonly<Items>): string {
 /** One level on the path: what gets better there, first what only some levels raise, and what there is to pick. */
 function step(craft: Craft, at: number): Step {
   const steady = steadyOf(craft), all = newAt(craft, at), pick = pickAt(craft, at), choices = pick && !isFreeAt(craft, at) ? knacksAt(craft, at as Big) : [], own = all.filter(({ name }) => !steady.includes(name));
-  return { at, brings: [...own, ...all.filter(one => !own.includes(one))].map(({ line }) => line), ...(pick && { pick: true, picks: big(pick) }), choices: choices.map(id => ({ picture: picture(KNACKS[id].item, false, true), name: KNACKS[id].name, tip: `knack-${id}` })) };
+  return { at, brings: [...own, ...all.filter(one => !own.includes(one))].map(({ line }) => line).filter(Boolean), ...(pick && { pick: true, picks: big(pick) }), choices: choices.map(id => ({ picture: picture(KNACKS[id].item, false, true), name: KNACKS[id].name, tip: `knack-${id}` })) };
 }
 for (const id of KNACK_IDS) MORE_TIPS.set(`knack-${id}`, () => `<div class="tip-text"><h2>${KNACKS[id].name}</h2><p class="fx"><i class="dot"></i><span>${pickText(id)}</span></p></div>`);
 for (const craft of CRAFT_IDS) MORE_TIPS.set(`levels-${craft}`, () => { const level = levelAt(craft, learned[craft]), have = level > 1 ? levelTable(craft, 'now') : ''; return `<div class="tip-text"><h2>Level ${level} of ${topOf(craft)}</h2>${levelDots(level, topOf(craft), at => pickAt(craft, at) !== '')}${have ? `<h3 class="part">What you have so far</h3>${have}` : ''}</div>`; });

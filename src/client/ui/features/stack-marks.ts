@@ -7,7 +7,7 @@ import { tierOf } from '../../../rules/features/kinds/ranks';
 import { frameOver } from '../../view/features/health-bar';
 import { overStars } from '../../view/features/rank-stars';
 import { rankWays } from '../../view/features/rank-ways';
-import { VERBS } from '../../../rules/element-verbs';
+import { HEAT, VERBS } from '../../../rules/element-verbs';
 import { ELEMENTALS } from '../../../rules/elementals';
 import { clamp } from '../../../rules/numbers';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
@@ -45,7 +45,7 @@ const BAR = 0.025, UPRIGHT = Math.cos(40 * Math.PI / 180);
 
 const ORDER: readonly Element[] = ELEMENT_IDS;
 
-interface Mark { box: HTMLElement; many: number; most: number; level: number; until: number }
+interface Mark { box: HTMLElement; many: number; most: number; level: number; until: number; /** Until when the last gust in it lasts. */ blown: number }
 interface Row { pin: HTMLElement; at: Pin; /** How much room they make right now, in tiles. */ room: number; marks: Map<Element, Mark> }
 
 export class StackMarks {
@@ -72,10 +72,12 @@ export class StackMarks {
       Object.assign(row.at, place); row.pin.style.fontSize = `${high.toFixed(1)}px`;
       // Always in the same order, so that nothing changes places.
       all.sort((a, b) => ORDER.indexOf(a.element) - ORDER.indexOf(b.element));
-      for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { const { box, until } = row.marks.get(e)!; row.marks.delete(e); if (VERBS.on && e === 'wind' && until - now > FADES && row.marks.has('fire')) this.fly(box, row.marks.get('fire')!); else box.remove(); }
-      all.forEach(({ element, many, most, until, level }, i) => {
+      for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { const { box, until } = row.marks.get(e)!; row.marks.delete(e); if (VERBS.on && e === 'wind' && until - now > FADES && (row.marks.has('fire') || row.marks.has('shadow'))) this.fly(box, (row.marks.get('fire') ?? row.marks.get('shadow'))!); else if (VERBS.on && e === 'lightning' && until - now > FADES) this.goesOff(box); else box.remove(); }
+      all.forEach(({ element, many, most, until, level, gusts = [] }, i) => {
         const mark = row.marks.get(element) ?? this.mark(row, element);
         if (mark.many !== many || mark.most !== most || mark.level !== level) this.write(mark, element, many, most, level);
+        // Each comes and goes by its own time, and the news about them come a little earlier or later.
+        if ((element === 'fire' || element === 'shadow') && (mark.box.querySelectorAll('i').length !== gusts.length || Math.abs((gusts.at(-1) ?? 0) - mark.blown) > 400)) this.winds(mark, gusts, now);
         mark.until = until; mark.box.style.translate = `${((i - (all.length - 1) / 2) * high * 0.9).toFixed(1)}px ${(-up).toFixed(1)}px`; mark.box.style.opacity = (MARKS.opacity * clamp((until - now) / FADES)).toFixed(3);
       });
     }
@@ -83,7 +85,7 @@ export class StackMarks {
     this.last = now;
   }
   /** One for each enemy at most, and only where you fight yourself. */
-  private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number }>, now: number) {
+  private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly gusts?: readonly number[] }>, now: number) {
     if (!onFoes.few || VERBS.on) return has.filter(h => h.many > 0 && h.until > now);
     if (!isMarked(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now)) return [];
     const [was] = this.rows.get(id)?.marks.keys() ?? [], one = leading(has, this.elements.yours, now, was); return one ? [one] : [];
@@ -103,9 +105,28 @@ export class StackMarks {
     return row;
   }
   private mark(row: Row, element: Element): Mark {
-    const box = document.createElement('span'), mark = { box, many: 0, most: 0, level: 1, until: 0 };
+    const box = document.createElement('span'), mark = { box, many: 0, most: 0, level: 1, until: 0, blown: 0 };
     box.append(document.createElement('b')); row.pin.append(box); row.marks.set(element, mark);
     return mark;
+  }
+  /** A small Wind over the flame, or the Shadow, for each gust that is in it, which empties while its time runs out. */
+  private winds(mark: Mark, gusts: readonly number[], now: number) {
+    const [light, color] = TINTS.wind!, { most } = ELEMENTALS.wind, full = stackSymbol('wind', most, most, color, light);
+    mark.blown = gusts.at(-1) ?? 0;
+    for (const old of mark.box.querySelectorAll('i')) old.remove();
+    gusts.forEach((until, n) => {
+      const one = document.createElement('i'), rest = document.createElement('em'), left = clamp((until - now) / HEAT.stays);
+      one.style.translate = `${((n - (gusts.length - 1) / 2) * 0.72).toFixed(2)}em 0`; one.innerHTML = full; rest.innerHTML = full; one.append(rest); mark.box.append(one);
+      const empty = (part: number) => `inset(${((1 - part) * 100).toFixed(0)}% 0 0 0)`;
+      rest.animate([{ clipPath: empty(left) }, { clipPath: empty(0) }], { duration: Math.max(1, until - now), fill: 'forwards' });
+    });
+  }
+  /** Lightning that is full goes off at once, so its sign shows full for a moment while it bursts. */
+  private goesOff(box: HTMLElement) {
+    const face = box.firstElementChild as HTMLElement, [light, color] = TINTS.lightning!, { most } = ELEMENTALS.lightning, gone = () => box.remove();
+    face.innerHTML = stackSymbol('lightning', most, most, color, light); box.style.opacity = '1'; box.style.zIndex = '1';
+    if (this.calm.matches) { setTimeout(gone, FLIES.waits); return; }
+    face.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2)', opacity: 1, offset: 0.35 }, { transform: 'scale(2.3)', opacity: 0 }], { duration: 380, easing: 'ease-out' }).finished.then(gone, gone);
   }
   /** Wind that is full flies into the flames beside it, which then burn faster. */
   private fly(box: HTMLElement, { box: fire }: Mark) {

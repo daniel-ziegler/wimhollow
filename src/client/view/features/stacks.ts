@@ -15,6 +15,7 @@ import type { Effects } from '../../pack/fx';
 import { tuned } from '../../tune';
 import { airOf } from '../wind/wind';
 import { middleOf } from './cores';
+import { BODIES, ElementBodies, hasBody } from './element-bodies';
 import { bridgeHigh } from '../decks';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
@@ -102,6 +103,8 @@ const HOLDS = { every: 380, lasts: 420, from: 0.45, far: 1.15, boss: 2.1, seldom
 const WRAP = tuned('shadow_patch', 'Shadow on whoever takes more', { least: 0.4, most: 1.2 }, { least: ['How far it takes the body with few stacks', 0, 1.35], most: ['How far when full', 0, 1.35] });
 /** The same for an enemy in a region of shadow, before anybody hits it. */
 const REGION = 0.85;
+/** How far each takes the body itself when there is something around it too (element-bodies.ts). Shadow climbs, the others only tint it. Less on large ones, which would be nothing but patterns otherwise. */
+const WEARS: Partial<Record<Element, number>> = { fire: 0.35, radiance: 0.5, shadow: 0.75 };
 const MOST_POOLS = 24;
 /** One flat square for each. aPool: how full they are, how much of it is there, and a number of its own. */
 /** red: the Midnight Seamantis's own Shadow (midnight.ts), black over wine to rose instead of violet. */
@@ -124,7 +127,7 @@ void main() { float r = length(vAt), t = uTime + vPool.z*7.; vec2 way = vAt/max(
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = order;
   return { mesh, own, uniforms };
 }
-interface Has { element: Element; many: number; most: number; until: number; /** How hot it is (rules/element-verbs.ts). */ level: number; /** When the last one came. */ came: number }
+interface Has { element: Element; many: number; most: number; until: number; /** One more than the gusts in it (rules/element-verbs.ts). */ level: number; /** Until when each of them lasts. */ gusts?: readonly number[]; /** When the last one came. */ came: number }
 interface On { mark: Mark; has: Has[]; /** Whether it takes more from your hits. */ bonus: boolean; body: ReturnType<typeof middleOf>; /** When its next flames come, and the next wind in them. */ flames: number; gust: number }
 /** How large somebody looks. A stack of mushrooms counts as one, and so do bosses. */
 const LARGE: Partial<Record<SeenImp['kind'], number>> = { totter: 0.6, bellstilt: 0.6, prismhorn: 0.7, oompaw: 0.8, fleecer: 0.8, moletain: 1, barkguard: 1 };
@@ -137,7 +140,7 @@ class StackScene implements Scene {
   private readonly elements; private readonly fight;
   private readonly on = new Map<number, On>();
   private readonly later: { at: number; run: () => void }[] = [];
-  private readonly circles = circles(); private readonly pools = pools();
+  private readonly circles = circles(); private readonly pools = pools(); private readonly bodies = new ElementBodies();
   /** How much of a pool is under each enemy right now, and how full it is. */
   private readonly under = new Map<number, { there: number; full: number }>();
   /** The last news about what everyone shares, and about what is only yours. */
@@ -150,9 +153,9 @@ class StackScene implements Scene {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     this.elements.stacks = this.on;
     this.elements.shines = (x, z, reach, many) => { this.lights.push({ x, z, reach, at: performance.now(), clear: share(), big: false, seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many }); };
-    this.group.add(this.pools.mesh, this.circles.mesh);
+    this.group.add(this.pools.mesh, this.circles.mesh, this.bodies.group);
   }
-  welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); }
+  welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); this.bodies.clear(); }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run: carry(run) }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void, hue = 0) { this.elements.drawn.push({ element, ms, hue, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
@@ -160,8 +163,8 @@ class StackScene implements Scene {
 
   news(message: unknown) {
     const m = message as StacksNews, now = performance.now(); this.now = now;
-    if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most, level = 1]) => ({ element, many, most, level, until: now + ms })) })); this.shows(now); return; }
-    if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus }) => ({ at, bonus, has: [{ element: m.of, many, most, level: 1, until: now + ms }] })); this.shows(now); return; }
+    if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most, level = 1, gusts = []]) => ({ element, many, most, level, until: now + ms, gusts: gusts.map(g => now + g) })) })); this.shows(now); return; }
+    if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus, gusts = [] }) => ({ at, bonus, has: [{ element: m.of, many, most, level: 1, until: now + ms, gusts: gusts.map(g => now + g) }] })); this.shows(now); return; }
     // The server decides a blow before it lands on this screen.
     this.in(m.t === 'copy' ? 0 : this.fight.untilContact(m.by, now, true), () => this.happens(m));
   }
@@ -231,6 +234,17 @@ class StackScene implements Scene {
         this.lights.push({ x, z, reach, at: this.now, big: true, clear: share(), seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many: FULL });
         this.draw('radiance', 900, fx => { fx.ring('radiance', x, z, 0.4, reach, 420); if (!few) fx.ring('radiance', x, z, 0.2, reach * 0.62, 420); fx.open('radiance', this.body(at).at, null, 1.5, 1.5, []); fx.flash(x, 0.8, z, 1.7, 0.4); if (!few) fx.lift('radiance', this.body(at).at, 9, 750); });
       })); break;
+      // Lightning strikes whoever was full of it and leaps to the others, each time in the color of something that it carries.
+      case 'bolt': m.at.slice(0, few ? 2 : 4).forEach(({ path, of }, n) => this.in(n * 45, () => {
+        const bodies = path.map(mark => this.body(mark)), first = bodies[0]!, { x, z } = first.at();
+        this.draw('lightning', 1400, fx => { fx.strike('lightning', x, z, 280, few ? 0.9 : 1.15); if (!few) fx.zap('lightning', first.at, 1.3, first.front); });
+        bodies.slice(1).forEach((next, i) => {
+          const wait = 90 + i * 60, front = Math.max(first.front, next.front), colors = of.length ? of : (['lightning'] as const);
+          colors.forEach((e, k) => this.draw(e, 900, fx => fx.leap(e, first.at, next.at, { wait: wait + k * 70, size: 1.25, front, lands: () => { this.draw(e, 500, f => f.open(e, next.at, null, 0.45, 0.45, [])); } })));
+        });
+      })); break;
+      // One stack more than fits: a small lick of flame, much smaller than what a gust does.
+      case 'more': m.at.slice(0, few ? 2 : 5).forEach((at, n) => this.in(n * 30, () => { const b = this.body(at); this.draw(m.of, 500, fx => { fx.open(m.of, b.at, null, 0.5, 0.35, []); if (!few) fx.lift(m.of, b.at, 2, 450); }); })); break;
       // It leaps over to those beside them.
       case 'over': if (m.of === 'fire' || m.of === 'wind') { const from = this.body(m.from), level = this.on.get(m.to[0]?.[0] ?? -1)?.has.find(h => h.element === 'fire')?.level ?? 1; for (const mark of m.to.slice(0, few ? 1 : HEAT.to)) { const to = this.body(mark); this.draw(m.of, 700, fx => fx.leap(m.of, from.at, to.at, { size: 0.7, front: to.front }), m.of === 'fire' ? hueOf(level) : 0); } } break;
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of few ? m.to.filter(id => id === this.game.you || id === m.to[0]) : m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 && !few ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
@@ -244,7 +258,7 @@ class StackScene implements Scene {
     const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
     if (onFoes.few || !fire || !one.body || now < one.flames) return;
     const hot = fire.level - 1, hue = hueOf(fire.level), stoked = VERBS.on ? 0 : wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)) * largerAt(fire.level), big = bigOf(one.mark[0], imp), many = 1 + Math.round(part * (1 + 2 * big) + 2 * Math.min(1.5, stoked) + Math.min(2, hot * 0.5)), aside = 0.1 + front * (0.22 + 0.2 * big);
-    one.flames = now + FLAMES.every;
+    one.flames = now + FLAMES.every / (VERBS.on ? Math.min(3, 1 + 0.5 * hot) : 1);
     // Everyone's stacks burn together, so they are yours for a while after your own hit.
     hush(this.muchOn(one.mark[0], now) < 1);
     this.draw('fire', 700, fx => { for (let i = 0; i < many; i++) { const a = i / many * 6.283 + now / 500, x = many > 1 ? Math.sin(a) * aside : 0, z = many > 1 ? Math.cos(a) * aside : 0; fx.mark('fire', x, 0.25 + 0.45 * big, z, size * (1 + 0.35 * big), FLAMES.lasts, i * 40, () => at()); } if (stoked > 0.5 || hot > 1) { const p = at(); fx.spark('fire', p); fx.gleam({ ...p, y: 0.6 }, stoked || Math.min(1.2, 0.25 * hot)); } }, hue);
@@ -271,20 +285,25 @@ class StackScene implements Scene {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
       own.much = (own.much ?? 0) + (this.muchOn(id, now) - (own.much ?? 0)) * ease;
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : bridgeHigh(x, z);
+      const imp = this.fight.imps.get(id), size = id ? (imp && kindOf(imp).power?.size) ?? 1 : 1.9;
       const few = onFoes.few, yoursAt = id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss;
       // One element at most, and only once it is full: until then the sign over its head says how much there is.
-      const only = few && one && isMarked(yoursAt, now) ? leading(one.has, this.elements.yours, now, own.only) : undefined; own.only = only?.element;
+      const shows = few && one && (isMarked(yoursAt, now) || BODIES.on && now - (yoursAt ?? -1e9) < BODIES.stays);
+      // What wind strengthens is what counts, so beside another element it only shows in how that one moves.
+      const only = shows ? (BODIES.on ? leading(one.has.filter(h => hasBody(h.element)), this.elements.yours, now, own.only) : undefined) ?? leading(one.has, this.elements.yours, now, own.only) : undefined; own.only = only?.element;
       ELEMENT_IDS.forEach((e, i) => {
-        if (few) { const to = only?.element === e && only.many >= only.most ? WORN.full * Math.min(1, (only.until - now) / BODY.goes) : ELEMENTALS[e].hold.marks && buildsNow.dark.has(id) ? WORN.region : 0; own.has[i]! += (to - own.has[i]!) * ease; return; }
+        if (few) { const to = BODIES.on && only?.element === e && hasBody(e) ? WEARS[e]! / Math.max(1, size) * (0.35 + 0.65 * only.many / only.most) * Math.min(1, (only.until - now) / BODY.goes) : only?.element === e && only.many >= only.most ? WORN.full * Math.min(1, (only.until - now) / BODY.goes) : ELEMENTALS[e].hold.marks && buildsNow.dark.has(id) ? WORN.region : 0; own.has[i]! += (to - own.has[i]!) * ease; return; }
         const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), asked = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0, to = marks && buildsNow.dark.has(id) ? Math.max(REGION, asked) : asked;
         own.has[i]! += (to - own.has[i]!) * ease;
       });
       const [fire, wind] = (['fire', 'wind'] as const).map(e => one?.has.find(h => h.element === e)?.many ?? 0) as [number, number];
       const level = one?.has.find(h => h.element === 'fire')?.level ?? 1;
-      own.hue = hueOf(level); own.stoked += ((few ? 0 : VERBS.on ? Math.min(1, (level - 1) * 0.25) : mixed(fire, wind)) - own.stoked) * ease;
+      own.hue = BODIES.on ? 0 : hueOf(level); own.stoked += ((few ? 0 : VERBS.on ? Math.min(1, (level - 1) * 0.25) : mixed(fire, wind)) - own.stoked) * ease;
+      const high = one?.body?.at().y ?? 0, tall = Math.max(own.tall, Math.min(2.5, high * (1.5 + 0.5 * own.big)));
+      this.bodies.tell(id, only, Math.min(1, (level - 1) / 3), { x, y: own.y, z, tall, wide: Math.max(0.5 * size * (1 + 0.35 * own.big), ((one?.body?.front ?? 0) - 0.3) / 1.4, id ? 0 : tall * 0.6), much: own.much }, elapsedMs);
       if (!one && !(buildsNow.dark.has(id) && this.fight.imps.has(id)) && own.has.every(n => n < 0.01)) wears.delete(id);
     }
-    this.shine(now); this.pool(now, elapsedMs);
+    this.bodies.frame(now, elapsedMs); this.shine(now); this.pool(now, elapsedMs);
   }
   private hold(one: On, now: number, imp?: SeenImp) {
     const wind = one.has.find(h => ELEMENTALS[h.element].hold.slows), { boss } = this.fight;

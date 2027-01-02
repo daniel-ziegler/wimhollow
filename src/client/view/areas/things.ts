@@ -53,7 +53,7 @@ void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*a
   if (aCut.w > 1.5) { vec2 q = s - vec2(0., aCut.y); float c = cos(aCut.x), n = sin(aCut.x); s = vec2(q.x*c + q.y*n, q.y*c - q.x*n) + vec2(0., aCut.y); lean = 0.; }
   vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); float thins = floor(aLean.z/256.), opens = aLean.z - thins*256.; vThin = thins/100.; vOpens = vec2(floor(opens)/255., fract(opens)/.99); vNearer = aLean.w; vRooted = step(aNear.z, -.5); vPart = vec4(aAt.xy + 1., aAt.zw - 1.)/uSheet.xyxy; vTile = (aAt.zw - aAt.xy)/((aFrame.zw - aFrame.xy)*aSpot.z)/uSheet; vShown = aNear.w > 1.5 ? 1. : aNear.w;
   gl_Position = projectionMatrix*viewMatrix*vec4(vPlain + uRight*lean, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`;
-const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vNearer, vRooted; flat in vec2 vOpens; flat in float vThin; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe[2]; uniform vec2 uOpen; uniform float uLeafy, uSoft;
+const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vNearer, vRooted; flat in vec2 vOpens; flat in float vThin; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe[2]; uniform vec2 uOpen; uniform float uLeafy, uSoft, uCapped;
 float dot2(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float lump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(dot2(i), dot2(i + vec2(1, 0)), f.x), mix(dot2(i + vec2(0, 1)), dot2(i + 1.), f.x), f.y) - .5; }
 /** Whether it is open here. q: from the middle of your body on the screen, in tiles, on: the same place on the land, wide: the opening, and paint: the color, which the pieces at the edge change a little.
@@ -102,6 +102,9 @@ void main() { vec2 uv = vUv;
     if (leaf.r > .5) { vec2 off = (leaf.rg - 128.)*.5/uSheet/vTile*vec2(1., -1.), on = vec2(dot(at, uRight), dot(at, uUp)) + off; bool heart = leaf.r == 128. && leaf.g == 128.;
       float turn = heart ? .4 : .55*(lump(on*2.5) + .5), gone = smoothstep(turn, turn + .4, vThin);
       if (heart ? gone > .5 : length(off) > .42*(1. - gone)) { c = texture(uBare, uv*uSheet/vec2(textureSize(uBare, 0))); if (c.a < .5) discard; near = mix(vOwn.x, vOwn.y, leaf.b/255.); at = vPlain + uFrom*near; } } }
+  // A giant mushroom that makes way opens in the middle of its cap, and as far as a fight needs it. A ragged rim and the stem stay, so that you still see what blocks you.
+  if (uCapped > .5 && vThin > 0.) { vec2 size = (vPart.zw - vPart.xy)/vTile, q = ((uv - vPart.xy)/(vPart.zw - vPart.xy) - vec2(.5, .31))*size*vec2(1., -1.); q.y *= .5*size.x/(.31*size.y);
+    if (opened(q, vec2(dot(at, uRight), dot(at, uUp)), .39*size.x*vThin, c.rgb)) discard; }
   // Whoever walks on it stands in front of it.
   gl_FragDepth = (vDepth.x + (near + vNearer)*vDepth.y)*.5 + .5;
   c.rgb /= pow(c.a, 2.2);
@@ -114,6 +117,11 @@ void main() { vec2 uv = vUv;
 interface Outline { readonly wide: number; readonly solid: Uint8Array; readonly near: Uint8Array }
 /** What lets a tree lose its leaves one by one: how it looks without them, and which point belongs to which leaf. */
 const LEAFY: readonly SheetId[] = ['birches'];
+/** Where giant mushrooms grow. Their caps are as wide as four people, and hid whole fights. */
+const CAPPED: readonly SheetId[] = ['caps', 'glow'];
+/** A cap opens as a whole, so it asks for a little more than a tree: room around a body, in tiles, and so many of its 25 points may be covered before. */
+const CAP = { room: 0.6, sliver: 3 };
+const makesWay = (area: SheetId, s: Scenery) => LEAFY.includes(area) || (CAPPED.includes(area) && GRANDS[s.look!]!.tall > 2.5);
 async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: readonly number[]): Promise<Outline> {
   const wide = Math.ceil(w! / COARSE), high = Math.ceil(h! / COARSE), canvas = document.createElement('canvas');
   canvas.width = wide; canvas.height = high;
@@ -191,15 +199,15 @@ export class AreaThings {
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
     if (this.gone) { for (const p of pictures) p.dispose(); return; }
-    const mesh = this.meshOf(size, painted, area === 'blooms', area === 'brook' || area === 'gorge'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
+    const mesh = this.meshOf(size, painted, area === 'blooms', area === 'brook' || area === 'gorge', CAPPED.includes(area)), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
     this.coming.add(pictures, show, () => { for (const p of pictures) p.dispose(); mesh.material.dispose(); });
   }
   /** Sends the graphics chip a little more of the sheets that are coming, and all of them behind the loading screen, where nobody sees a picture that takes longer. Call once for each picture, also while nothing is drawn. */
   send(renderer: THREE.WebGLRenderer) { this.coming.send(renderer, this.hurried); }
   renew() { this.coming.renew(); }
   /** floors: people walk on all of it, so flat marks lie on it as on the ground. Shadows still don't. */
-  private meshOf(size: readonly number[], painted: Painted | readonly [], soft = false, floors = false): NonNullable<Sheet['mesh']> {
-    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 }, uSoft: { value: soft ? 1 : 0 } }, marks(floors ? HEAP : TREE));
+  private meshOf(size: readonly number[], painted: Painted | readonly [], soft = false, floors = false, capped = false): NonNullable<Sheet['mesh']> {
+    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 }, uSoft: { value: soft ? 1 : 0 }, uCapped: { value: capped ? 1 : 0 } }, marks(floors ? HEAP : TREE));
     for (const p of painted) if (p) p.flipY = false;
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
     const mesh = new THREE.Mesh(shape, paint);
@@ -302,9 +310,9 @@ export class AreaThings {
     for (const s of this.thins.keys()) was.add(s);
     for (const { s, mesh, first, cards } of this.drawn) if (was.has(s)) this.tell(mesh, s, first, cards);
   }
-  /** The trees with leaves of their own that cover somebody in a fight, or the room around them. */
+  /** The trees with leaves of their own, and the giant mushrooms, that cover somebody in a fight, or the room around them. */
   private *hiding(fighters: readonly { x: number; z: number; room: number }[], high: number) {
-    for (const { area, all, mesh, outline } of this.sheets) if (mesh && outline && LEAFY.includes(area)) for (const s of all) if (!isRuin(s) && !this.isFelled(s.id) && fighters.some(({ x, z, room }) => Math.abs(s.x - x) + Math.abs(s.z - z) < 16 && this.covers(s, outline, { x, y: high, z }, roomy(room)) > 0)) yield s;
+    for (const { area, all, mesh, outline } of this.sheets) { const leafy = LEAFY.includes(area); if (mesh && outline && (leafy || CAPPED.includes(area))) for (const s of all) if (makesWay(area, s) && !isRuin(s) && !this.isFelled(s.id) && fighters.some(({ x, z, room }) => Math.abs(s.x - x) + Math.abs(s.z - z) < 16 && this.covers(s, outline, { x, y: high, z }, roomy(leafy ? room : Math.min(room, CAP.room))) > (leafy ? 0 : CAP.sliver))) yield s; }
   }
   /** Opens each thing by itself, by how much of you or Wim it covers, so nothing opens beside you, which Becca asked for. Ruins stay whole. */
   private openUp(who: 0 | 1, me: { x: number; y: number; z: number } | null, elapsed: number, foe: { x: number; y: number; z: number } | null = null) {

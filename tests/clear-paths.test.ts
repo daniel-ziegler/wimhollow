@@ -15,6 +15,8 @@ import { World } from '../src/rules/world';
 const FREE = 0.8;
 /** Bridges, the two old gates under the giant trees, a gate that a path goes through, a boat where one ends at a lake, and the camp that lies across the pass. */
 const BELONGS = /bridge|^giants-ruin1$|^landmark ((gatearch|boat) |\w+ of pass$)/;
+/** Flat on the ground, where the homelands' people walk, so nobody is in the way of them. */
+const PRINTS = /^(paw|boot)prints$/;
 
 it('leaves every path free', () => {
   const skip = () => {}, { map, land } = (() => { const world = new World(LANDS[WORLDS.divided]()); return { map: world.land.map, land: world }; })();
@@ -28,7 +30,7 @@ it('leaves every path free', () => {
     ...(map.solids ?? []).filter(s => s.of !== undefined && !felled.has(s.of) && path(s.x, s.z) - s.radius < FREE).map(s => ({ what: `${keyOf(s.of!)}`, x: s.x, z: s.z, radius: s.radius })),
     ...ruinSolidsOf(map).map(s => ({ what: 'small ruin', ...s })),
     ...CLIMB_SHRINES.map(s => ({ what: 'shrine', ...s, radius: 0.62 })),
-    ...(['waystone', 'landmark', 'camp_chest', 'ore_rock', 'hideaway'] as const).flatMap(kind => adventure.thingsOf(kind)).map(t => ({ what: `${t.kind} ${String(t.state.stone ?? `${String(t.state.look)} of ${String(t.state.camp)}`)}`, x: t.x, z: t.z, radius: solidRadius(t) ?? 0 })),
+    ...(['waystone', 'landmark', 'camp_chest', 'ore_rock', 'hideaway'] as const).flatMap(kind => adventure.thingsOf(kind)).filter(t => !PRINTS.test(String(t.state.look))).map(t => ({ what: `${t.kind} ${String(t.state.stone ?? `${String(t.state.look)} of ${String(t.state.camp)}`)}`, x: t.x, z: t.z, radius: solidRadius(t) ?? 0 })),
   ];
   expect(found.filter(s => !BELONGS.test(s.what) && path(s.x, s.z) - s.radius < FREE).map(({ what, x, z }) => `${what} at ${x.toFixed(1)}, ${z.toFixed(1)}`)).toEqual([]);
 }, 60_000);

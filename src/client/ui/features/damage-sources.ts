@@ -22,10 +22,10 @@ export type Way = keyof typeof WAYS;
 export const BUSY = { all: 'As with one enemy', quiet: 'Quieter' } as const;
 export type Busy = keyof typeof BUSY;
 /** How the numbers of one fight go together, in the version with places and paths. The number of a blow comes out of the point that was hit, lands halfway between the wound and the head and goes on up a little, newer ones in front.
- * All kinds are about equally easy to notice: how large a number is goes by how much it is next to your usual blow and not by its kind, and older ones stay readable. `close`: every number is near the middle of its enemy and they may overlap a little. `even` is the one before: elements stand beside the enemy on the right, patches on the left. */
-export const BIRTHS = { close: 'New', even: 'As before' } as const;
+ * All kinds are about equally easy to notice: how large a number is goes by how much it is next to your usual blow and not by its kind, and older ones stay readable. Every number is near the middle of its enemy and they may overlap a little. `high`: all of them appear a little higher (`LIFT`). `close`: without that. */
+export const BIRTHS = { high: 'New', close: 'As before' } as const;
 export type Birth = keyof typeof BIRTHS;
-export const SOURCES: { way: Way; busy: Busy; birth: Birth } = { way: 'joined', busy: 'all', birth: 'close' };
+export const SOURCES: { way: Way; busy: Busy; birth: Birth } = { way: 'joined', busy: 'all', birth: 'high' };
 
 /** size: 1 is a letter of 1.05rem where a tile is `NEAR` points wide. On a larger screen the numbers grow with the enemies. */
 const STYLE: Readonly<Record<Source, { color: string; size: number }>> = {
@@ -49,15 +49,17 @@ const BORN = 25, WHITE = 50, BLOWS = 780, TICKS = 470, READ = 360, HEAVY = 1100,
 /** Your own blow throws its number: pressed flat by it at first, `press` along the blow. Then it flies up to its place, which it reaches after `takes`, and springs back into shape on the way. */
 const THROWN = { press: 0.34, takes: 210, springs: 230 } as const;
 /** How far a number goes on rising after the throw, in tiles, slower and slower, and how far beside its place each second number is, in its widths, so that both can be read where they overlap. stays: how much of the usual time it has. rises: for so many milliseconds. */
-const WAY = { on: 0.95, aside: { close: 0.16, even: 0.4 }, stays: 1.15, rises: 620 } as const;
+const WAY = { on: 0.95, aside: 0.16, stays: 1.15, rises: 620 } as const;
 /** How much of the way from the wound to the head a number lands, but never farther than `most` tiles, because a boss is tall. */
 const BETWEEN = { up: 0.6, most: 1 } as const;
 /** So long a number has left at most once one, two, three newer ones are on the same enemy. None goes before `READ`, and a strong one has `strong` times as long. */
 const LEFT = { after: [520, 380, 280], strong: 1.25 } as const;
 /** What is older gets out of the way of a newer number on the same enemy: so much smaller and fainter with each. */
 const OLDER = { size: 0.95, seen: 0.9, most: 3, takes: 120 } as const;
-/** In the close version: how much of its way out to the side a number of an element or a patch still goes, how much of the wound's distance from the middle a blow keeps, and how much of a number others may cover before it looks for room. */
+/** In the even version: how much of its way out to the side a number of an element or a patch still goes, how much of the wound's distance from the middle a blow keeps, and how much of a number others may cover before it looks for room. */
 const CLOSE = { out: 0.42, wound: 0.15, covers: 0.3 } as const;
+/** So much higher than in the middle of its enemy every number appears, whatever it is from, in tiles of height. */
+const LIFT: Readonly<Record<Birth, number>> = { high: 0.4, close: 0 };
 /** In the even version. size: of a number as large as your usual blow. Another is `by` the power of how many times as much it is, within `least` and `most`, so that a tick can still be read and a critical hit doesn't cover the rest. golden: so much larger on top is a strong blow. At first, `usual` is a usual blow. How long a blow, a strong one and anything else stays, in milliseconds. */
 const EVEN = { size: 1.85, by: 0.32, least: 0.74, most: 1.2, golden: 1.04, usual: 9, blows: 800, heavy: 900, others: 800 } as const;
 /** In the even version: what burns or bites somebody again and again adds up in one number for each element, as long as the last bite came within `within` and the first within `most` milliseconds. Its letters say which element it is, so this hides nothing, and many bites of 0.3 no longer look like as many of 1. It jumps a little with each, `jumps` times as large. */
@@ -79,8 +81,8 @@ const COUNTS = 1500, SWEEPS = 260;
 /** So many at once. Then what isn't a blow goes first, the oldest first. */
 const MOST = 26;
 /** Where a number looks for room if others are in its way: so many of its widths to the side, and of its heights up. */
-const ROOM = [[0, 0], [0, 1], [1, 0], [1, 1], [0, 2], [-1, 1], [1, 2], [2, 0], [2, 1], [0, 3]] as const, LOOSE = [[0, 0], [0.6, 0], [-0.6, 0], [1, 0], [-1, 0]] as const, BESIDE = [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.75], [0, -0.75], [0.5, 0.75], [-0.5, 0.75], [1, 0], [-1, 0]] as const;
-/** The same in the close version: first up or down, and only a little to the side. */
+const ROOM = [[0, 0], [0, 1], [1, 0], [1, 1], [0, 2], [-1, 1], [1, 2], [2, 0], [2, 1], [0, 3]] as const, LOOSE = [[0, 0], [0.6, 0], [-0.6, 0], [1, 0], [-1, 0]] as const;
+/** The same in the even version: first up or down, and only a little to the side. */
 const NEXT = [[0, 0], [0, 0.7], [0, -0.7], [0.3, 0.7], [-0.3, 0.7], [0.35, 0], [-0.35, 0], [0, 1.3]] as const, OVER_IT = [[0, 0], [0, 0.7], [0, -0.7], [0.35, 0], [0.35, 0.7], [0.35, -0.7], [0, 1.4], [0.5, 1.4]] as const;
 const INK = '#1d1830';
 /** Their letters reach up or down. */
@@ -187,7 +189,6 @@ export class SourceNumbers {
     n.text = text; n.px = px; n.shows = undefined; n.w = text.length * 0.62 * px + 5; n.h = px * (TALLER.has(from) ? 1.3 : 1.05); n.word.style.fontSize = `${px / 16}rem`;
     face.width = drawn.wide; face.height = drawn.high; face.style.width = `${drawn.wide / EM}em`; this.paint(n, now);
   }
-  private get close() { return this.even && SOURCES.birth === 'close'; }
   /** In the even version: the size of its letters in points, where a tile is `NEAR` points wide. */
   private sized(much: number, strong: boolean) {
     const last = [...this.usual].sort((a, b) => a - b), usual = last.length < USUAL.least ? EVEN.usual : last[last.length >> 1]!;
@@ -303,8 +304,8 @@ export class SourceNumbers {
   /** The place of each source, and its own way there. Yours are over the head, elements at the right, patches and food at the left.
    * A blow begins where it landed, on the side of whoever struck, and jumps up. A burn climbs out of the flames, shadow comes up from the ground, a bolt drops from above, and what a patch does hops in from the side. */
   private joined(n: Live, h: Harm): Path {
-    const tile = this.tile(n.at), tall = this.height(h.who), wide = (h.who === 'boss' ? 1.3 : 0.3 + 0.14 * tall) * tile, out = (wide + n.w / 2) * (this.close ? CLOSE.out : 1), up = Math.abs(this.app.onScreen({ ...n.at, y: tall }).y - this.app.onScreen({ ...n.at, y: 0 }).y);
-    const at = (part: number, over = 0) => { n.part = part; n.over = over; };
+    const tile = this.tile(n.at), tall = this.height(h.who), wide = (h.who === 'boss' ? 1.3 : 0.3 + 0.14 * tall) * tile, out = (wide + n.w / 2) * CLOSE.out, up = Math.abs(this.app.onScreen({ ...n.at, y: tall }).y - this.app.onScreen({ ...n.at, y: 0 }).y);
+    const at = (part: number, over = 0) => { n.part = part; n.over = over + LIFT[SOURCES.birth]; };
     switch (n.from) {
       case 'swing': case 'ability': at(1, OVER); return this.thrown(n, h);
       case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 15 };
@@ -321,8 +322,8 @@ export class SourceNumbers {
     const { game } = this.app, imp = h.who === 'boss' ? undefined : this.fight.imps.get(h.who), on = imp ?? h, tall = this.height(h.who), me = game.position;
     const dir = imp && imp.hitBy === game.you ? imp.hitDir : Math.atan2(on.x - me.x, on.z - me.z), off = h.who === 'boss' ? 0.8 : FIGURES[imp?.kind ?? 'imp'].wide * 0.55;
     const pin = this.app.onScreen({ x: on.x, y: tall + OVER, z: on.z }), y = Math.min(1.15, Math.max(0.45, (h.who === 'boss' ? tall : FIGURES[imp?.kind ?? 'imp'].tall) * 0.48)), spot = this.app.onScreen({ x: on.x - Math.sin(dir) * off, y, z: on.z - Math.cos(dir) * off });
-    const tile = this.tile(n.at), x0 = spot.x - pin.x, y0 = spot.y - pin.y, side = (this.aside = -this.aside) * WAY.aside[SOURCES.birth] * n.w, head = -n.h * 0.45;
-    const x = x0 * (this.close ? CLOSE.wound : 0.4) + side, lands = y0 - Math.min((y0 - head) * BETWEEN.up, BETWEEN.most * tile), far = Math.hypot(x - x0, lands - y0) || 1;
+    const tile = this.tile(n.at), x0 = spot.x - pin.x, y0 = spot.y - pin.y, side = (this.aside = -this.aside) * WAY.aside * n.w, head = -n.h * 0.45;
+    const x = x0 * CLOSE.wound + side, lands = y0 - Math.min((y0 - head) * BETWEEN.up, BETWEEN.most * tile), far = Math.hypot(x - x0, lands - y0) || 1;
     return { x0, y0, waits: BORN, takes: QUICK, x, y: lands, rises: 0, thrown: { x: (x - x0) / far, y: (lands - y0) / far, toX: x0 + (x - x0) * 0.6, toY: y0 + (lands - y0) * 0.6 }, on: { y: -WAY.on * tile, from: BORN, ms: WAY.rises } };
   }
   /** Always the same place: blows over the head, elements to the right, patches and food to the left. */
@@ -350,12 +351,12 @@ export class SourceNumbers {
     if (!loose) for (const [id, { has }] of this.elements.stacks) { const imp = this.fight.imps.get(id); if (imp?.hp && has.length) others.push({ ...this.app.onScreen({ x: imp.x, y: barHeight(imp) + 0.4, z: imp.z }), w: tile * 0.36 * has.length, h: tile * 0.36 }); }
     const end = placeOn(path, thereOn(path)), goes = loose ? end.y - placeOn(path, n.stays - n.fades).y : 0, h = n.h + goes; // What it passes on its way up counts too.
     let least = Infinity, best = [0, 0];
-    for (const [side, up] of (loose ? this.close ? NEXT : this.even ? BESIDE : LOOSE : this.close ? OVER_IT : ROOM)) {
+    for (const [side, up] of (loose ? this.even ? NEXT : LOOSE : this.even ? OVER_IT : ROOM)) {
       const dx = side * out * w, dy = -up * h, x = here.x + end.x + dx, y = here.y + end.y + dy - goes / 2;
       const covers = others.reduce((sum, o) => sum + Math.max(0, (w + o.w) / 2 - Math.abs(x - o.x)) * Math.max(0, (h + o.h) / 2 - Math.abs(y - o.y)), 0);
       if (covers < least - 1) { least = covers; best = [dx, dy]; }
       // A little is fine for what follows itself, such as one bite of a burn after the other.
-      if (covers < w * h * (this.close ? CLOSE.covers : loose && !this.even ? 0.02 : 0.12)) break;
+      if (covers < w * h * (this.even ? CLOSE.covers : loose ? 0.02 : 0.12)) break;
     }
     path.x += best[0]!; path.y += best[1]!; if (!n.drawn) { path.x0 += best[0]!; path.y0 += best[1]!; }
   }
