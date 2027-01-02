@@ -35,7 +35,7 @@ const byRule = <T,>(make: (four: ReturnType<typeof fourOf>) => T) => Object.from
 const TRAILS: Record<Look, readonly string[]> = { none: ['#3a7f86', '#9be0d2', '#f7fff4'], honey: ['#8a5240', '#f2be55', '#fff3dc'], glass: [css(NIGHT_HIT[0]), css(NIGHT_HIT[2]), css(NIGHT_HIT[3])], birch: ['#8d7f86', '#efe6d8', '#fffdf6'], rose: ['#d9618f', '#f5a3c0', '#fff3f5'], fire: ['#8f2b1c', '#ff8a3c', '#ffe28a'], lightning: ['#27407f', '#86c4f8', '#f4fbff'], life: ['#22624c', '#83ea3e', '#f3ffc9'], ...byRule(([deep, middle, , core]) => [deep, middle, core].map(c => `#${c.toString(16).padStart(6, '0')}`)) };
 export const GLOWS: Record<Look, number> = { none: 0xf7fff4, honey: 0xffe2a8, glass: NIGHTGLASS.EDGE, birch: 0xfffaee, rose: 0xffe3ea, fire: 0xff9a4a, lightning: 0xb4dcff, life: 0xb6f27a, ...byRule(([, middle]) => middle) };
 /** From the camera into the world. */
-const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
+export const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
 /** How long an arrow is, how high it leaves, how much it rises for each tile, and how deep it goes into the ground. */
 const LONG = 0.78, HIGH = 0.72, RISE = 0.13, DEEP = 0.1;
 /** Its tip goes to the very middle of somebody, but in someone big at least this much of it still shows. */
@@ -71,6 +71,15 @@ const ARROWS = { willow_bow: arrowsOf('willow_bow', false), ramhorn_bow: arrowsO
   emberwood_greatbow: arrowsOf('emberwood_greatbow', false, { bigSize: 1.5, bigWide: 0.62 }) };
 /** How fast an arrow of the greatbow spins, in radians for each tile, and how far above and beside the fist it lies, in tiles, so that it goes through neither the hand nor the bow. */
 const SPIN = 1.5, SHELF = { up: 0.075, beside: 0.06 };
+
+/** Which way an arrow of the greatbow points on the string. way: from the string to the fist. */
+const onShelf = ({ nock, grip }: { nock: THREE.Vector3; grip: THREE.Vector3 }, way: THREE.Vector3) => { const aside = new THREE.Vector3(way.z, 0, -way.x).normalize(); return way.copy(grip).addScaledVector(UP, SHELF.up).addScaledVector(aside, SHELF.beside).sub(nock).normalize(); };
+/** Where the tip of the arrow on your greatbow is, and the height at which it flies on from there. */
+export const GREAT_HIGH = HIGH;
+export function greatTip(game: Game, out: THREE.Vector3) {
+  const held = nocks.get(game.you), person = game.people.get(game.you); if (!held || !person) return null;
+  const way = onShelf(held, held.grip.clone().sub(held.nock)); return out.copy(held.nock).add({ x: person.shown.x, y: 0, z: person.shown.z }).addScaledVector(way, GREAT_LONG);
+}
 
 interface Line { ribbon: Ribbon; look: Look; busy: boolean; /** Somebody else's. */ quiet: boolean }
 interface Mark { at: number; ms: number; show: (q: number, ribbon: Ribbon) => void; line: Line }
@@ -149,7 +158,7 @@ function live(game: Game): Scene {
     const here = new THREE.Vector3(person.shown.x, 0, person.shown.z), nock = held.nock.clone().add(here), way = held.grip.clone().sub(held.nock);
     if (way.lengthSq() < 0.001) way.set(Math.sin(person.shown.facing), 0, Math.cos(person.shown.facing));
     way.normalize();
-    if (great) { const aside = new THREE.Vector3(way.z, 0, -way.x).normalize(); way.copy(held.grip).addScaledVector(UP, SHELF.up).addScaledVector(aside, SHELF.beside).sub(held.nock).normalize(); }
+    if (great) onShelf(held, way);
     return Array.from({ length: count }, (_, i) => { const fan = way.clone().applyAxisAngle(UP, spread(count, i) * clamp(pull)); return { nock, way: fan, tip: nock.clone().addScaledVector(fan, lengthOf(great)) }; });
   };
   /** The bent line of air in front of the bow that runs out and is gone at once. */

@@ -6,7 +6,7 @@ import { BUILDING, home, homeWaits } from './ui/home-building';
 
 export type Trade = Craft | typeof BUILDING;
 export const trades = {
-  /** They see every profession, and all parts of its page as it opens. */ all: false,
+  /** They see every profession, with all parts of its page. */ all: false,
   /** Found and not looked at yet. */ fresh: new Set<Craft>(),
   /** Which parts of the page someone opened or folded themselves. */ open: new Map<Part, boolean>(),
 };
@@ -14,7 +14,7 @@ export const trades = {
 export const PARTS = ['levels', 'picks', 'finds'] as const;
 export type Part = (typeof PARTS)[number];
 export const isPart = (value: unknown): value is Part => (PARTS as readonly unknown[]).includes(value);
-export const isOpen = (part: Part) => trades.open.get(part) ?? trades.all;
+export const isOpen = (part: Part) => trades.open.get(part) ?? false;
 /** The first level with a pick. Until then the page shows only the levels up to it, and from then on the folded parts with everything else: Tobias's wish. */
 export const firstGoal = (craft: Craft) => bigsOf(craft)[0]!;
 export const showsParts = (craft: Craft) => trades.all || levelAt(craft, learned[craft]) >= firstGoal(craft);
