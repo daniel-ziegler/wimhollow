@@ -121,22 +121,22 @@ interface Knack { craft: Craft; at: Big; name: string; text: string; /** Its pic
 /** The ids are saved. */
 export const KNACKS = {
   // Three ways to gather, for people to mix: a rhythm of perfect blows, exploring, and hauling.
-  hot_streak: { craft: 'gathering', at: 4, name: 'Hot streak', text: `Each perfect blow in a row: +${pc(KNACK.chain.luck)} chance of rare finds (up to ${pc(KNACK.chain.luck * KNACK.chain.most)}). Any other blow halves that`, item: 'golden_leaf' },
+  hot_streak: { craft: 'gathering', at: 4, name: 'Hot streak', text: `Each perfect blow in a row: rare finds come ${pc(KNACK.chain.luck)} more often (up to ${pc(KNACK.chain.luck * KNACK.chain.most)}). Any other blow halves that`, item: 'golden_leaf' },
   light_feet: { craft: 'gathering', at: 4, name: 'Light feet', text: `Outside fights: you walk ${pc(KNACK.feet)} faster. Your Spirit Mount runs ${pc(KNACK.hooves)} faster`, item: 'cloud_wool' },
-  big_bundles: { craft: 'gathering', at: 4, name: 'Big bundles', text: `Everything you gather: +${pc(KNACK.bundles.stacks)} room in each stack`, item: 'deeper_backpack' },
+  big_bundles: { craft: 'gathering', at: 4, name: 'Big bundles', text: `Everything you gather: ${pc(KNACK.bundles.stacks)} more fits in each stack`, item: 'deeper_backpack' },
   safety_net: { craft: 'gathering', at: 7, name: 'Safety net', text: `After every ${KNACK.net} perfect blows: your next good one counts as perfect too`, item: 'pick_amber' },
   treasure_map: { craft: 'gathering', at: 7, name: 'Treasure map', text: 'Rocks with ore and the finest trees: show on your map', item: 'amber' },
   more_of_same: { craft: 'gathering', at: 7, name: 'More of the same', text: `The same kind as the last thing you gathered: gives ${pc(KNACK.same)} more`, item: 'stone' },
   golden_eye: { craft: 'gathering', at: 10, name: 'Golden eye', text: `Perfect blows: ${KNACK.eye} times the chance of the very rarest finds`, item: 'glowing_heartwood' },
   two_for_one: { craft: 'gathering', at: 10, name: 'Two for one', text: `Each rare find: ${pc(KNACK.double)} chance to get two`, item: 'blue_egg' },
-  bigger_bundles: { craft: 'gathering', at: 10, name: 'Bigger bundles', text: `Everything you gather: ${pc(KNACK.bundles.more)} more of it, and +${pc(KNACK.bundles.stacks)} room in each stack`, item: 'storage_chest' },
+  bigger_bundles: { craft: 'gathering', at: 10, name: 'Bigger bundles', text: `Everything you gather: ${pc(KNACK.bundles.more)} more of it, and ${pc(KNACK.bundles.stacks)} more fits in each stack`, item: 'storage_chest' },
   shockwave: { craft: 'gathering', at: 13, name: 'Shockwave', text: `Every ${KNACK.wave.every}th perfect blow in a row: also hits all trees and rocks within ${KNACK.wave.reach} tiles, ${KNACK.wave.hits} times as hard`, item: 'pick_silver' },
   one_better: { craft: 'gathering', at: 13, name: 'One better', text: `Each rare find: ${pc(KNACK.better)} chance to come one rarity higher`, item: 'silver_acorn' },
   strong_arms: { craft: 'gathering', at: 13, name: 'Strong arms', text: `Trees and rocks: take ${pc(KNACK.arms)} fewer blows`, item: 'axe_silver' },
   // Three ways to farm, for people to mix: less work, more of everything, and the garden's finds. What a plant does while it grows goes by who planted it, and what a harvest gives by who harvests.
   cloud_pail: { craft: 'farming', at: 4, name: 'Cloud in a pail', text: `Watering: reaches all planters within ${KNACK.farm.pours} tiles`, item: 'pail' },
   full_baskets: { craft: 'farming', at: 4, name: 'Full baskets', text: `Everything you harvest: gives ${pc(KNACK.farm.full)} more`, item: 'bellsquash' },
-  lucky_garden: { craft: 'farming', at: 4, name: 'Lucky garden', text: `Everything you plant: +${pc(KNACK.farm.lucky)} chance of Starlit Fruits and heirloom seeds`, item: 'heirloom_seed' },
+  lucky_garden: { craft: 'farming', at: 4, name: 'Lucky garden', text: `Everything you plant: brings Starlit Fruits and heirloom seeds ${pc(KNACK.farm.lucky)} more often`, item: 'heirloom_seed' },
   good_soil: { craft: 'farming', at: 7, name: 'Good soil', text: `Everything you plant: grows ${pc(KNACK.farm.soil)} faster`, item: 'planter' },
   one_of_a_kind: { craft: 'farming', at: 7, name: 'One of a kind', text: `A garden plot or row with only one kind of plant: gives ${pc(KNACK.farm.alike)} more`, item: 'garden_plot' },
   star_harvest: { craft: 'farming', at: 7, name: 'Star harvest', text: `Every ${KNACK.farm.star}th plant you harvest: brings a Starlit Fruit. Gem plants don’t count`, item: 'starlit_fruit' },
@@ -183,27 +183,29 @@ export function pickedWith(id: KnackId, free: boolean, level: number, picked: re
 }
 
 // ---- in words ----
-/** One thing that levels make better, and how much it is at a level. */
+/** One thing that levels make better, and how much it is at a level. The two read as one sentence, and the value says what kind of more it is: “13% more”, “3% wider”, never a bare “+13%”, which Tobias couldn't read. */
 export interface Gained { readonly name: string; readonly value: string }
 /** All that the levels up to this one bring, next to level 1. */
 export function gainedAt(craft: Craft, level: number): Gained[] {
-  const all: (Gained | false)[] = [], more = (part: number) => `+${pc(part)}`, steps = level - 1;
+  const all: (Gained | false)[] = [], by = (part: number, how: string) => `${pc(part)} ${how}`, steps = level - 1;
   if (craft === 'gathering') {
     const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
-    all.push(steps > 0 && { name: 'Wood and stone', value: more(steps * YIELD.more / YIELD.first) }, steps > 0 && { name: 'Wild plants', value: more(PLANTS_GROW * steps / (topOf(craft) - 1)) }, steps > 0 && { name: 'Room in each stack', value: `+${Math.round(STACK * (stacksAt(level) - 1))}` },
-      luck > 0 && { name: 'Chance of rare finds', value: more(luck) }, gold > 0 && { name: 'Time for a perfect blow', value: more(gold) }, sees > 0 && { name: 'Finds show on your map', value: `within ${sees} tiles` }, pace > 0 && { name: 'Walking outside fights', value: more(pace) });
+    all.push(steps > 0 && { name: 'Wood and stone from each tree and rock', value: by(steps * YIELD.more / YIELD.first, 'more') }, steps > 0 && { name: 'Harvest from each wild plant', value: by(PLANTS_GROW * steps / (topOf(craft) - 1), 'more') }, steps > 0 && { name: 'Gathered things in one stack', value: `${Math.round(STACK * (stacksAt(level) - 1))} more` },
+      luck > 0 && { name: 'Rare finds turn up', value: by(luck, 'more often') }, gold > 0 && { name: 'Time to land a perfect blow', value: by(gold, 'longer') }, sees > 0 && { name: 'Finds show on your map', value: `within ${sees} tiles` }, pace > 0 && { name: 'Walking outside fights', value: by(pace, 'faster') });
   } else if (craft === 'cooking') {
     const { tasty, delicious, back, batch, quick, lasts } = cookAt(level);
-    all.push({ name: 'Tasty, at the best kitchen', value: chance(tasty) }, { name: 'Delicious, at the best kitchen', value: chance(delicious) }, lasts > 0 && { name: 'How long your dishes last', value: `+${lasts}%` },
-      back > 0 && { name: 'Chance to get an ingredient back', value: pc(back) }, batch > 0 && { name: 'Dishes you cook at once', value: `+${batch}` }, quick > 1 && { name: 'Cooking speed', value: more(quick - 1) });
+    all.push({ name: 'Chance of a tasty dish, at the best kitchen', value: chance(tasty) }, { name: 'Chance of a delicious dish, at the best kitchen', value: chance(delicious) }, lasts > 0 && { name: 'Effects of your dishes last', value: `${lasts}% longer` },
+      back > 0 && { name: 'Chance to get an ingredient back', value: pc(back) }, batch > 0 && { name: 'Dishes you can cook at once', value: `${batch} more` }, quick > 1 && { name: 'Your dishes are done', value: by(quick - 1, 'faster') });
   } else {
     const farms = farmerAt(level);
-    all.push(farms.more > 0 && { name: 'Your harvests', value: more(farms.more) }, farms.quick > 0 && { name: 'What you plant grows', value: `${pc(farms.quick)} faster` }, farms.stars > 0 && { name: 'Chance of Starlit Fruits and heirloom seeds', value: more(farms.stars) }, farms.water > 0 && { name: 'Waterings in your pail', value: `+${farms.water}` });
+    all.push(farms.more > 0 && { name: 'Harvest from each plant at home', value: by(farms.more, 'more') }, farms.quick > 0 && { name: 'What you plant grows', value: by(farms.quick, 'faster') }, farms.stars > 0 && { name: 'Starlit Fruits and heirloom seeds turn up', value: by(farms.stars, 'more often') }, farms.water > 0 && { name: 'Waterings in your pail', value: `${farms.water} more` });
   }
   return all.filter(line => line !== false);
 }
 /** Whatever of that this level makes better, with what it is then. */
 export const newAt = (craft: Craft, level: number): Gained[] => { const before = gainedAt(craft, level - 1); return gainedAt(craft, level).filter(({ name, value }) => before.find(line => line.name === name)?.value !== value); };
+/** The names of what every single level makes better, so that a list of levels can say it once. */
+export const steadyOf = (craft: Craft): string[] => { const each = FROM[craft].slice(1).map((_, i) => newAt(craft, i + 2).map(line => line.name)); return each[0]!.filter(name => each.every(names => names.includes(name))); };
 /** What there is to pick at this level, in a few words, or nothing. */
 export const pickAt = (craft: Craft, level: number): string => { const many = isBigJump(level) ? knacksAt(craft, level).length : 0; return many ? `pick one of ${many}` : isFreeAt(craft, level) ? 'pick any one more' : ''; };
 /** What there is to pick at this level with the names of all, for a small card, or nothing. */
