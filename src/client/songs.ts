@@ -1,7 +1,7 @@
 // The three songs of the Moonwood Harp as this browser knows them: what everyone plays, who feels which song, and how each looks and sounds. The rules are in rules/songs.ts and rules/features/harp.ts.
 // The notes in the world, the sign beside the weapon and the ones by your health are all drawn from `SONG_LOOKS`.
 import type { HarpNews } from '../rules/features/harp';
-import { feltNow, SONGS, type Felt } from '../rules/songs';
+import { feltNow, SONG, SONGS, type Felt } from '../rules/songs';
 import type { Game } from './game';
 
 const INK = '#1d1830';
@@ -35,15 +35,23 @@ export function songArt(song: number, ready = false): string {
   return light + `<g style="filter:drop-shadow(0 0 2.5px ${color})">${back}</g>` + signArt(song, ready ? 0.56 : 0.66) + small;
 }
 
+/** The same as a small round sign that is still read over a friend's head: what the song does, and around it a ring that runs out with it (`--left`, from 1 to 0, in harp.css). */
+export function songChip(song: number): string {
+  const { color, deep, sign, tilt } = SONG_LOOKS[song]!;
+  return `<svg viewBox="0 0 48 48" aria-hidden="true" style="--song:${color}"><circle cx="24" cy="24" r="23" fill="${INK}"/><circle cx="24" cy="24" r="16" fill="${deep}"/><circle class="left" cx="24" cy="24" r="19" pathLength="1" transform="rotate(-90 24 24)"/><path transform="translate(24 24) rotate(${tilt}) scale(.56) translate(-24 -24)" d="${sign}" fill="#fff" fill-rule="evenodd"/></svg>`;
+}
+
 interface Playing { song: number; ready: boolean }
-interface Songs { plays: Map<number, Playing>; feels: Map<number, Map<number, Felt>> }
+/** every: how long it lasted when it began, for how much of that is left. */
+interface Heard extends Felt { every: number }
+interface Songs { plays: Map<number, Playing>; feels: Map<number, Map<number, Heard>> }
 const all = new WeakMap<Game, Songs>();
 const songsOf = (game: Game): Songs => all.get(game) ?? all.set(game, { plays: new Map(), feels: new Map() }).get(game)!;
 const FIRST: Playing = { song: 0, ready: false };
 /** What somebody plays, and whether their next right click is the strong one. */
 export const playsNow = (game: Game, who = game.you): Playing => songsOf(game).plays.get(who) ?? FIRST;
 /** What somebody feels of each song right now, 0 for nothing, and whether it is the strong one. */
-export const feelsNow = (game: Game, who: number, now: number): { song: number; much: number; strong: boolean; left: number }[] => [...songsOf(game).feels.get(who) ?? []].filter(([, f]) => f.until > now).map(([song, f]) => ({ song, much: feltNow(song, f, now), strong: f.strong > now, left: f.until - now }));
+export const feelsNow = (game: Game, who: number, now: number): { song: number; much: number; strong: boolean; left: number; part: number }[] => [...songsOf(game).feels.get(who) ?? []].filter(([, f]) => f.until > now).map(([song, f]) => ({ song, much: feltNow(song, f, now), strong: f.strong > now, left: f.until - now, part: Math.min(1, (f.until - now) / f.every) })).sort((a, b) => a.song - b.song);
 export const whoFeels = (game: Game): Iterable<number> => songsOf(game).feels.keys();
 
 export function hearSongs(game: Game, m: HarpNews) {
@@ -51,7 +59,7 @@ export function hearSongs(game: Game, m: HarpNews) {
   if (m.t === 'plays') plays.set(m.who, { song: m.song, ready: m.ready });
   else if (m.t === 'feels') {
     const of = feels.get(m.who) ?? feels.set(m.who, new Map()).get(m.who)!;
-    if (m.ms) of.set(m.song, { until: now + m.ms, strong: now + m.strong }); else of.delete(m.song);
+    if (m.ms) of.set(m.song, { until: now + m.ms, strong: now + m.strong, every: Math.max(SONG.lasts, m.ms) }); else of.delete(m.song);
   }
 }
 export const forgetSongs = (game: Game) => { all.delete(game); };
