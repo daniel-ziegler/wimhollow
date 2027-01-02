@@ -121,7 +121,7 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 const ONCE: ReadonlySet<WimLineId> = new Set(['shrine', 'shrine.map', 'shrine.look']);
 
 /** Goals of the story with no fight at the end, see client/goals.ts. And how near its way you are when it counts as leading you, in tiles. */
-const PEACEFUL: ReadonlySet<string> = new Set(['river', 'trader', 'soup', 'soup-pot', 'soup-friend']), ON_ITS_WAY = 10;
+const PEACEFUL: ReadonlySet<string> = new Set(['river', 'trader', 'mender', 'soup', 'soup-pot', 'soup-friend']), ON_ITS_WAY = 10;
 export class Companion {
   /** Where it is, and how high. */
   readonly at = { x: 0, y: 1.2, z: 0 };

@@ -175,6 +175,8 @@ export interface Den extends Spot {
   readonly stays?: true;
 }
 
+/** For kinds that live nowhere by themselves and only where a homeland puts them, such as the Snare imp. */
+const PLACED: Habit = { share: 0, group: [1], nearest: 0 };
 
 export class Dens {
   readonly all: Den[] = [];
@@ -420,7 +422,7 @@ export class Dens {
     const { from, to } = MOUNTAIN, share = (to.v - onMountain(at.x, at.z).v) / (to.v - from.v);
     return kinds[Math.max(0, Math.min(kinds.length - 1, Math.floor(share * kinds.length)))]!;
   }
-  private habit(den: Pick<Den, 'kind' | 'inHollow' | 'onMountain'>): Habit { const own = kindOf(den); return (den.onMountain ? own.mountain : den.inHollow ? own.hollow : own.forest) ?? (own.forest ?? own.hollow ?? own.mountain)!; }
+  private habit(den: Pick<Den, 'kind' | 'inHollow' | 'onMountain'>): Habit { const own = kindOf(den); return (den.onMountain ? own.mountain : den.inHollow ? own.hollow : own.forest) ?? own.forest ?? own.hollow ?? own.mountain ?? PLACED; }
 
   /** Whether a kind could have a home here, next to those that are there already. */
   private suits(kind: ImpKind, at: Spot, inHollow: boolean): boolean {

@@ -6,6 +6,7 @@ import { boardWith, type Row } from '../../src/rules/features/build';
 import type { ItemId } from '../../src/rules/items';
 import { cellsOf, FIELD, isPatch, keyOf, work } from '../../src/rules/patchwork';
 import { measure, random } from './patchwork';
+import { finisherNote } from './finishers';
 import { strengthFrom } from '../../src/client/ui/strength';
 
 const [tries = 150, seconds = 30] = process.argv.slice(2).map(Number).filter(n => n > 0), only = process.argv.slice(2).find(a => /[a-z]/.test(a) && !a.startsWith('-') && !a.includes('/'));
@@ -50,7 +51,7 @@ if (!TOUCH.on) throw new Error('The rule is off');
 if (process.env.AUDIT) {
   for (const weapon of WEAPONS) for (const rest of [[], ['firecracker']] as ItemId[][]) {
     const base = new Map<string, number[]>(), luck = random(3), audited = (process.env.AUDIT === '1' ? ['hot_coal', 'grumpy_stone', 'firecracker', 'healing_patch', 'ladybird', 'quick_feather', 'lucky_penny', 'stag_beetle', 'mosquito'] : process.env.AUDIT.split(',')) as ItemId[];
-    console.log(`\n${weapon}${rest.length ? ' with a Seed Pod between sword and boots' : ''}`);
+    console.log(`\n${weapon}, ${finisherNote(weapon)}${rest.length ? ' with a Seed Pod between sword and boots' : ''}`);
     for (const patch of audited) {
       const by = new Map<string, number>();
       for (let i = 0; i < 4000 && by.size < 14; i++) {
@@ -94,7 +95,7 @@ if (process.env.CLIMB) {
     // Another build: at least three of its patches are others, or lie between other gear.
     const builds: (typeof found)[number][] = [];
     for (const f of found.filter(f => f.score >= best * 0.93)) if (builds.every(b => { const left = [...b.says]; return f.says.filter(s => { const i = left.indexOf(s); if (i >= 0) left.splice(i, 1); return i < 0; }).length >= 3; })) builds.push(f);
-    console.log(`\n${way} ${weapon}: best ${best.toFixed(1)}; ${found.filter(f => f.score >= best * 0.93).length} of ${climbs} searches came within 7%, with ${builds.length} different builds`);
+    console.log(`\n${way} ${weapon}, ${finisherNote(weapon)}: best ${best.toFixed(1)}; ${found.filter(f => f.score >= best * 0.93).length} of ${climbs} searches came within 7%, with ${builds.length} different builds`);
     for (const b of builds.slice(0, 3)) console.log(`  ${b.score.toFixed(1)} between gear: ${shares(b).join(' ') || 'nothing'} | others: ${patchesIn(b).filter(p => !shares(b).some(s => s.startsWith(p + ':'))).join(' ')}`, process.env.ROWS ? JSON.stringify(b.rows) : '');
   }
   process.exit(0);
@@ -109,7 +110,7 @@ for (const [name, { patches, heals }] of Object.entries(SETS).filter(([id]) => !
   const all = [...met.values()].sort((a, b) => b.score - a.score), best = all[0]!.score, middle = all[Math.floor(all.length / 2)]!.score, good = all.filter(a => a.score >= best * 0.93);
   const shared = new Map<string, number>();
   for (const { says } of good) for (const s of new Set(says)) { const [patch, to = ''] = s.split(':'); if (to.split('+').filter(t => t.length === 1).length > 1) shared.set(patch!, (shared.get(patch!) ?? 0) + 1); }
-  console.log(`\n${name} ${weapon}: best ${best.toFixed(1)}, middle ${middle.toFixed(1)} (best +${Math.round((best / middle - 1) * 100)}%), worst ${all.at(-1)!.score.toFixed(1)}; ${good.length} of ${all.length} within 7%`);
+  console.log(`\n${name} ${weapon}, ${finisherNote(weapon)}: best ${best.toFixed(1)}, middle ${middle.toFixed(1)} (best +${Math.round((best / middle - 1) * 100)}%), worst ${all.at(-1)!.score.toFixed(1)}; ${good.length} of ${all.length} within 7%`);
   console.log(`  between gear in those: ${[...shared].sort((a, b) => b[1] - a[1]).map(([p, n]) => `${p} ${Math.round(n / good.length * 100)}%`).join(', ')}`);
   // "CHECK=1": whether the numbers beside the patchwork agree with the fights.
   if (process.env.CHECK) { const told = all.map(a => { const s = strengthFrom(boardWith(a.rows)); return s.damage + s.heals * heals; }), rank = (v: readonly number[]) => { const o = v.map((n, i) => [n, i] as const).sort((a, b) => a[0] - b[0]), out: number[] = []; o.forEach(([, i], nth) => { out[i] = nth; }); return out; }, a = rank(told), b = rank(all.map(x => x.score)), n = a.length, mean = (n - 1) / 2; console.log(`  the number beside it: agrees ${(a.reduce((t, v, i) => t + (v - mean) * (b[i]! - mean), 0) / a.reduce((t, v) => t + (v - mean) ** 2, 0)).toFixed(2)} (1: same order), says ${(told.reduce((t, v) => t + v, 0) / all.reduce((t, x) => t + x.score, 0)).toFixed(2)} of the fights`); }
