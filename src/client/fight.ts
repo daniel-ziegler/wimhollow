@@ -340,6 +340,8 @@ export class Fight {
   yoursOnBoss = -1e9;
   /** The boss, while there is one. Its own drawing keeps this up to date. */
   boss: { name: 'wartlock' | BossKind; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean; /** What it does, for the checks that film it. */ act?: string } | null = null;
+  /** Where Brightbeard is while he wanders the world and nobody can fight him. */
+  roams: { x: number; z: number } | null = null;
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.worn); }
