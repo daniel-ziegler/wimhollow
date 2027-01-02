@@ -6,19 +6,34 @@ import type { Game } from '../../game';
 import { Ribbon } from '../../pack/vine';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
-import { soft } from '../soft';
+import { soft, toward } from '../soft';
 import { Bits } from './bits';
 import type { FeatureView, Scene } from './scene';
 
 /** How far the plates are from the body and how high, how far the burrs are, in tiles, and how long one round takes, how long something grows and goes, in milliseconds. others: how large it all is on someone else, so that a group doesn't get busy. */
 const LOOK = { ring: 0.62, high: 0.55, round: 5200, grows: 260, goes: 200, burrs: 0.46, others: 0.7 };
-const CHIPS = [0x4f8a4a, 0x8cc26a, 0xf2d06b], RED = ['#5a1022', '#f03a36', '#ff6a52'];
+const CHIPS = [0x6b4526, 0x7fb552, 0xf0bb52], RED = ['#5a1022', '#f03a36', '#ff6a52'];
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')));
 
-/** One plate of a turtle's shell: a bulging hexagon that looks along +z, with a golden rim. */
+/** One plate of a turtle's shell, as they really grow: an uneven six-sided piece that bulges, with a ridge for each year and a warm middle. It looks along +z. */
 function plate() {
-  const face = new THREE.CylinderGeometry(0.12, 0.175, 0.055, 6, 2).rotateX(Math.PI / 2), top = new THREE.CylinderGeometry(0.055, 0.1, 0.03, 6, 1).rotateX(Math.PI / 2).translate(0, 0, 0.04), rim = new THREE.CylinderGeometry(0.195, 0.195, 0.035, 6, 1).rotateX(Math.PI / 2).translate(0, 0, -0.025);
-  return [soft(rim, [0xb4702f, 0xf6c552, 0xffe594]), soft(face, [0x2f6a45, 0x5fa85a, 0xa9d67a]), soft(top, [0x4f8a4a, 0x8cc26a, 0xd2ee9a])].map(g => g.scale(1.35, 1.5, 1.35));
+  const AROUND = 48, STEPS = 16, WIDE = 0.27, at: number[] = [], local: number[] = [], index: number[] = [];
+  const edge = (a: number) => { const side = ((a / (Math.PI / 3)) % 1 + 1) % 1 - 0.5, flat = Math.cos(Math.PI / 6) / Math.cos(side * Math.PI / 3); return WIDE * (0.1 + 0.9 * flat) * (1 + 0.035 * Math.sin(a * 2 + 0.6) + 0.025 * Math.sin(a * 3 + 2)); };
+  // From the middle of the front to its rim, and then back along the inside.
+  for (const back of [false, true]) for (let k = 0; k <= STEPS; k++) for (let i = 0; i < AROUND; i++) {
+    const q = back ? 1 - k / STEPS : k / STEPS, a = i / AROUND * Math.PI * 2, r = edge(a) * q, ridge = 0.008 * Math.abs(Math.sin(q * Math.PI * 4));
+    at.push(Math.cos(a) * r, Math.sin(a) * r * 1.08, 0.1 * (1 - q * q) - (back ? 0.035 : 0) + (back ? 0 : ridge)); local.push(a, back ? 2 : q, 0);
+  }
+  for (let k = 0; k < STEPS * 2 + 1; k++) for (let i = 0; i < AROUND; i++) { const a = k * AROUND + i, b = k * AROUND + (i + 1) % AROUND; index.push(a, a + AROUND, b, b, a + AROUND, b + AROUND); }
+  const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('aLocal', new THREE.Float32BufferAttribute(local, 3)); shape.setIndex(index); shape.computeVertexNormals();
+  const horn = new THREE.Color(0x6b4526), amber = new THREE.Color(0xf0bb52);
+  return [soft(shape, [0x3c6b3c, 0x7fb552, 0xcbe58a], corner => {
+    const q = corner.l.y;
+    if (q > 1.5) { toward(corner, horn, 0.7); return; }
+    // A warm middle, then a few bold steps outward, and dark horn at the rim.
+    toward(corner, amber, 0.9 * clamp((0.38 - q) / 0.05) + 0.3 * clamp((q - 0.64) / 0.04) * clamp((0.84 - q) / 0.04));
+    toward(corner, horn, 0.85 * clamp((q - 0.86) / 0.05) + 0.42 * clamp(1 - Math.abs(q - 0.42) / 0.05) + 0.34 * clamp(1 - Math.abs(q - 0.62) / 0.05));
+  })];
 }
 /** One burr: a ball with hooks all around. */
 function burr() {
