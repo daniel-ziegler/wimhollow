@@ -42,6 +42,16 @@ const clockGoesOn = () => scheduler.wait(0);
 
 /** The land that everyone plays on, for all worlds that run in this process: Cloudflare can put many into one, with 128 MB for all of them. Nothing changes a land. */
 const sharedLands = new Map<LandName, WorldMap>();
+/** Worlds that open at the same moment in one process fetch one after the other. Four at once took 201 MB, because each unpacked the same land before any of them could share it, and Cloudflare ends all of them above 128. Since when somebody has been at it, or 0. */
+let fetching = 0;
+/** One that was ended in the middle never says so, so after this long the next one goes ahead. Nobody waits longer than the second, because Cloudflare gives a world 30 seconds to open. */
+const TURN_MS = 6000, MOST_WAIT_MS = 12_000;
+/** A world can't wait for a promise of another one, so it looks again and again. */
+async function inTurn(work: () => Promise<void>) {
+  for (const from = Date.now(); fetching && Date.now() - fetching < TURN_MS && Date.now() - from < MOST_WAIT_MS;) await scheduler.wait(15);
+  const mine = fetching = Date.now();
+  try { await work(); } finally { if (fetching === mine) fetching = 0; }
+}
 
 export class WorldHost extends DurableObject<Env> {
   /** Undefined until someone comes, so that a start that takes long counts as part of a visit. Cloudflare gives a world only 30 seconds before that. */
@@ -97,7 +107,8 @@ export class WorldHost extends DurableObject<Env> {
   }
 
   /** The land of this world and, if its save still stands on an older one, that too. */
-  private async fetchLands(name: WorldName) {
+  private fetchLands(name: WorldName) { return inTurn(() => this.fetchAll(name)); }
+  private async fetchAll(name: WorldName) {
     const saved = this.db.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'wild_land'").length ? this.db.run('SELECT name FROM wild_land')[0]?.name : undefined;
     const begins = ADVENTURES[name] && isNew(this.db) ? this.fetchNew(name) : undefined;
     // One after the other, because two lands on their way at once take more memory than there is.
