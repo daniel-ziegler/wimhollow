@@ -10,12 +10,14 @@ import type { Game } from '../../game';
 import { actor, fades, shareOf } from '../../others';
 import { powersOf } from '../../powers';
 import { Ribbon } from '../../pack/vine';
-import { inkFill, inkLine, ON_GROUND, shadow } from '../ink';
+import { inkFill, inkLine, shadow } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { bare, join, put } from '../shapes';
 import { calm, soft, tube, turned, type Tones } from '../soft';
+import type { Tint } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { keyAt, over, type Key } from './energy';
+import { PowerMarks, type MarkOnGround } from './power-marks';
 import type { FeatureView, Scene } from './scene';
 
 const key = (at: number, k: Partial<Omit<Key, 'at'>> = {}): Key => ({ at, hop: 0, drop: 0, lean: 0, give: 0, fist: 0, free: 0, wide: 0, blade: 0, head: 0, ...k });
@@ -36,21 +38,6 @@ const LIFT = 1.55, /** When the foot of a banner meets the ground after the pres
 const grown = (ms: number) => (ms < 90 ? mix(1, 0.9, smooth(ms / 90)) : ms < 230 ? mix(0.9, GROWING.body + 0.2, smooth((ms - 90) / 140)) : ms < 400 ? mix(GROWING.body + 0.2, GROWING.body, smooth((ms - 230) / 170)) : GROWING.body);
 const SHRINKS = { waits: 160, takes: 260 };
 
-/** Ground that broke: bent cracks that run out from the middle and get thinner, each dark with a light edge. */
-function cracksShape(arms: number, seed: number): [dark: THREE.BufferGeometry, light: THREE.BufferGeometry] {
-  const chance = (n: number) => { const s = Math.sin(seed * 91.7 + n * 47.3) * 43758.5; return s - Math.floor(s); }, dark: number[] = [], light: number[] = [];
-  const arm = (turn: number, from: number, long: number, wide: number, n: number) => {
-    const spots = [0, 0.3, 0.58, 0.82, 1].map((t, i) => { const a = turn + (i ? (chance(n + i) - 0.5) * 0.34 : 0), r = from + (long - from) * t; return [Math.sin(a) * r, Math.cos(a) * r] as const; });
-    for (const [to, much, off] of [[light, 1, 0.035], [dark, 0.62, 0]] as const) for (let i = 0; i < 4; i++) {
-      const [ax, az] = spots[i]!, [bx, bz] = spots[i + 1]!, l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l, wa = wide * much * (1 - i / 4) + off * (1 - i / 4), wb = wide * much * (1 - (i + 1) / 4) + off * (1 - (i + 1) / 4);
-      to.push(ax + nx * wa, 0, az + nz * wa, ax - nx * wa, 0, az - nz * wa, bx + nx * wb, 0, bz + nz * wb, bx + nx * wb, 0, bz + nz * wb, ax - nx * wa, 0, az - nz * wa, bx - nx * wb, 0, bz - nz * wb);
-    }
-  };
-  for (let i = 0; i < arms; i++) { const turn = (i + chance(i) * 0.6) / arms * Math.PI * 2, long = 0.62 + chance(i + 20) * 0.38; arm(turn, 0.05, long, 0.055, i * 7); if (chance(i + 40) > 0.45) arm(turn + 0.3, 0.38, long * 0.86, 0.03, i * 7 + 3); }
-  return [dark, light].map(at => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3))) as [THREE.BufferGeometry, THREE.BufferGeometry];
-}
-const CRACKS = { opens: 90, stays: 650, closes: 450 };
-
 /** Cloth and its darker and paler side, the sign on it, and the seam on the ground. */
 const LOOKS: Record<Cloth, { cloth: Tones; seam: string; sign: readonly (readonly [number, number])[] }> = {
   plain: { cloth: [0x27468c, 0x3f74c9, 0x86b4f0], seam: '#5b95ea', sign: Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2, r = i % 2 ? 0.11 : 0.25; return [Math.sin(a) * r, Math.cos(a) * r] as const; }) },
@@ -70,30 +57,25 @@ function bannerShape(cloth: Cloth) {
     cloth: calm(join([soft(put(hung(wide, 0, -tall), [0, 0, 0.06]), CREAM), soft(put(hung(wide - 0.07, 0, -tall + 0.09), [0, 0, 0.085]), look.cloth), bare(soft(put(flatOf(look.sign, 0.02), [0, -tall * 0.47, 0.115], [0, 0, 0], 1.15), GOLD))])),
   };
 }
-/** How many stitches the seam has, how long they are and how long it takes to sew it all around. */
-const SEAM = { many: 28, long: 0.3, wide: 0.075, sews: 520, in: 0.95 };
-const stitch = (() => { const { long, wide } = SEAM, s = new THREE.Shape(); s.moveTo(-long + wide, -wide); s.lineTo(long - wide, -wide); s.absarc(long - wide, 0, wide, -Math.PI / 2, Math.PI / 2); s.lineTo(-long + wide, wide); s.absarc(-long + wide, 0, wide, Math.PI / 2, Math.PI * 1.5); return new THREE.ShapeGeometry(s, 5).rotateX(-Math.PI / 2); })();
-
-interface Stands { id: number; x: number; z: number; by: number; group: THREE.Group; swings: THREE.Group; seams: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; lit: number; at: number; ends: number; told: boolean; gone: boolean }
-interface Crack { at: number; wide: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
+interface Stands { id: number; x: number; z: number; by: number; group: THREE.Group; swings: THREE.Group; edge: MarkOnGround | null; lit: number; at: number; ends: number; told: boolean; gone: boolean }
 interface Pull { at: number; ms: number; x: number; z: number; foes: { id: number; ribbon: Ribbon; was: THREE.Vector3; bend: number }[]; by: number; landed: boolean }
 
 /** A flat hand of light takes hold of each: outside, inside, middle. */
-const GRIPS = ['#3b62c4', '#8fc2ff', '#f4fbff'], GLOOM = [0xbfb0ff, 0x8f7ee0, 0xe9e3ff];
+const GRIPS = ['#3b62c4', '#8fc2ff', '#f4fbff'], GLOOM = [0xbfb0ff, 0x8f7ee0, 0xe9e3ff], EARTH = [0x6b4a32, 0x8f6a45, 0xb58d5c, 0x6fae4e];
+/** The air of a giant's blow, of a pull, and of a blow out of nowhere: its light and its shade. */
+const HEAVY: Tint = [new THREE.Color(0xfff6d8), new THREE.Color(0xf0c067)], PULLS: Tint = [new THREE.Color(0xf4fbff), new THREE.Color(0x8fc2ff)], UNSEEN: Tint = [new THREE.Color(0xf3eeff), new THREE.Color(0x8f7ee0)];
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), state = powersOf(game), doing = new Map<number, { power: Power; at: number; dir: number; fell?: true }>(), air = airOf(game);
-  const cracks: Crack[] = [], pulls: Pull[] = [], stands = new Map<number, Stands>(), shrinks = new Map<number, number>(), shapes = new Map<Cloth, ReturnType<typeof bannerShape>>(), m4 = new THREE.Matrix4(), turnBy = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), eye = new THREE.Vector3(-0.55, -0.66, -0.55).normalize();
+  const marks = new PowerMarks(), landings = new Map<number, MarkOnGround>(), pulls: Pull[] = [], stands = new Map<number, Stands>(), shrinks = new Map<number, number>(), shapes = new Map<Cloth, ReturnType<typeof bannerShape>>(), eye = new THREE.Vector3(-0.55, -0.66, -0.55).normalize();
   const spot = (who: number) => (who === game.you ? game.me?.shown ?? game.position : game.people.get(who)?.shown) ?? null;
   const fill = inkFill(), line = inkLine();
 
-  function crack(x: number, z: number, wide: number, light: string) {
-    const made = new THREE.Group(), shapes = cracksShape(9, Math.random() * 100), paints = [light, '#3b2a24'].map(color => fades(new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, ...ON_GROUND })));
-    [shapes[1], shapes[0]].forEach((shape, i) => { const mesh = new THREE.Mesh(shape, paints[i]); mesh.renderOrder = 1.9 + i * 0.01; mesh.position.y = i * 0.004; made.add(mesh); });
-    made.position.set(x, heightAt(x, z) + 0.04, z); group.add(made); cracks.push({ at: performance.now(), wide, group: made, paints });
-  }
-  const dropCrack = (c: Crack) => { group.remove(c.group); for (const o of c.group.children) (o as THREE.Mesh).geometry.dispose(); for (const p of c.paints) p.dispose(); };
+  group.add(marks.group);
+  /** The ground breaks under something heavy. hot: how much its cracks glow. */
+  const crack = (x: number, z: number, wide: number, hot = 0) => { marks.add('broken', x, z, wide, performance.now(), { lasts: 1350, much: hot }); };
+  const unland = (who: number) => { const m = landings.get(who); if (m) { marks.drop(m); landings.delete(who); } };
   const dropPull = (p: Pull) => { for (const f of p.foes) { group.remove(f.ribbon.mesh); f.ribbon.dispose(); } };
-  const dropStand = (s: Stands) => { group.remove(s.group, ...s.seams); for (const m of s.seams) { m.material.dispose(); m.dispose(); } stands.delete(s.id); };
+  const dropStand = (s: Stands) => { group.remove(s.group); if (s.edge) marks.drop(s.edge); stands.delete(s.id); };
 
   function plant(id: number, now: number) {
     const b = state.banners.get(id); if (!b) return;
@@ -101,62 +83,81 @@ function live(game: Game): Scene {
     const whole = new THREE.Group(), swings = new THREE.Group(), high = heightAt(b.x, b.z);
     for (const [to, geometry] of [[whole, shape.pole], [swings, shape.cloth]] as const) for (const [paint, order] of [[fill, 1], [line, 1], [shadow, 0]] as const) { const mesh = new THREE.Mesh(geometry, paint); mesh.renderOrder = order; to.add(mesh); }
     swings.position.set(0, HIGH - 0.16, 0); whole.add(swings); whole.position.set(b.x, high, b.z); whole.rotation.y = 0.733; whole.visible = false; group.add(whole);
-    // Two layers of thread: a dark one that shows on light ground, and the color of the cloth on it.
-    const seams = ['#2b2140', LOOKS[b.cloth].seam].map((color, layer) => {
-      const mesh = new THREE.InstancedMesh(stitch, new THREE.MeshBasicMaterial({ color, transparent: true, ...ON_GROUND }), SEAM.many); mesh.renderOrder = 1.86 + layer * 0.01; mesh.frustumCulled = false; mesh.count = 0; group.add(mesh); return mesh;
-    });
-    stands.set(id, { id, x: b.x, z: b.z, by: b.by, group: whole, swings, seams, lit: 0, at: now + (b.by >= 0 && now - b.at < 100 ? PLANTED : 0), ends: b.ends, told: false, gone: false });
+    stands.set(id, { id, x: b.x, z: b.z, by: b.by, group: whole, swings, edge: null, lit: 0, at: now + (b.by >= 0 && now - b.at < 100 ? PLANTED : 0), ends: b.ends, told: false, gone: false });
   }
-  /** Lays so many stitches of the seam, each a little turned, as by hand. */
-  function sew(s: Stands, now: number) {
-    const shown = clamp((now - s.at) / SEAM.sews) * SEAM.many;
-    for (const [layer, mesh] of s.seams.entries()) {
-      mesh.count = Math.ceil(shown);
-      for (let i = 0; i < mesh.count; i++) {
-        const a = i / SEAM.many * Math.PI * 2 + 0.733, x = s.x + Math.sin(a) * BANNER.reach, z = s.z + Math.cos(a) * BANNER.reach, pops = clamp(shown - i), size = pops < 1 ? 1.3 * pops : 1;
-        turnBy.setFromAxisAngle(up, a + (i % 2 ? 0.13 : -0.13)); m4.compose(new THREE.Vector3(x, heightAt(x, z) + 0.03, z), turnBy, new THREE.Vector3(size * (layer ? 1 : 1.12), 1, size * (layer ? 1 : 1.7))); mesh.setMatrixAt(i, m4);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+  /** How far each of them jumps, as the rules told. */
+  const aims = new Map<number, number>(), furrows: { mark: MarkOnGround; ms: number }[] = [];
+  /** A weapon twice its size tears the air open all around, and the ground with it. */
+  function heavy(by: number, x: number, z: number, dir: number, now: number) {
+    const at = spot(by) ?? { x, z }; crack(x, z, 3.2, 1);
+    air.sweep({ x: at.x, z: at.z, y: 0.75, dir, arc: 1.75, far: 4.4, deep: 0.62, ms: 80, tint: HEAVY, hard: 2.6 }, now); air.burst({ x, z, from: 0.6, far: 4.4, at: now + 30, ends: now + 420, high: 0.4, dir, half: 1.5, air: 0.8, things: 0.7, colors: EARTH, tint: HEAVY });
+  }
+  /** Two long cuts that cross where nobody was a moment ago. */
+  function cuts(_by: number, x: number, z: number, dir: number, now: number) {
+    const bx = x - Math.sin(dir) * 1.2, bz = z - Math.cos(dir) * 1.2;
+    air.sweep({ x: bx, z: bz, y: 0.95, dir, arc: 1.2, far: 2.9, deep: 0.5, ms: 55, tint: UNSEEN, hard: 2 }, now); air.sweep({ x: bx, z: bz, y: 0.5, dir, arc: 1.2, far: 2.9, deep: 0.5, ms: 55, back: true, tint: UNSEEN, hard: 2 }, now + 50); marks.mist(bx, bz, now);
+  }
+  const blows: { m: Extract<PowerNews, { t: 'struck' }>; at: number }[] = [];
+  let armed: { of: Power; from: number; until: number } | null = null, told = -1e9;
+  function strikes(m: Extract<PowerNews, { t: 'struck' }>, now: number) {
+    const huge = m.power === 'giant'; actor(m.by); (huge ? heavy : cuts)(m.by, m.x, m.z, m.dir, now);
+    fight.note({ t: 'power', does: huge ? 'huge' : 'ambush', by: m.by, x: m.x, z: m.z, dir: m.dir, reach: huge ? 2.4 : 0.8 }); actor(null);
   }
   let landed = -1e9;
-  function lands(by: number, x: number, z: number, dir: number) { if (by === game.you) landed = performance.now(); crack(x, z, LEAPING.reach + 0.5, '#f0d9a8'); fight.note({ t: 'power', does: 'slam', by, x, z, dir, reach: LEAPING.reach }); }
+  function lands(by: number, x: number, z: number, dir: number) { if (by === game.you) landed = performance.now(); crack(x, z, LEAPING.reach + 0.3); unland(by); fight.note({ t: 'power', does: 'slam', by, x, z, dir, reach: LEAPING.reach }); }
   function begins(by: number, power: Power, dir: number, now: number) {
     doing.set(by, { power, at: now, dir });
     const at = spot(by); if (!at) return;
     const { x, z } = at;
     if (power === 'giant') shrinks.delete(by);
-    if (power === 'vanish') air.burst({ x, z, from: 0.15, far: 1.6, at: now + 40, ends: now + 420, high: 0.6, air: 0, half: 3.1, things: 2, colors: GLOOM });
+    // What is left of them stands there a moment longer, and comes apart.
+    if (power === 'vanish') marks.mist(x, z, now + 50);
+    if (power === 'leap') { unland(by); const far = aims.get(by) ?? LEAPING.far; landings.set(by, marks.add('landing', x + Math.sin(dir) * far, z + Math.cos(dir) * far, LEAPING.reach, now, { lasts: LEAPING.airs + 200 })); }
+    if (power === 'gather') air.burst({ x, z, from: 0.5, far: GATHERING.reach, at: now + GATHERING.winds - 40, ends: now + GATHERING.winds + GATHERING.flies, high: 0.4, inward: true, things: 0.25, colors: EARTH, tint: PULLS });
     fight.note({ t: 'power', does: power, by, x, z, dir, reach: 0 });
   }
   return {
     group, grounded: true, early: true,
-    welcome() { cracks.splice(0).forEach(dropCrack); pulls.splice(0).forEach(dropPull); for (const s of stands.values()) dropStand(s); doing.clear(); shrinks.clear(); state.clear(); },
+    welcome() { marks.clear(); landings.clear(); blows.length = 0; armed = null; pulls.splice(0).forEach(dropPull); for (const s of stands.values()) dropStand(s); doing.clear(); shrinks.clear(); state.clear(); },
     news(news) {
       const m = news as PowerNews & { own?: true }, now = performance.now();
       if (m.t === 'mends') { const s = stands.get(m.id); if (s) s.lit = now; return; }
       actor(m.by);
-      if (m.t === 'on') { if (state.hear(m, game.you, now, m.own)) begins(m.by, m.power, m.dir, now); if (m.id !== undefined) plant(m.id, now); }
+      if (m.t === 'on') { aims.set(m.by, m.far ?? LEAPING.far); if (state.hear(m, game.you, now, m.own)) begins(m.by, m.power, m.dir, now); if (m.id !== undefined) plant(m.id, now); }
       if (m.t === 'off' && (state.over(m.by, m.power) || m.power === 'giant')) { const at = spot(m.by); if (m.power === 'giant') shrinks.set(m.by, now + (m.used ? SHRINKS.waits : 0)); else if (at) { air.burst({ x: at.x, z: at.z, from: 0.2, far: 1.1, at: now, ends: now + 220, high: 0.6, air: 0, half: 3.1, things: 1, colors: GLOOM }); fight.note({ t: 'power', does: 'appear', by: m.by, x: at.x, z: at.z, dir: 0, reach: 0 }); } }
       if (m.t === 'pulls') {
-        const foes = m.who.flatMap(([id, x, z]) => { const imp = fight.imps.get(id); if (!imp) return []; const ribbon = new Ribbon(GRIPS, 9, 12); fades(ribbon.mesh.material); group.add(ribbon.mesh); const was = new THREE.Vector3(imp.x, heightAt(imp.x, imp.z) + 0.55, imp.z); fight.tossed(id, { x, z }, m.ms, m.ends, 0.75); return [{ id, ribbon, was, bend: (Math.random() - 0.5) * 0.9 }]; });
+        const foes = m.who.flatMap(([id, x, z]) => { const imp = fight.imps.get(id); if (!imp) return []; const ribbon = new Ribbon(GRIPS, 9, 12); fades(ribbon.mesh.material); group.add(ribbon.mesh); const far = Math.hypot(x - imp.x, z - imp.z); if (far > 0.5) furrows.push({ mark: marks.add('furrow', imp.x, imp.z, far, now, { lasts: 850, dir: Math.atan2(x - imp.x, z - imp.z) }), ms: m.ms }); const was = new THREE.Vector3(imp.x, heightAt(imp.x, imp.z) + 0.55, imp.z); fight.tossed(id, { x, z }, m.ms, m.ends, 0.75); return [{ id, ribbon, was, bend: (Math.random() - 0.5) * 0.9 }]; });
         if (m.boss) { const ribbon = new Ribbon(GRIPS, 9, 12); group.add(ribbon.mesh); foes.push({ id: -1, ribbon, was: new THREE.Vector3(m.boss[0], heightAt(m.boss[0], m.boss[1]) + 1.1, m.boss[1]), bend: 0.3 }); }
         pulls.push({ at: now, ms: m.ms, x: m.x, z: m.z, foes, by: m.by, landed: false });
         fight.note({ t: 'power', does: 'yank', by: m.by, x: m.x, z: m.z, dir: 0, reach: GATHERING.reach });
       }
       // Yours has come down on this page already.
       if (m.t === 'lands' && !(m.by === game.you && now - landed < 1500)) lands(m.by, m.x, m.z, m.dir);
-      if (m.t === 'struck') { if (m.power === 'giant') crack(m.x, m.z, 2.6, '#ffd66b'); fight.note({ t: 'power', does: m.power === 'giant' ? 'huge' : 'ambush', by: m.by, x: m.x, z: m.z, dir: m.dir, reach: m.power === 'giant' ? 2.4 : 0.8 }); }
+      // The server knows it a moment before your weapon is seen to arrive, so yours waits for it.
+      if (m.t === 'struck') blows.push({ m, at: now });
       actor(null);
     },
     frame(now) {
       if (!POWERS.on) return;
+      // Your own blow is seen as it meets somebody, and not once the server has said so.
+      const mine = state.giants.has(game.you) ? 'giant' : state.hidden.has(game.you) ? 'vanish' : null;
+      if (mine && (armed?.of !== mine || now > armed.until)) armed = { of: mine, from: now, until: 0 };
+      if (mine) armed!.until = now + 900;
+      if (armed && now < armed.until) {
+        const { from, of } = armed, met = [...fight.imps.values()].find(imp => (imp.yoursAt ?? -1e9) > from);
+        if (met) { armed = null; told = now; strikes({ t: 'struck', by: game.you, x: met.x, z: met.z, dir: fight.swings.get(game.you)?.dir ?? met.hitDir, power: of }, now); }
+      }
+      for (let i = blows.length - 1; i >= 0; i--) {
+        const { m, at } = blows[i]!, swing = m.by === game.you ? fight.swings.get(m.by) : undefined;
+        if (swing && !swing.checked && now - at < 400) continue;
+        blows.splice(i, 1); if (m.by !== game.you || now - told > 900) strikes(m, now);
+      }
       for (const [who, does] of doing) {
         const person = game.people.get(who), ms = now - does.at, k = person ? keyAt(ms, DOES[does.power]) : null;
         if (!person || ms > DOES[does.power].at(-1)!.at || fight.down.has(who) || who === game.you && dashOf(game).active) { doing.delete(who); continue; }
         if (does.power === 'leap' && ms >= LEAPING.airs && !does.fell) { does.fell = true; if (who === game.you) { actor(who); lands(who, person.shown.x, person.shown.z, does.dir); actor(null); } }
         // They are heavy now, and the ground feels it.
-        if (does.power === 'giant' && ms >= 240 && !does.fell) { does.fell = true; actor(who); crack(person.shown.x, person.shown.z, 1.5, '#ffd66b'); actor(null); }
+        if (does.power === 'giant' && ms >= 240 && !does.fell) { does.fell = true; actor(who); crack(person.shown.x, person.shown.z, 1.7, 0.6); actor(null); }
         if (!k) continue;
         person.pose = over(person.pose, k);
         if (does.power === 'leap' && ms < LEAPING.airs) { const t = ms / LEAPING.airs; person.pose = { ...person.pose, turn: does.dir, lift: LIFT * (t < 0.55 ? 1 - (1 - t / 0.55) ** 2 : 1 - ((t - 0.55) / 0.45) ** 2.2) }; }
@@ -170,10 +171,8 @@ function live(game: Game): Scene {
         const hidden = state.hidden.get(person.id);
         if (hidden !== undefined) person.veil = clamp((now - hidden - 60) / 160); else if (person.veil) { person.veil = Math.max(0, person.veil - 0.2); if (!person.veil) delete person.veil; }
       }
-      for (let i = cracks.length - 1; i >= 0; i--) {
-        const c = cracks[i]!, ms = now - c.at, ends = CRACKS.stays + CRACKS.closes; if (ms > ends) { dropCrack(c); cracks.splice(i, 1); continue; }
-        c.group.scale.setScalar(c.wide * (0.25 + 0.75 * (1 - (1 - clamp(ms / CRACKS.opens)) ** 3))); c.paints[0]!.opacity = 1 - clamp(ms / CRACKS.stays); c.paints[1]!.opacity = 0.8 * (1 - clamp((ms - CRACKS.stays) / CRACKS.closes));
-      }
+      for (const m of landings.values()) m.much = clamp((now - m.at) / LEAPING.airs); marks.frame(now);
+      for (const f of furrows) f.mark.much = clamp((now - f.mark.at) / f.ms) ** 1.3; while (furrows[0] && now - furrows[0].mark.at > 850) furrows.shift();
       for (let i = pulls.length - 1; i >= 0; i--) {
         const p = pulls[i]!, ms = now - p.at, me = spot(p.by) ?? p; if (ms > p.ms + 120) { dropPull(p); pulls.splice(i, 1); continue; }
         // The hand holds them all the way, and its light runs in behind them.
@@ -188,13 +187,13 @@ function live(game: Game): Scene {
         const ms = now - s.at, leaves = now - s.ends;
         if (leaves > 300) { state.banners.delete(s.id); dropStand(s); continue; }
         s.group.visible = ms > -70; if (ms < -70) continue;
-        if (!s.told && ms >= 0) { s.told = true; if (ms < 400) { actor(s.by); crack(s.x, s.z, 1.1, '#f0d9a8'); fight.note({ t: 'power', does: 'planted', by: s.by, x: s.x, z: s.z, dir: 0, reach: BANNER.reach }); actor(null); } }
+        if (!s.told && ms >= 0) { s.told = true; if (ms < 400) { actor(s.by); crack(s.x, s.z, 1.2); fight.note({ t: 'power', does: 'planted', by: s.by, x: s.x, z: s.z, dir: 0, reach: BANNER.reach }); actor(null); } }
         const falls = clamp(-ms / 70), shakes = ms > 0 ? Math.sin(ms / 34) * 0.13 * Math.exp(-ms / 130) : 0, sinks = clamp(leaves / 300) ** 2;
         s.group.position.y = heightAt(s.x, s.z) + falls * 1.7 - sinks * 3.4; s.group.rotation.z = shakes; s.group.scale.set(1, 1 - 0.12 * Math.exp(-Math.max(0, ms) / 60) * (ms > 0 ? 1 : 0), 1);
         const beats = Math.exp(-(now - s.lit) / 260); s.swings.rotation.x = -0.1 - 0.07 * Math.sin(now / 520 + s.id) - (ms > 0 ? 0.9 * Math.exp(-ms / 170) * Math.cos(ms / 75) : 0.6); s.swings.scale.setScalar(1 + 0.08 * beats);
-        if (ms > 0 && (s.seams[1]!.count < SEAM.many || ms < SEAM.sews + 200)) sew(s, now);
-        const me = game.me?.shown ?? game.position, inside = Math.hypot(me.x - s.x, me.z - s.z) < BANNER.reach, light = (inside ? SEAM.in : 0.55) * (1 - clamp(leaves / 300)) * Math.max(0.6, shareOf(s.by));
-        s.seams[0]!.material.opacity += (light * 0.5 - s.seams[0]!.material.opacity) * 0.2; s.seams[1]!.material.opacity += (Math.min(1, light + 0.3 * beats) - s.seams[1]!.material.opacity) * 0.2;
+        if (ms > 0) s.edge ??= marks.add('around', s.x, s.z, BANNER.reach, s.at, { color: LOOKS[state.banners.get(s.id)?.cloth ?? 'plain'].seam });
+        const me = game.me?.shown ?? game.position, inside = Math.hypot(me.x - s.x, me.z - s.z) < BANNER.reach, light = (inside ? 1 : 0.7) * (1 - clamp(leaves / 300)) * Math.max(0.7, shareOf(s.by));
+        if (s.edge) { s.edge.shown += (light - s.edge.shown) * 0.2; s.edge.much += (Math.min(1, (inside ? 0.6 : 0) + 0.8 * beats) - s.edge.much) * 0.25; }
       }
     },
   };
