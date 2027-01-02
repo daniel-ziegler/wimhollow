@@ -25,7 +25,7 @@ const LOOKS = {
 /** The shield of light. size: next to how wide the throw hits. grows: until it is that large, in milliseconds. */
 const LIGHT = tuned('silver_shield', 'The shield of light around it', { size: 1.05, strong: 0.9, grows: 170 }, { size: ['Size, next to how wide it hits', 0.4, 2], strong: ['How strong it is', 0, 1], grows: ['How long it takes to grow, ms', 0, 600] });
 for (const item of ['acorn_shield', 'silver_shield'] as const) {
-  knobsFor(item, 'The throw (right click)', THROWS[item], { far: ['How far it flies, tiles', 2, 12], fast: ['Speed as it leaves the hand', 10, 60], gathers: ['How soon it is fast on the way back', 20, 300], home: ['Highest speed on the way back', 5, 60], back: ['Damage on the way back', 0, 1.5], wide: ['How wide it hits, tiles', 0.2, 2], grudge: ['Grudge, times its damage', 1, 12], pulls: ['Pulls enemies this close to you, tiles (0: not at all)', 0, 4] });
+  knobsFor(item, 'The throw (right click)', THROWS[item], { far: ['How far it flies, tiles', 2, 12], fast: ['Speed as it leaves the hand', 10, 60], hangs: ['How long it hangs at its far end, ms', 0, 1500], drifts: ['How far it still creeps there, tiles', 0, 2], gathers: ['How soon it is fast on the way back', 20, 300], home: ['Highest speed on the way back', 5, 60], back: ['Damage on the way back', 0, 1.5], wide: ['How wide it hits, tiles', 0.2, 2], grudge: ['Grudge, times its damage', 1, 12], pulls: ['Pulls enemies this close to you, tiles (0: not at all)', 0, 4] });
   knobsFor(item, 'What it gives', SHIELDS[item], { health: ['Health', 0, 300], armor: ['Armor', 0, 100], grudge: ['Grudge', 0, 2] });
 }
 /** So far from whoever throws it the hand lets go and catches, in tiles. */
@@ -77,7 +77,7 @@ function live(game: Game): Scene {
         if (were.at(-1)?.ms !== flight.age) were.push({ ms: flight.age, x, z });
         if (were.length > 90) were.shift();
         const side = new THREE.Vector3(Math.cos(flight.dir), 0, -Math.sin(flight.dir)).applyAxisAngle(ACROSS, look.tilt), weapon = fight.weaponOf(who);
-        if (were.length > 1) air.blade(-1000 - who, { key: flight, from: were[0]!.ms, to: 2000, ms: flight.age, x: 0, z: 0, turn: 0, hard: 1.2, strong: look.strong, tint: tintOf(weapon, elementsOf(game).edges.get(who)), at(ms, tip, inner) {
+        if (were.length > 1) air.blade(-1000 - who, { key: flight, from: were[0]!.ms, to: 9000, ms: flight.age, x: 0, z: 0, turn: 0, hard: 1.2, strong: look.strong, tint: tintOf(weapon, elementsOf(game).edges.get(who)), at(ms, tip, inner) {
           let i = were.length - 1; while (i > 1 && were[i - 1]!.ms > ms) i--;
           const a = were[i - 1]!, b = were[i]!, q = Math.max(0, Math.min(1, (ms - a.ms) / Math.max(0.01, b.ms - a.ms)));
           tip.set(a.x + (b.x - a.x) * q, look.high, a.z + (b.z - a.z) * q); inner.copy(tip).addScaledVector(side, -look.wide); tip.addScaledVector(side, look.wide);
