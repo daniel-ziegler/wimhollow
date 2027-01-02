@@ -6,10 +6,10 @@
 // The longer one everyone goes through by themselves, up to the Seamantis, whoever else is there and whenever they come (`ownStep`, `isOnOwn` in guide-steps.ts). She wakes once all of them are ready and with her (`waitsFor`). Then they are part of the group (`joinGroup`), which shares recipes and puzzles from there.
 import type { Adventure, Note } from '../adventure';
 import { cropOf } from '../crops';
-import { itemInfo, listItems, RECIPE_IDS, type Items, type RecipeId } from '../items';
+import { listItems, RECIPE_IDS, wearOf, type Items, type RecipeId } from '../items';
 import { isEachOwn } from '../cave';
 import { ORES } from '../mining';
-import { FROM_MANTIS, WITH_NEEDLE } from '../teaches';
+import { FIRST_ARMS, WITH_NEEDLE } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
 import { FIRST_IMPS } from '../wide-map';
 import type { Thing } from '../things';
@@ -18,14 +18,13 @@ import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
 import { did, hasMade } from './did';
 import type { Feature } from './feature';
-import { keepPlace, roomOf, roomPlaceOf } from './first-room';
+import { beginHome, homeStep, keepPlace, roomPlaceOf, type HomeStep } from './first-room';
 import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
 import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
-import { hasGoals } from './has-goals';
+import { goalsNote, hasGoals } from './has-goals';
 import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, TUFTS, type GuideStep } from './guide-steps';
 import { hasLookedAt, hasPut } from './bag';
-import { levelOf } from './levels';
 import { bringIn, hasOpened, takeAlong } from './own-puzzles';
 import { teachGroup } from './teaching';
 import { hasSewn } from './patchwork';
@@ -42,7 +41,7 @@ const LOOKS_EVERY = 250;
 const OLD_PLANTS = 2;
 
 const everyone = (adventure: Adventure) => [...adventure.players.values()];
-const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'weapon');
+const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => wearOf(item) === 'weapon');
 /** When the hedge began to go. */
 const goesAt = new WeakMap<Adventure, number>();
 /** Whether the group has done this, on the shorter trail. */
@@ -61,18 +60,14 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   bench: (a, p) => hasPut(a, p, 'workbench'),
   axe: (a, p) => hasMade(a, p, 'axe_stone'),
   wood: (a, p) => did(a, p, 'felled'),
-  tablet: (a, p) => hasGoals(a, p),
   pick: (a, p) => hasMade(a, p, 'pick_stone'),
   rock: (a, p) => did(a, p, 'mined'),
   garden2: (a, p) => hasOpened(a, p, 'pen'),
   planter: (a, p) => hasPut(a, p, 'planter') && hasMade(a, p, 'planter'),
   seed: (a, p) => hasPut(a, p, 'gem_seed'),
-  wand: (a, p) => hasMade(a, p, 'builders_wand'),
-  // Whoever has put a chest in there did build one, also if it is gone by now.
-  build: (a, p) => roomOf(a, p) || did(a, p, 'chest'),
-  chest: (a, p) => did(a, p, 'chest') && hasMade(a, p, 'storage_chest'),
   garden3: (a, p) => hasOpened(a, p, 'glen'),
-  sword: (a, p) => hasWeapon(a, p) && hasMade(a, p, 'thorn_sword'),
+  // Any of the three.
+  sword: (a, p) => hasWeapon(a, p) && FIRST_ARMS.some(arm => hasMade(a, p, arm)),
   imps: (a, p) => ((a.bag(p).thistle_tuft ?? 0) >= TUFTS && did(a, p, 'fought') && hasWeapon(a, p)) || hasMade(a, p, 'leather_boots'),
   boots: (a, p) => hasMade(a, p, 'leather_boots'),
   mantis: (a, p) => a.bag(p).needle,
@@ -99,13 +94,11 @@ function openFor(adventure: Adventure) {
   if (isPast(adventure, 'puzzle')) openRoses(adventure, () => true);
 }
 /** On the longer trail: where someone is, for the light and the views on it. */
-export interface GuideNews { step: GuideStep | null; /** The lowest corner of the outline for their first room (first-room.ts), while they need one. */ outline?: Spot | null; /** The middle of a room that they have, for their chest. */ room?: Spot | null }
-/** The steps that need a room. */
-const isRoomStep = (step: GuideStep | null) => step === 'build' || step === 'chest';
+export interface GuideNews { step: GuideStep | null; /** What is next for their first room (first-room.ts), once the trail is over. */ home?: HomeStep; /** The lowest corner of its outline. */ outline?: Spot }
 const told = new WeakMap<Player, string>();
 function newsFor(adventure: Adventure, player: Player): GuideNews {
-  const step = ownStep(adventure, player), room = isRoomStep(step) ? roomOf(adventure, player) : null;
-  return { step, outline: isRoomStep(step) && !room ? roomPlaceOf(adventure, player) : null, room };
+  const home = homeStep(adventure, player), outline = home === 'room' ? roomPlaceOf(adventure, player) : null;
+  return { step: ownStep(adventure, player), ...(home && { home }), ...(outline && { outline }) };
 }
 function tell(adventure: Adventure, player: Player) {
   if (!adventure.intro) return;
@@ -113,10 +106,9 @@ function tell(adventure: Adventure, player: Player) {
   told.set(player, JSON.stringify(news));
   adventure.news('guide', news as unknown as Note, player);
 }
-/** Keeps the outline of their first room up to date. */
+/** Keeps their first room and its outline up to date. */
 function guideRoom(adventure: Adventure, player: Player) {
-  if (!isRoomStep(ownStep(adventure, player))) return;
-  if (!roomOf(adventure, player)) keepPlace(adventure, player);
+  if (homeStep(adventure, player) === 'room') keepPlace(adventure, player);
   if (told.get(player) !== JSON.stringify(newsFor(adventure, player))) tell(adventure, player);
 }
 function finish(adventure: Adventure, step: GuideStep) {
@@ -181,11 +173,12 @@ function keepUp(adventure: Adventure, player: Player) {
   const reached = (step: GuideStep) => hasOwnReached(adventure, player, step), isPast = (step: GuideStep) => reached(step) && ownStep(adventure, player) !== step, knows = (recipe: RecipeId) => adventure.hasLearned(player, recipe);
   INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
   if (reached('imps')) layStop(adventure);
-  if (reached('sew') && levelOf(adventure, player) > 1) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
-  // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
+  // The goals show from the start here, and after the trail too, whether or not they have read the tablet.
+  if (reached('pick') && !hasGoals(adventure, player)) adventure.remember(goalsNote(adventure, player), true);
+  // One for the sword, so that nobody needs a fight without a weapon.
   const isArmed = isPast('sword'), hasSword = HAS_DONE.sword!(adventure, player);
-  if ((reached('wand') || knows('builders_wand') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 2 });
-  // Whoever used them up for something else, such as a second wand, gets another. No imps come before the first sword (`WIDE.calm` in dens.ts), so there would be no way on.
+  if ((reached('sword') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 1 });
+  // Whoever used them up for something else, such as a second sword, gets another. No imps come before the first sword (`WIDE.calm` in dens.ts), so there would be no way on.
   if (knows('thorn_sword') && !isArmed && !hasSword) spare(adventure, player, 'thistle_tuft');
   // Soft fur for the boots, right after the first imps. No thistle cubs come before the Seamantis, so whoever used theirs up gets another.
   if (reached('boots') && !reached('sew') && !hasMade(adventure, player, 'leather_boots')) spare(adventure, player, 'soft_fur');
@@ -214,6 +207,7 @@ function goTo(adventure: Adventure, player: Player, step: GuideStep) {
   const joins = isOnOwn(adventure, player) && placeOf(step) >= placeOf('sew');
   if (joins) joinGroup(adventure, player, step); else adventure.remember(ownStepNote(adventure.key(player)), step);
   if (placeOf(step) > placeOf(guideStep(adventure)!)) adventure.remember(NOTE, step);
+  if (step === 'done') beginHome(adventure, player);
   tell(adventure, player);
 }
 /** Their first moment past the Seamantis. Where puzzles are shared from then on, what they know and have solved is the group's too, and the other way round. */
@@ -223,7 +217,7 @@ function joinGroup(adventure: Adventure, player: Player, step: GuideStep) {
   if (shares) for (const recipe of own) adventure.learn(recipe);
   adventure.remember(ownStepNote(adventure.key(player)), step);
   // Only what comes from the Seamantis gets a card. Whoever comes late would have to look at everything else that the group knows.
-  const more = adventure.recipesOf(player).filter(id => !own.includes(id)), hers: readonly RecipeId[] = [...FROM_MANTIS.recipes, ...WITH_NEEDLE];
+  const more = adventure.recipesOf(player).filter(id => !own.includes(id)), hers: readonly RecipeId[] = WITH_NEEDLE;
   hasLookedAt(adventure, player, more.filter(id => !hers.includes(id)));
   adventure.tellLearned(player, more);
   for (const kind of ['garden', 'chest'] as const) for (const thing of adventure.thingsOf(kind)) adventure.show(player, thing);
