@@ -31,6 +31,9 @@ export const mendStage = (adventure: Adventure, player: Player): MendStage | nul
 const moves = (adventure: Adventure, player: Player, stage: MendStage) => adventure.remember(noteOf(adventure, player), stage);
 /** For pages that begin after the end of the story: they have seen the city rebuild. */
 export const hasMended = (adventure: Adventure, player: Player) => moves(adventure, player, 'done');
+/** They have seen the city rebuild, but not yet the last screen. So whoever reloads or loses the connection in between still gets Wim's last words and that screen. */
+const lastOf = (adventure: Adventure, player: Player) => `mending:last:${adventure.key(player)}`;
+const ends = (adventure: Adventure, player: Player) => { moves(adventure, player, 'done'); adventure.remember(lastOf(adventure, player), 'waits'); };
 const isHere = (adventure: Adventure) => adventure.land.map.market === 'large';
 
 /** Whoever only helped friends with the Tollstorm gets to know the market by their own way first. Nobody can go back to where they have never been, and the memory there comes before the end. */
@@ -52,7 +55,10 @@ export const mending: Feature = {
   gear: true,
   joined(adventure, player) {
     const [city] = adventure.thingsOf('old_city'), runs = city && city.state.done !== true && far(player, inWest(adventure.land.map, GATE)) < SEES;
-    adventure.news('mending', { stage: isHere(adventure) ? mendStage(adventure, player) : null, ...(runs && { since: Math.max(0, adventure.now - Number(city.state.began)) }) } satisfies MendNews, player);
+    adventure.news('mending', { stage: isHere(adventure) ? mendStage(adventure, player) : null, ...(isHere(adventure) && adventure.recall(lastOf(adventure, player)) === 'waits' && { now: true as const }), ...(runs && { since: Math.max(0, adventure.now - Number(city.state.began)) }) } satisfies MendNews, player);
+  },
+  ask(adventure, player, { last }) {
+    if (last === true && adventure.recall(lastOf(adventure, player)) === 'waits') adventure.remember(lastOf(adventure, player), 'seen');
   },
   step(adventure) {
     if (!isHere(adventure)) return;
@@ -61,7 +67,7 @@ export const mending: Feature = {
       adventure.change(city, { done: true });
       makeRoom(adventure);
       // Friends who came along have seen it too, also those who weren't at the Tollstorm.
-      for (const p of players) if (far(p, gate) < SEES && mendStage(adventure, p) !== 'done') { moves(adventure, p, 'done'); adventure.news('mending', { stage: 'done' } satisfies MendNews, p); }
+      for (const p of players) if (far(p, gate) < SEES && mendStage(adventure, p) !== 'done') { ends(adventure, p); adventure.news('mending', { stage: 'done' } satisfies MendNews, p); }
       return;
     }
     for (const player of players) {
@@ -70,7 +76,7 @@ export const mending: Feature = {
         // Whoever was at the lantern tower before this came sees it as well.
         if (hasStorm(adventure, player) ? knowsMarket(adventure, player) : towerStage(adventure, player) !== null) { moves(adventure, player, 'ready'); adventure.news('mending', { stage: 'ready', now: true } satisfies MendNews, player); }
       } else if (stage === 'ready' && !isDown(adventure, player)) {
-        if (city?.state.done === true) { if (far(player, inWest(adventure.land.map, GATE)) < LATER) { moves(adventure, player, 'done'); adventure.news('mending', { stage: 'done', now: true } satisfies MendNews, player); } } else if (!city && far(player, inWest(adventure.land.map, BEFORE_GATE)) < NEAR) {
+        if (city?.state.done === true) { if (far(player, inWest(adventure.land.map, GATE)) < LATER) { ends(adventure, player); adventure.news('mending', { stage: 'done', now: true } satisfies MendNews, player); } } else if (!city && far(player, inWest(adventure.land.map, BEFORE_GATE)) < NEAR) {
           adventure.add('old_city', gate.x, gate.z, { began: adventure.now });
           for (const p of players) if (far(p, gate) < SEES) adventure.news('mending', { stage: mendStage(adventure, p), since: 0 } satisfies MendNews, p);
           return;

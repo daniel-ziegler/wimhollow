@@ -19,7 +19,7 @@ export const STARTERS: readonly { readonly begins: string; readonly ends?: strin
   { begins: 'I liked' }, { begins: 'I found', ends: 'confusing' }, { begins: 'I wish' }, { begins: 'Something broke when' }, { begins: 'Anything else:' },
 ];
 /** Stands first when it was written on the screen at the end of the game. */
-export const FINISHED = 'Finished the playtest.';
+export const FINISHED = 'Finished the alpha.';
 /** What is sent of the form: only the sentences that somebody finished, one below the other. */
 export function sentences(lines: readonly string[], finished: boolean): string {
   const said = STARTERS.flatMap(({ begins, ends }, i) => { const words = lines[i]?.trim(); return words ? [`${begins} ${words}${ends ? ` ${ends}` : ''}`] : []; });
