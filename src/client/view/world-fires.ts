@@ -45,7 +45,7 @@ const CARD = { half: 1.85, low: 0.98, high: 1.75 };
 /** How flat a circle on the ground looks from the camera (`lookFrom` in land.ts). */
 const FLAT = '.558';
 const is = (shape: (typeof SHAPES)[number]) => `vShape == ${SHAPES.indexOf(shape)}`;
-const VERTEX = /* glsl */`in vec4 aAt; in vec4 aHow; in vec3 aOver; out vec2 vP; flat out vec2 vOver; flat out float vTall, vSeed; flat out int vColor, vShape; flat out vec4 vSlow[4]; flat out float vFlick; uniform float uTime; ${NOISE}
+const VERTEX = /* glsl */`in vec4 aAt; in vec4 aHow; in vec3 aOver; out vec2 vP; flat out vec2 vOver; flat out float vTall, vSeed; flat out int vColor, vShape; flat out vec4 vSlow[4]; flat out float vFlick; flat out vec4 vFront[5]; uniform float uTime; ${NOISE}
 void main() {
   vColor = int(aHow.y + .5); vSeed = aHow.z; vShape = int(aHow.w + .5);
   // How each lick goes up and down by itself: the same for the whole card, so it is worked out here and not for each point. 0 is its sway, 1 the middle, 2 to 5 the sides, 6 to 10 the near edge, and 11 to 15 where those stand.
@@ -54,6 +54,11 @@ void main() {
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); float c = max(up.y, .4), e = max(eye.y, .2);
   // Where the middle of the pot is on this card, as the camera sees it, and its half width.
   bool mouth = ${is('mouth')}, pot = aOver.x > 0. && !mouth; vOver = vec2(aOver.x*c, aOver.y)/aAt.w;
+  // The licks at the front of a pot: where each stands on the near edge of the bed, where its tip is on the belly, and how high that is above its foot.
+  for (int i = 0; i < 5; i++) {
+    float turn = (float(i) - 2.)*.52 + (vSlow[(11 + i)/4][(11 + i)%4] - .5)*.3, lat = mix(-.65, .6, vSlow[(6 + i)/4][(6 + i)%4]); vec2 foot = min(vOver.y*.78, .8)*.9*vec2(sin(turn), -cos(turn)*${FLAT}), tip = vec2(0., vOver.x) + vOver.y*vec2(cos(lat)*sin(turn), sin(lat)*.83 - cos(lat)*cos(turn)*${FLAT});
+    vFront[i] = vec4(foot, tip.x, max(tip.y - foot.y, .25));
+  }
   // Its card reaches as high as the highest licks beside the pot, and a little further.
   vTall = pot ? (vOver.x + vOver.y*1.7)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*(${is('behind')} ? vOver.y*1.35 + .15 : ${CARD.half.toFixed(2)}), mix(${is('behind')} ? .05 : -${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall + (pot ? .35 : 0.), uv.y));
   if (mouth) { gl_Position = projectionMatrix*viewMatrix*vec4(aAt.xyz + (vec3(cos(aOver.z), 0., -sin(aOver.z))*vP.x + vec3(0., vP.y/c, 0.))*aAt.w, 1.); return; }
@@ -62,7 +67,7 @@ void main() {
   float near = ${is('drop')} ? p.y*e/c : max(p.y*e/c + roll/c, .03 - p.y*c/e);
   vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); gl_Position = projectionMatrix*viewMatrix*vec4(aAt.xyz + side*p.x + up*p.y + eye*near, 1.);
 }`;
-const FRAGMENT = /* glsl */`precision highp float; in vec2 vP; flat in vec2 vOver; flat in float vTall, vSeed; flat in int vColor, vShape; flat in vec4 vSlow[4]; flat in float vFlick; out vec4 o; uniform float uTime; uniform vec3 uColors[${COLORS.length * 5}]; ${NOISE}
+const FRAGMENT = /* glsl */`precision highp float; in vec2 vP; flat in vec2 vOver; flat in float vTall, vSeed; flat in int vColor, vShape; flat in vec4 vSlow[4]; flat in float vFlick; flat in vec4 vFront[5]; out vec4 o; uniform float uTime; uniform vec3 uColors[${COLORS.length * 5}]; ${NOISE}
 float part(float at, float x) { float w = min(fwidth(x), .1)*.75 + 1e-5; return smoothstep(at - w, at + w, x); }
 // One tongue: round at its foot, full below and drawn out to a tip that bends over. 1 in its heart, 0 at its edge.
 float tongue(vec2 p, float foot, float bend, float high, float r) {
@@ -101,10 +106,9 @@ void main() {
     float belly = (length(q)/R - .9)*8.; outer = min(outer, max(belly, outer - 2.*smoothstep(0., -.4, belly)));
     // Its front: licks that stand around the near edge of the bed, and come out from under the pot and up along its belly, as far as a ring around it that the camera sees from above. So the one in the middle is short, and the others fan out and reach higher, into those at the sides.
     float front = -1.;
-    for (int i = 0; i < 5; i++) {
-      float turn = (float(i) - 2.)*.52 + (slow(11 + i) - .5)*.3, lat = mix(-.65, .6, slow(6 + i)); vec2 foot = wide*.9*vec2(sin(turn), -cos(turn)*${FLAT}), tip = vec2(0., vOver.x) + R*vec2(cos(lat)*sin(turn), sin(lat)*.83 - cos(lat)*cos(turn)*${FLAT});
-      float top = max(tip.y - foot.y, .25), k = clamp((vP.y - foot.y)/top, 0., 1.);
-      front = join(front, tongue(vec2(vP.x - mix(foot.x, tip.x, k*(2. - k)) - sway*.15*k, vP.y - foot.y), 0., 0., top, .3), .2);
+    if (q.y < R*.45) for (int i = 0; i < 5; i++) {
+      vec4 f = vFront[i]; float k = clamp((vP.y - f.y)/f.w, 0., 1.);
+      front = join(front, tongue(vec2(vP.x - mix(f.x, f.z, k*(2. - k)) - sway*.15*k, vP.y - f.y), 0., 0., f.w, .3), .2);
     }
     float near = min(bed, belly); outer = join(outer, front, .2); inner = min(join(near*1.2, front - .1, .25), outer);
     heart = min(disc(vP + vec2(0., .1), wide*1.25)*1.3 + .12*slow(9) + .14*max(front, 0.), belly + .68);
