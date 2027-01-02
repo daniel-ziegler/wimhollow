@@ -1,6 +1,6 @@
 // The edge of your screen when you are hit: a strip like torn felt, thickest on the side that the blow came from and as deep as the blow was hard. Poison and other things that take a little again and again leave a thin, even one, which stays until they stop. It comes at once and is pulled back out of the picture.
 import { clamp } from '../../../rules/numbers';
-import { OWN_HIT, type OwnHurt } from '../../own-hit';
+import { OWN_HIT, tintOf, type OwnHurt } from '../../own-hit';
 
 /** The camera looks along this way over the land, and from so high that what lies up and down the screen is this much shorter (view/view.ts). */
 const TURN = 0.733, FLAT = 0.64;
@@ -31,6 +31,32 @@ export function stripOf(wide: number, high: number, deep: (angle: number) => num
 
 /** How much larger it has to get until it is all outside. */
 const outOf = (deep: number, size: number) => 1 / Math.max(0.3, 1 - 2.6 * deep / size);
+
+/** The red over the whole screen, in milliseconds: it comes softly, stays, and goes, more slowly after a hard blow. */
+const TINT = { comes: 50, stays: 90, goes: 320, hard: 450 };
+/** One layer in one color, of which only the opacity changes. Blows close together don't add up: the strongest one shows. */
+export class OwnTint {
+  readonly element = document.createElement('div');
+  private hit: { at: number; from: number; strong: number; goes: number } | null = null; private shown = 0;
+
+  constructor() { this.element.id = 'own-tint'; }
+  private level(now: number): number {
+    if (!this.hit) return 0;
+    const { at, from, strong, goes } = this.hit, since = now - at;
+    return since < TINT.comes ? from + (strong - from) * since / TINT.comes : strong * (1 - clamp((since - TINT.comes - TINT.stays) / goes)) ** 1.5;
+  }
+  struck(share: number, now: number) {
+    const strong = tintOf(share), from = this.level(now);
+    if (strong > from) this.hit = { at: now, from, strong, goes: TINT.goes + TINT.hard * share };
+  }
+  clear() { this.hit = null; }
+  frame(now: number) {
+    const much = OWN_HIT.on && OWN_HIT.tint ? Math.round(this.level(now) * 500) / 500 : 0;
+    if (this.hit && now - this.hit.at > TINT.comes + TINT.stays + this.hit.goes) this.hit = null;
+    if (much === this.shown) return;
+    this.shown = much; this.element.style.opacity = String(much); this.element.style.visibility = much ? 'visible' : 'hidden';
+  }
+}
 
 export class OwnEdge {
   readonly element = document.createElement('div');

@@ -469,7 +469,7 @@ export class Fight {
     const { you } = this.game;
     const who = num(m.bit), health = num(m.health);
     this.hurts.set(who, { at: now, dir: num(m.dir) });
-    if (who === you) this.ownHurt = { at: now, dir: num(m.dir), much: health ? hardOf(num(m.did) / Math.max(1, this.most)) : 1, again: isAgain(this.ownHurt ?? undefined, now), around: m.around === true };
+    if (who === you) this.ownHurt = { at: now, dir: num(m.dir), much: health ? hardOf(num(m.did) / Math.max(1, this.most)) : 1, /* The last blow can't take more than was left. */ share: (health ? num(m.did) : Math.min(num(m.did), this.health || num(m.did))) / Math.max(1, this.most), again: isAgain(this.ownHurt ?? undefined, now), around: m.around === true };
     if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OWN_HIT.on ? SCRATCH + OUCH * this.ownHurt!.much : OUCH, imps: [] }; }
     if (!health) { this.falls(who, now); }
     this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir), did: num(m.did) });

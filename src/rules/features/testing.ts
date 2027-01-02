@@ -6,7 +6,7 @@ import { BOSS_KINDS, bossesOf, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { isRiding } from './canoe';
 import { bring } from './riding';
-import { drainPlayer, growHealth, healthOf, hurtPlayer, isDown, spawnFoe } from './combat';
+import { drainPlayer, growHealth, heal, healthOf, hurtPlayer, isDown, spawnFoe } from './combat';
 import { forgetEnding } from './ending';
 import { giveNeedle } from './patchwork';
 import { layEarly } from './finds';
@@ -75,7 +75,7 @@ export const testing: Feature = {
     // A blow that takes this share of your health, or the same without a blow, to see how that shows (/?test=own-hit).
     if (typeof hurts === 'object' && hurts !== null) {
       const { share, dir, drips } = hurts as Record<string, unknown>, { most, health } = healthOf(adventure, player);
-      if (typeof share === 'number' && share > 0 && share <= 1 && typeof dir === 'number' && Number.isFinite(dir) && health > 1) { const takes = Math.min(health - 1, most * share); if (drips === true) drainPlayer(adventure, player, takes); else hurtPlayer(adventure, player, takes, dir); }
+      if (typeof share === 'number' && share > 0 && share <= 1 && typeof dir === 'number' && Number.isFinite(dir) && health > 1) { if (drips !== true && most * share > health - 1) heal(adventure, player, most); const takes = Math.min(healthOf(adventure, player).health - 1, most * share); if (drips === true) drainPlayer(adventure, player, takes); else hurtPlayer(adventure, player, takes, dir); }
     }
     // The next blow beats them, to see what comes then.
     if (weak === true) for (const one of bossesOf(adventure)) one.health = Math.min(one.health, 1);
