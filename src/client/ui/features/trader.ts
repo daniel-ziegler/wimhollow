@@ -14,7 +14,7 @@ import { hands } from '../../hands';
 import { HOME } from '../../home';
 import { KEY } from '../../keys';
 import { ownsSteed, steed, steedName } from '../../steed/ride';
-import { drawWares, handOver, isTraderShut, MOUNT_BY, traderIn } from '../../trader';
+import { drawWares, handOver, isTraderShut, MOUNT_BY, sawWares, traderIn } from '../../trader';
 import { STEED_PRICE } from '../../../rules/steed';
 import { hasSpirit } from '../../../rules/stump-spirit';
 import { moments } from '../moments';
@@ -143,7 +143,7 @@ export const trader: StartScreen = app => {
   };
   handOver.renames = () => { close(); naming.open(); };
   function show() {
-    calls(); open = true; wares.hidden = false; thanks = ''; fresh = []; digs = '';
+    calls(); sawWares(game); open = true; wares.hidden = false; thanks = ''; fresh = []; digs = '';
     page = canBring(game.bag) || sold().every(ware => !priceOf(ware, game.bag)) && packOf(game.bag) === PACK_ITEMS.at(-1) && LESSON_IDS.every(id => game.recipes.has(id)) && (!isNewer() || ownsSteed(game)) && PACK_IDS.every(id => furnishing.has.packs.includes(id)) && stones().every(id => waystonesOf(game).bought.has(id)) ? 'asks' : 'trade';
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
