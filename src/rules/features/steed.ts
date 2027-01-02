@@ -4,11 +4,13 @@ import type { Adventure } from '../adventure';
 import { far, round } from '../numbers';
 import { cleanName } from '../names';
 import { crosses, overPond, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
+import { mountFrom } from '../professions';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isRiding } from './canoe';
 import { QUIET, rides, type Ride } from './riding';
+import { hasKnack } from './skills';
 import { besideSpirit } from './stump-spirit-stage';
 
 /** To one person: whether they have it. back: they couldn't be where they said, so they are here, and off it. riders: who rides right now, by number, to everyone. */
@@ -83,7 +85,7 @@ export const steed: Feature = {
     if (!isPlace(x, z) || !ownsSteed(adventure, player) || isDown(adventure, player) || isRiding(adventure, player)) return;
     // As it is, because right beside a rock a rounded place could lie in it.
     const to = { x, z: z as number }, ride = rides.get(player); if (ride && isTaken(adventure, player, ride)) return;
-    const from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? Math.max(0, adventure.now - ride.at) / 1000 : 0) + (ride && off === true && overPond(land, ride.x, ride.z) ? LEAP : 0);
+    const from = ride ?? player, most = SLACK + STEED_FAST * mountFrom(id => hasKnack(adventure, player, id)) * Math.min(QUIET, ride ? Math.max(0, adventure.now - ride.at) / 1000 : 0) + (ride && off === true && overPond(land, ride.x, ride.z) ? LEAP : 0);
     if (ride?.late && adventure.now < ride.late && far(ride, to) > most) return;
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
