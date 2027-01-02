@@ -34,6 +34,8 @@ import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
 import type { DishId } from '../rules/dishes';
 import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId, type Items } from '../rules/items';
+import { ROLES } from '../rules/first-role';
+import { choosesRole, roleOf } from './first-role';
 import { FROM_MANTIS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
@@ -185,7 +187,8 @@ const isBeyond = (game: Game, told: GoalsNews) => told.won || Boolean(game.bag.w
 /** What there is to do after the first trail, mostly one thing after the other, because four goals at once were too many to begin with. Nothing is locked by it: whoever does something else first finds that it is done. */
 function onward(game: Game, told: GoalsNews): Goal[] {
   const patches = patchGoals(game, told), { level } = standingOf(game), farm = level > 1 || (told.farm && told.farm !== 'pick') ? farmGoal(game, told) : [];
-  if (patches.length) return [...patches, ...farm];
+  // What they have just chosen to be comes before the next patch.
+  if (patches.length) return [...(roleOf(game) ? rolesGoal(game).filter(goal => !goal.done) : []), ...patches, ...farm];
   if (level === 1 && !told.won) return [...shrineGoal(game), ...farm];
   const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
   const soup = soupGoal(game, told);
@@ -216,8 +219,11 @@ function soupGoal(game: Game, told: GoalsNews): Goal[] {
   if (stage === 'met') return [{ text: 'Put the right ingredients in the pot', done: false, id: 'soup-pot', story: true, quest: false, reached: () => cookStageOf(game) === 'done', about: 'now.pot', places }];
   return smellsSoup(game, told.won) ? [{ text: 'Follow the smell of soup', done: false, id: 'soup', story: true, quest: false, reached: () => cookStageOf(game) !== null, about: 'now.soup', leads: 'new.soup', places }] : [];
 }
-/** After it: a first piece for one of the two other roles. */
+/** After it: a first piece for one of the two other roles, or for the one that they have picked. */
 function rolesGoal(game: Game): Goal[] {
+  const role = roleOf(game);
+  if (choosesRole(game)) return [];
+  if (role) { const { recipe, item } = ROLES[role]; return recipe && game.recipes.has(recipe) ? [{ ...craftGoal(game, recipe), done: hasOrUsed(game.bag, item), id: 'roles', about: 'now.roles' }] : []; }
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
   return recipes.length ? [{ text: `Explore what else you can craft, like an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: hasOrUsed(bag, 'acorn_shield') || hasOrUsed(bag, 'bloom_staff'), id: 'roles', crafts: recipes, about: 'now.roles', places: () => [] }] : [];
 }

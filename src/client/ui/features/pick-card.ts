@@ -6,6 +6,8 @@ import { CHAIN_GIFT } from '../../../rules/patch-ways';
 import { PENDANTS } from '../../../rules/teaches';
 import { standingOf } from '../../levels';
 import { hearPicks, leftToDo, onPicks, picksNow, rowsNow, towardLevel } from '../../patch-picks';
+import { ROLES } from '../../../rules/first-role';
+import { leanOf } from '../../first-role';
 import { drawnIn } from '../drawn';
 import { picture } from '../pictures';
 import { gainOf } from '../pick-gain';
@@ -41,17 +43,24 @@ export function pickCard(app: App, before: Element) {
     for (const { item } of boardNow()?.pieces ?? []) known.add(item);
     return news?.kinds === 1 && !news.used && all.every(id => game.bag[id] && !known.has(id)) ? all : [];
   };
+  const fitsWhy = (patch: ItemId) => { const lean = leanOf(game), why = lean && ROLES[lean.role].fits.find(f => f.patch === patch)?.why; return why ? `<p class="why">${why}</p>` : ''; };
   /** The patch they got last, until they have put it on the board, with what to do with it. */
   const fresh = (took: readonly ItemId[]): string => {
     const board = boardNow(), last = took.at(-1);
     if (!board) return '';
     for (const { item } of board.pieces) known.add(item);
     if (!last || known.has(last) || !game.bag[last]) return '';
-    return `<div class="next got"><span class="of" tabindex="0" data-tip="${last}">${picture(last)}</span><b>${ITEMS[last].name}</b><p>${pocketsLeft() <= 0 ? 'Your pockets are full. Drop it on a patch to swap, or level up for one more.' : 'Drag it onto the board, next to your weapon.'}</p></div>`;
+    return `<div class="next got"><span class="of" tabindex="0" data-tip="${last}">${picture(last)}</span><b>${ITEMS[last].name}</b>${fitsWhy(last)}<p>${pocketsLeft() <= 0 ? 'Your pockets are full. Drop it on a patch to swap, or level up for one more.' : 'Drag it onto the board, next to your weapon.'}</p></div>`;
+  };
+  /** What suits the way you fight stands first, in a row of its own. */
+  const suited = (rows: ReturnType<typeof rowsNow>): ReturnType<typeof rowsNow> => {
+    const lean = leanOf(game), fits = lean ? ROLES[lean.role].fits.flatMap(f => rows.flatMap(row => row.of).find(p => p.patch === f.patch) ?? []) : [];
+    return lean && fits.length ? [{ name: `Good with your ${ITEMS[lean.item].name}`, of: fits }, ...rows.map(row => ({ ...row, of: row.of.filter(p => !fits.includes(p)) })).filter(row => row.of.length)] : rows;
   };
   const drawn = drawnIn(card), parts = (): string[] => {
-    const news = picksNow(game), rows = news ? rowsNow(game) : [];
+    const news = picksNow(game), lean = leanOf(game), fits = lean ? ROLES[lean.role].fits : [], why = (patch: ItemId) => fits.find(f => f.patch === patch)?.why ?? '';
     if (!news) return [];
+    const rows = suited(rowsNow(game));
     // The very first patch goes on the board before anything else comes up.
     if (!news.took.length && !boardNow()?.pieces.some(p => isPatch(p.item)) && (Object.keys(game.bag) as ItemId[]).some(id => game.bag[id] && isPatch(id))) return [];
     const { pick, earned } = news, { level } = standingOf(game), { have, needs, ready, top } = towardLevel(game), weapon = game.worn.weapon, gain = (patch: ItemId) => (weapon ? gainOf(weapon, patch) : '');
@@ -65,7 +74,7 @@ export function pickCard(app: App, before: Element) {
     if (pick && !chooses) return [ '<h3>Your next patch</h3>', `<div class="next"><span class="of" tabindex="0" data-tip="${pick}">${picture(pick)}</span><div><b>${ITEMS[pick].name}</b>${gain(pick) ? `<span class="gain">${gain(pick)}</span>` : ''}</div></div>`,
       `<p class="far"><i style="width:${top ? 0 : ready ? 100 : Math.min(100, Math.round(have / needs * 100))}%"></i><span>${leftToDo(game)}</span></p>`, '<button type="button" data-picks="change">Pick another</button>'];
     if (!rows.length) return [];
-    const shown = rows.flatMap(row => row.of).find(p => p.patch === looks), about = shown && [`<div class="next about"><span class="of">${picture(shown.patch)}</span><div><b>${ITEMS[shown.patch].name}</b>${gain(shown.patch) ? `<span class="gain">${gain(shown.patch)}</span>` : ''}</div></div>`,
+    const shown = rows.flatMap(row => row.of).find(p => p.patch === looks), about = shown && [`<div class="next about"><span class="of">${picture(shown.patch)}</span><div><b>${ITEMS[shown.patch].name}</b>${why(shown.patch) ? `<span class="why">${why(shown.patch)}</span>` : ''}${gain(shown.patch) ? `<span class="gain">${gain(shown.patch)}</span>` : ''}</div></div>`,
       shown.from > level ? `<p class="how">You can pick it from level ${shown.from} on.</p>` : `<button type="button" class="take" data-picks="take">${earned ? 'Get this one' : 'Pick this one'}</button>`];
     return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="how">${earned ? 'Every level and every puzzle brings you one.' : 'Your next level or puzzle brings it.'}</p>`,
       ...rows.map(row => `<div class="sort"><small>${row.name}</small><div>${row.of.map(({ patch, from }) => {

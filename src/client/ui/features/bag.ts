@@ -54,6 +54,7 @@ import '../lacking.css';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
 import { moments } from '../moments';
 import { WHAT_NOW } from '../what-now';
+import { shownByRole } from '../../first-role';
 import { isAlone, RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
@@ -369,6 +370,7 @@ export const bag: StartScreen = app => {
     fills = false;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) places.forEach((place, i) => place.animate([{ opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1.08, offset: 0.7 }, { opacity: 1, scale: 1 }], { duration: 380, delay: 250 + Math.min(i, 60) * 45, fill: 'backwards', easing: 'ease-out' }));
   };
+  moments.recipe = recipe => { cards.push({ recipe }); showing.waits = true; };
   // `showing` at once, so that Wim doesn't talk before the next picture.
   moments.gift = given => { cards.push(given); showing.waits = true; };
   /** The first of something to wear, the needle, and what wakes a boss are unlocked like a recipe. Anything else you are given stays small. */
@@ -381,7 +383,7 @@ export const bag: StartScreen = app => {
   const isPlain = (n: News) => game.gear && n.item !== undefined && n.now === undefined && itemInfo(n.item).group === 'materials' && !WHAT_NOW[n.item];
   /** Whatever you unlock comes up big, wherever it came from. Recipes and pages that friends unlocked are only one quiet line, which stays out of the way. Anything else you were given is a small moment. */
   function sayAll() {
-    const all = news.splice(0), others = all.filter(n => !n.mine), small: News[] = [];
+    const all = news.splice(0).filter(n => !(n.recipe && n.mine && shownByRole(game, n.recipe))), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
     for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n) || isPlain(n)) landed = n.item!; else small.push(n); }
     const tell = (some: News[], title: string, text?: string, begins?: () => void) => {
@@ -1645,7 +1647,7 @@ export const bag: StartScreen = app => {
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
-      const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking, .in-new-outfit') || document.getElementById('loading') !== null;
+      const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking, .in-new-outfit, .at-roles') || document.getElementById('loading') !== null;
       const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
       hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);
       // All that comes while you fight is said in one go after it.

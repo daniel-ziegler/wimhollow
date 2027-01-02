@@ -1,6 +1,7 @@
 // Patches with one clear way each: every one has exactly one, so none is out of reach, and the teacher sews nothing for free, from afar or before its time.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import { firstRole } from '../src/rules/features/first-role';
 import { lift } from '../src/rules/features/levels';
 import { patchPicks } from '../src/rules/features/patch-picks';
 import { hasMet, patchTeacher, standsWith, trickFrom, wonWith } from '../src/rules/features/patch-teacher';
@@ -45,6 +46,10 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   teachOwn(adventure, you, 'garden17'); expect([fresh(), owns('lucky_penny')]).toEqual([['lucky_penny'], 1]);
   pick('fire_patch'); teachOwn(adventure, you, 'garden17'); run(600); expect(fresh()).toEqual([]);
   lift(adventure, you, 2); run(600); expect([fresh(), owns('fire_patch')]).toEqual([['fire_patch'], 1]);
+  // The same level asks how they want to fight, which brings the patch of that role once, however often they choose.
+  firstRole.ask!(adventure, you, { choose: 'nobody' }); expect(fresh()).toEqual([]);
+  for (const choose of ['supporter', 'protector', 'supporter']) firstRole.ask!(adventure, you, { choose });
+  expect([fresh(), owns('life_patch'), owns('turtle')]).toEqual([['life_patch'], 1, 0]);
   // What is earned before they pick waits for them. Nothing comes twice or before its level.
   teachOwn(adventure, you, 'garden19'); run(600); expect(fresh()).toEqual([]);
   pick('lucky_penny'); pick('gem_heart'); pick('woodpecker'); expect(fresh()).toEqual([]);
