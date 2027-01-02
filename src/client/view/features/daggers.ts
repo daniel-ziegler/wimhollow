@@ -11,8 +11,8 @@ import type { FeatureView, Scene } from './scene';
 
 const LOOK = tuned('nightglass_daggers', 'Vanishing', { goes: 20, comes: 30, back: 60, wide: 1, fade: 260, smoke: 9 }, { goes: ['Time to vanish, ms', 10, 200], comes: ['Comes out after, ms', 50, 300], back: ['Time to come out, ms', 10, 300], wide: ['Width of the streak', 0, 4], fade: ['The streak fades in, ms', 30, 1000], smoke: ['Puffs of dark', 0, 30] });
 
-/** So much later than the news you see friends move, in milliseconds. */
-const SEEN = 130;
+/** So long at most the news of a friend's steps comes after the news that they switched, in milliseconds. */
+const SOON = 130;
 
 class DaggerScene implements Scene {
   private readonly trips: DarkTrips;
@@ -26,8 +26,8 @@ class DaggerScene implements Scene {
     const m = heard as DaggerNews, { game } = this, now = performance.now(), out = sentOf(game), yours = m.by === game.you, had = out.get(m.by);
     if (m.t === 'switches') {
       const next = { item: 'nightglass_daggers', from: { x: m.x, z: m.z }, dir: had?.dir ?? 0, far: 0, off: now + m.ms - FIGURE.stays, own: FIGURE, story: m.story, switches: m.left } as const;
-      // Yours has switched already, and only comes along if the server knows better. Friends are seen a moment late, and their figure with them.
-      if (!yours) this.later.push({ at: now + SEEN, who: m.by, next }); else if (m.refused || (had?.switches === m.left && Math.hypot(had.from.x - m.x, had.from.z - m.z) > 0.3)) out.set(m.by, next);
+      // Yours has switched already, and only comes along if the server knows better. Friends are usually seen a moment late, but their turns begin with this, so both are where they belong as soon as their next step is here.
+      if (!yours) { const friend = game.people.get(m.by); if (friend) friend.leaps = true; this.later.push({ at: now + SOON, who: m.by, next }); } else if (m.refused || (had?.switches === m.left && Math.hypot(had.from.x - m.x, had.from.z - m.z) > 0.3)) out.set(m.by, next);
       return;
     }
     // Your own goes by itself, unless the server never had it.
@@ -48,11 +48,12 @@ class DaggerScene implements Scene {
   frame(now: number) {
     const { game, later } = this, fight = fightOf(game), out = sentOf(game);
     if (later.length) {
-      this.later = later.filter(l => l.at > now);
-      for (const { who, next } of later.filter(l => l.at <= now)) { if (!out.has(who)) continue; out.set(who, next); fight.leftFrom.set(who, next.from); const at = game.people.get(who)?.shown ?? next.from; fight.note({ t: 'comes', by: who, x: at.x, z: at.z, dir: 0, n: 0 }); }
+      const isDue = ({ who, at }: typeof later[number]) => at <= now || !game.people.get(who)?.leaps;
+      this.later = later.filter(l => !isDue(l));
+      for (const { who, next } of later.filter(isDue)) { if (!out.has(who)) continue; out.set(who, next); fight.leftFrom.set(who, next.from); const at = game.people.get(who)?.shown ?? next.from; fight.note({ t: 'comes', by: who, x: at.x, z: at.z, dir: 0, n: 0 }); this.trips.begin(who, LOOK); }
     }
     this.comeAndGo(now);
-    for (const h of fight.happened) if (h.t === 'comes' && out.get(h.by)?.item === 'nightglass_daggers') this.trips.begin(h.by, LOOK);
+    for (const h of fight.happened) if (h.t === 'comes' && h.by === game.you && out.get(h.by)?.item === 'nightglass_daggers') this.trips.begin(h.by, LOOK);
     this.trips.frame(now);
   }
 }

@@ -71,7 +71,7 @@ interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number;
 /** met: whom it doesn't hit again. */
 interface Orb { id: number; press: Press; way: BoltWay; x: number; z: number; dir: number; left: number; size: number; part: number; small: boolean; met: Set<Enemy>; next: number }
 /** What pours out of a staff, or stays somewhere. */
-interface Lasting { /** Whom the bolt hit that brought it. */ first?: Enemy | null; press: Press; way: BoltWay; x: number; z: number; from: number; next: number; count: number }
+interface Lasting { /** Whom the bolt hit that brought it. */ first?: Enemy | null; press: Press; way: BoltWay; x: number; z: number; /** Which way it began to pour. */ dir?: number; from: number; next: number; count: number }
 interface State { next: number; orbs: Orb[]; lasting: Lasting[] }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { next: 1, orbs: [], lasting: [] }).get(adventure)!;
@@ -87,7 +87,7 @@ function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: numbe
 export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: BoltWay, dir: number, far: number, damage: number, stagger: number, charge: number, to: number | null = null) {
   const press: Press = { by, piece, damage, stagger, charge, heard: new Set(), struck: false, stacks: new Map() };
   if (way.pours) {
-    stateOf(adventure).lasting.push({ press, way, x: by.x, z: by.z, from: adventure.now, next: adventure.now, count: 0 });
+    stateOf(adventure).lasting.push({ press, way, x: by.x, z: by.z, dir, from: adventure.now, next: adventure.now, count: 0 });
     tellTier(adventure, { t: 'pours', by: by.id, x: round(by.x), z: round(by.z), element: piece.element, dir: round(dir), power: round(charge), ...coneOf(way.pours, piece, charge), lasts: way.pours.lasts });
     return;
   }
@@ -181,9 +181,11 @@ function goesOn(adventure: Adventure, one: Lasting): boolean {
     const { far, half } = coneOf(pours, piece, charge), many = Math.round(pours.lasts / pours.every);
     // It gets out to its end within the first moments, as it is drawn.
     const out = Math.min(far, far * (0.55 + 0.45 * one.count / 2));
+    // Without a mouse they look where they walk, so it goes on toward whom it was meant for until they do.
+    const faces = by.face === null && one.dir !== undefined && gap(one, by) < 0.1 ? one.dir : by.facing;
     let hits = 0;
     for (const who of within(adventure, by, out)) {
-      const away = gap(who, by), off = Math.abs(wrap(wayTo(by, who) - by.facing));
+      const away = gap(who, by), off = Math.abs(wrap(wayTo(by, who) - faces));
       if (off > half + Math.asin(Math.min(1, wideOf(who) / Math.max(0.01, away))) || covered(adventure, by, who)) continue;
       const { much, stacks } = sparing(pours, !hits, charge);
       strike(adventure, press, who, wayTo(by, who), pours.part * much / many, 0, { soft: true, stacks }); hits++;
