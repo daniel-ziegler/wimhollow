@@ -39,15 +39,16 @@ it('sends each person to Ondalo, whichever way they came, until they have its gi
   expect(isSent(ada)).toBe(false);
   run(40_000);
   expect([isSent(ada), isSent(ben)]).toEqual([true, false]);
-  // Ada gets hers. Ben comes by the waystone while the Wartlock still sleeps for him: no goal and no gift.
+  // Ada gets hers. Ben comes by the waystone without a canoe: no goal, no gift and no trade, also once he has beaten the Wartlock.
   adventure.moveTo(ada, stands.x + 1.5, stands.z); adventure.receive(ada, { t: 'ask', feature: 'market', ask: { gift: true } });
   adventure.moveTo(ben, stands.x + 2, stands.z);
   expect([isSent(ada), isSent(ben)]).toEqual([false, false]);
   const asks = () => adventure.receive(ben, { t: 'ask', feature: 'market', ask: { gift: true } });
-  asks(); expect(adventure.bag(ben).moon_piece).toBeUndefined();
+  adventure.give(ben, { spark: 1, glow_gem: 3, glowcap: 5 }); adventure.receive(ben, { t: 'ask', feature: 'trader', ask: { trade: 'homeward_button', has: 0 } });
+  asks(); expect(isSent(ben)).toBe(false); expect(adventure.bag(ben)).toEqual({ spark: 1, glow_gem: 3, glowcap: 5 });
   adventure.moveTo(ben, river.x, river.z); expect(isSent(ben)).toBe(false);
-  // Once he has beaten it, a visit is enough.
-  adventure.give(ben, { spark: 1 }); adventure.moveTo(ben, stands.x + 2, stands.z); expect(isSent(ben)).toBe(true);
+  // With a canoe of his own a visit is enough, also once he has put it on the river.
+  adventure.give(ben, { canoe: 1 }); isSent(ben); adventure.take(ben, { canoe: 1 }); adventure.moveTo(ben, stands.x + 2, stands.z); expect(isSent(ben)).toBe(true);
   adventure.moveTo(ben, river.x, river.z); expect(isSent(ben)).toBe(true);
   adventure.moveTo(ben, stands.x + 2, stands.z); asks(); expect(adventure.bag(ben).moon_piece).toBe(1);
 });
@@ -57,24 +58,27 @@ it('keeps the market out of the goals of whoever got the moon piece too early, u
   // From before the gift waited for the story.
   for (const p of [ada, ben]) { adventure.remember(`market:${adventure.key(p)}`, p === ada ? 'go' : 'seen'); adventure.joined(p); }
   adventure.give(ada, { moon_piece: 1 });
-  expect([told.get(ada), told.get(ben)]).toEqual([{ stage: 'go', early: true }, { stage: 'seen', early: true }]);
+  expect([told.get(ada), told.get(ben)]).toEqual([{ stage: 'go', early: true, shut: true }, { stage: 'seen', early: true, shut: true }]);
   const game = new Game(WORLDS.divided, () => true, true, true, map);
   for (const thing of adventure.things.values()) game.land.putThing(thing);
   game.bag = { moon_piece: 1 };
   const leads = (p: Player) => { const { stage, early } = told.get(p)!; hearMarket(game, stage, early); return toMarket(game) !== null; };
   expect(leads(ada)).toBe(false);
-  // The Wartlock is enough for whoever has been in the market. With only the piece, the canoe comes first.
+  // The Wartlock alone isn't enough. With a canoe it goes on for whoever has been in the market, and with only the piece once they have ridden.
   for (const p of [ada, ben]) adventure.give(p, { spark: 1 });
   FEATURES.market.step!(adventure);
-  expect([leads(ada), told.get(ben)!.early]).toEqual([false, undefined]);
-  adventure.give(ada, { canoe: 1 }); adventure.receive(ada, { t: 'useItem', item: 'canoe', x: ada.x, z: ada.z });
+  expect([told.get(ada)!.early, told.get(ben)!.early, told.get(ben)!.shut]).toEqual([true, true, true]);
+  for (const p of [ada, ben]) adventure.give(p, { canoe: 1 });
+  FEATURES.market.step!(adventure);
+  expect([leads(ada), told.get(ben)!.early, told.get(ben)!.shut]).toEqual([false, undefined, undefined]);
+  adventure.receive(ada, { t: 'useItem', item: 'canoe', x: ada.x, z: ada.z });
   adventure.receive(ada, { t: 'use', id: adventure.thingsOf('canoe')[0]!.id }); run(41_000); FEATURES.market.step!(adventure);
   expect(leads(ada)).toBe(true); expect(adventure.bag(ada).moon_piece).toBe(1);
 });
 
 it('has Wim come back for whoever walks away, say so once, and lead them to Ondalo again', () => {
   const { adventure, heard, join, isSent, stands } = start(), ada = join('Ada', { x: stands.x + 2, z: stands.z });
-  adventure.give(ada, { spark: 1 }); isSent(ada);
+  adventure.give(ada, { spark: 1, canoe: 1 }); isSent(ada);
   for (const post of adventure.thingsOf('beach_gate')) adventure.change(post, { open: true });
   let now = 1000;
   vi.stubGlobal('innerWidth', 1280); vi.stubGlobal('innerHeight', 720); vi.spyOn(performance, 'now').mockImplementation(() => now);

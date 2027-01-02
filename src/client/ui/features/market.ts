@@ -3,6 +3,7 @@ import type { MarketNews } from '../../../rules/features/market';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
 import { hearMarket, moonDoor } from '../../market';
+import { hearTrader } from '../../trader';
 import { moments } from '../moments';
 import { showing } from '../showing';
 import { wimText } from '../../wim-lines';
@@ -25,7 +26,8 @@ export const market: StartScreen = app => {
   return {
     welcome() { hearMarket(game, null); hearMemory(game, false); line = null; card = null; },
     news(news) {
-      const { stage, now, remembers, early } = news as MarketNews;
+      const { stage, now, remembers, early, shut } = news as MarketNews;
+      hearTrader(game, shut === true);
       hearMemory(game, remembers === true);
       if (now) { card = stage === 'go' ? 'waits' : null; line = stage === 'go' ? 'market.piece' : 'market.ruins'; at = performance.now() + (stage === 'go' ? AFTER_GIFT : AFTER_ARRIVING); }
       // Wim only sets off once it has said where to.

@@ -44,6 +44,7 @@ it('is everyone’s own: a friend who can cook unlocks nothing for the others, w
   expect(hears(ada, () => { adventure.receive(ada, { t: 'use', id: fire.id }); ask(ada, 'cooking', compote); now += COOK_MS + 1; adventure.step(); })).toContain('done');
   adventure.step();
   expect([adventure.hasLearned(ada, 'pail'), has(ben)]).toEqual([true, nothing]);
+  adventure.remember(`canoe:rode:${adventure.key(ben)}`, true);
   adventure.moveTo(ben, traderSpot(map)!.x + 1.7, traderSpot(map)!.z - 1.1); ask(ben, 'requests', { hear: true });
   expect([notes.has(`requests:${adventure.key(ben)}`), has(ben)]).toEqual([true, nothing]);
 
