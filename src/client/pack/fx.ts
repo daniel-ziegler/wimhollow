@@ -251,6 +251,11 @@ export class Effects {
     this.passes(e, q => ({ x: x + way.x * far * q, z: z + way.z * far * q }), life, 0.3 + 0.35 * size, 0.6);
     this.add(life, (q, age, seconds) => { const at = { x: x + way.x * far * q, y: 0.72, z: z + way.z * far * q }; show(at, way, age); this.field.glow(at, 0.7 * size); if (age > 80) this.shed(e, at.x - way.x * 0.7, at.y, at.z - way.z * 0.7, dir, far / life * 1000, seconds); }, this.drop(s));
   }
+  /** A small one that somebody else moves: where it is, where its head points (its tail is on the other side) and how big it is, or null once it is over. */
+  held(e: Element, now: () => { at: End; way: End; by: number } | null, size: number, life: number) {
+    const { s, show } = this.comet(e, size);
+    this.add(life, (_, age) => { const o = now(); show(o?.at ?? { x: 0, y: -9, z: 0 }, o?.way ?? { x: 0, y: 0, z: 1 }, age, o?.by ?? 0.01); if (o) this.field.glow(o.at, 0.35 * size * o.by); }, this.drop(s));
+  }
   /** What goes along with a ball (orb.ts) that somebody else draws and flies: its light on the ground, the grass that it passes, and a few pieces that come off. `now`: where it is, which way it goes and how big it is, or null once it is over. */
   flies(e: Element, now: () => { at: End; dir: number; by: number } | null, size: number, speed: number, life: number) {
     let was: Spot | null = null;
