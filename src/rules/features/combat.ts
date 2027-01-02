@@ -547,7 +547,7 @@ class Fight {
     else if (now >= hero.knitAt) { hero.health = Math.min(hero.most, hero.health + knits); hero.knitAt = now + HERO.heal; this.tell(player); }
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || fights))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt && !fights) {
-      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal * (restsSlowly(adventure, player) ? HERO.slower : 1); hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal * (restsSlowly(adventure, player) ? HERO.slower : 1) / (1 + (fedOf(player).rests ?? 0)); hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;

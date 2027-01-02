@@ -41,7 +41,7 @@ export const pieHint = (id: DishId): string => { const pie = FILLINGS.get(id); r
 
 // ---- finding a dish, in the book and in the bag ----
 export const EFFECTS: readonly (readonly [string, readonly (BuffId | 'heals')[]])[] = [
-  ['Fighting', ['strikes', 'crits', 'rages', 'quick']], ['Staying alive', ['hearts', 'armor', 'saves', 'steady', 'mends', 'heals']], ['Dash and energy', ['dash', 'flow']], ['Finding and exploring', ['shows', 'leads', 'luck', 'glows', 'hides']],
+  ['Fighting', ['strikes', 'crits', 'rages', 'quick']], ['Staying alive', ['hearts', 'armor', 'saves', 'steady', 'rests', 'mends', 'heals']], ['Dash and energy', ['dash', 'flow']], ['Finding and exploring', ['shows', 'leads', 'luck', 'glows', 'hides']],
 ];
 const SORTS = { all: 'All', effect: 'Effect', region: 'Region', plant: 'Plant' } as const;
 /** How the dishes are sorted now, everywhere, and for `plant` which one. */

@@ -300,6 +300,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
 export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[] {
   const does = (): Effect[] => {
     switch (id) {
+      case 'rests': return [{ when: 'calm', does: stat('regen', power) }];
       case 'mends': return [{ does: stat('mended', power) }];
       case 'shows': return [{ does: { k: 'shows', far: power, rare: power >= BUFFS.shows.strong } }];
       case 'armor': return [{ does: stat('armor', power, true) }];
