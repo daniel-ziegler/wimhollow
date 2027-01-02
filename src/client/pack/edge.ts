@@ -79,7 +79,7 @@ void main() {
   float h = min(y - outer, (inner - y)*.8)/(.3*W), n = ns(vec2(s*4.2 + T*4., y*3.6 + 3.)); h = h*.95 + (n - .5)*.5*uRough + (u - .55)*.35 - (1. - uLeft)*1.1; h *= end; r = vec2(h - .06, h);
 #elif ELEMENT == 1
   // A bolt that jumps along the edge, a thinner one that crosses it, and a few sparks that jump off.
-  for (int k = 0; k < 2; k++) { float K = float(k), c = (k == 0 ? .03 : .3*W) + jag(s*4.6 + uStep*7.3, K*9. + uStep)*(k == 0 ? .3 : .62)*uRough, half_ = (k == 0 ? .062 : .036)*(.35 + .65*u)*uLeft*end*flare(s*.5 + K*7.), d = half_ - abs(y - c)*.8; r = over(r, vec2(d, d > half_*.42 ? 1. : .1)); }
+  for (int k = 0; k < 2; k++) { float K = float(k), c = (k == 0 ? .03 : .3*W) + jag(s*4.6 + uStep*7.3, K*9. + uStep)*(k == 0 ? .3 : .62)*uRough, half_ = (k == 0 ? .062 : .036)*(.35 + .65*u)*uLeft*end*min(1., u*12.)*flare(s*.5 + K*7.), d = half_ - abs(y - c)*.8; r = over(r, vec2(d, d > half_*.42 ? 1. : .1)); }
   float i = floor(s/.55), f = s - (i + .5)*.55; if (h1(vec2(i, uStep + 3.)) > .5) { float far = clamp(-y/.4, 0., 1.), d = .026*(1. - far)*uLeft - abs(f + y*.7 + jag(y*9., i + uStep)*.16)*.8; if (y < .03 && y > -.4) r = over(r, vec2(d, d > .009 ? 1. : .1)); }
 #elif ELEMENT == 2
   // Ice stands out of the way of the blade, one splinter after the other, and breaks off from the oldest.
