@@ -1,6 +1,7 @@
 // The one writer of everything that a tooltip says about the rules. An effect is data: when it happens, what it does, to whom, how much, for how long. This file turns it into a line,
 // always with the same words in the same order. Nobody writes a sentence for an item: effects.ts derives the data from the rules, and tests/effects.test.ts fails if a text gets in.
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
+import { SPIRIT } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import type { Target } from '../../rules/clicks';
 import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
@@ -382,7 +383,7 @@ function levels(all: readonly Effect[]): Effect[] {
   return [{ does: { k: 'reaches', ...(moves && { moves: true as const }) }, to: hit.to!, ...(far && hit.within !== undefined && { within: hit.within }), ...(hit.over && { over: hit.over }) }, ...theirs,
     ...steps.map((s): Effect => { const { does, within } = hitOf(s)!, move = s.map(e => e.does).find(d => d.k === 'move'); return { when: s[0]!.when!, does: { k: 'level', each: does.k === 'blows' ? does.each : [(does as { much: number }).much], ...(move?.k === 'move' && { far: move.far }), ...(!far && within !== undefined && { within }) } }; }), ...rest.filter(e => !theirs.includes(e))];
 }
-export const pricesOf = ({ energy, wait, tone, each }: Price): string[] => [...(energy ? [`${n(energy)} ${STATS.energy}${each === 'trigger' ? ' each time, while connected to your pendant' : ''}`] : []), ...(wait ? [`${tone ? time(wait).replace('class="num"', `class="num ${tone}"`) : time(wait)} ${STATS.cooldown}`] : [])];
+export const pricesOf = ({ energy, wait, tone, each }: Price): string[] => [...(energy && !SPIRIT.free ? [`${n(energy)} ${STATS.energy}${each === 'trigger' ? ' each time, while connected to your pendant' : ''}`] : []), ...(wait ? [`${tone ? time(wait).replace('class="num"', `class="num ${tone}"`) : time(wait)} ${STATS.cooldown}`] : [])];
 export function priceLine(price: Price): string {
   const all = pricesOf(price);
   return all.length ? `<p class="price">${all.join(' · ')}</p>` : '';

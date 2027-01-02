@@ -2,7 +2,7 @@
 // ui/features/spirit.ts draws it, and whoever uses something that costs some asks has() first.
 import type { FirstEnergy } from '../rules/features/first-energy';
 import type { SpiritNews } from '../rules/features/spirit';
-import type { Energy } from '../rules/spirit';
+import { SPIRIT, type Energy } from '../rules/spirit';
 import type { Game } from './game';
 
 export class SpiritState {
@@ -24,7 +24,7 @@ export class SpiritState {
   /** The kind that your pendant holds and that you never let go: a sign over the pendant says how, see bag.ts. */
   get calls(): Energy | null { return this.kind && this.first && !this.first.used.includes(this.kind) ? this.kind : null; }
   left(now: number) { return Math.min(this.most, this.was + this.gains * (now - this.at) / 1000); }
-  has(costs: number, now = performance.now()) { return costs <= 0 || this.left(now) >= costs; }
+  has(costs: number, now = performance.now()) { return SPIRIT.free || costs <= 0 || this.left(now) >= costs; }
 }
 const states = new WeakMap<Game, SpiritState>();
 export const spiritOf = (game: Game): SpiritState => states.get(game) ?? states.set(game, new SpiritState()).get(game)!;

@@ -55,8 +55,8 @@ export const spirit: StartScreen = ({ game }) => {
     },
     frame(now) {
       const { kind, most } = state;
-      bar.hidden = !kind;
-      if (!kind) return;
+      bar.hidden = !kind || SPIRIT.free;
+      if (!kind || SPIRIT.free) return;
       const hearts = document.getElementById('hearts');
       if (hearts && bar.parentElement !== hearts) hearts.append(bar);
       const text = [kind, most].join(), left = state.left(now), whole = String(Math.floor(left + 0.01));

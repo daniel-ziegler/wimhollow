@@ -79,15 +79,19 @@ function handOn(adventure: Adventure, element: Element, from: Stack, who: Enemy,
   for (const [by, until] of from.fed) if (until > now) s.fed.set(by, Math.max(s.fed.get(by) ?? 0, now + ELEMENTALS[element].lasts));
   return s;
 }
+/** So little that it counts as none, and is still there. */
+const SPENT = 0.001;
 /** Wind goes off on everyone who is full of it: it hits all around, and every other element there gets a level stronger and lasts again. */
 function gust(adventure: Adventure, player: Player, hits: readonly { who: Enemy }[]) {
   const { on, gusts } = worldOf(adventure), { now } = adventure, at: Extract<StacksNews, { t: 'gust' }>['at'] = [], blows: { who: Enemy; damage: number; reach: number }[] = [];
   for (const who of new Set(hits.map(h => h.who))) {
     const all = on.get(who), s = all?.get('wind'), rules = s && rulesFor('wind', bendsOf(adventure, s.by)), own = rules?.hold.gusts;
     if (!all || !s || !own || s.many < rules.most || now < (gusts.get(who) ?? -Infinity) + own.apart) continue;
-    gusts.set(who, now); all.delete('wind');
-    const raised = [...all].map(([of, o]): [Element, number] => { o.blown++; o.rose = now; o.until = now + ELEMENTALS[of].lasts; for (const by of o.fed.keys()) o.fed.set(by, o.until); return [of, levelOf(adventure, o)]; });
+    gusts.set(who, now);
+    const raised = [...all].filter(([of]) => of !== 'wind').map(([of, o]): [Element, number] => { o.blown++; o.rose = now; o.until = now + ELEMENTALS[of].lasts; for (const by of o.fed.keys()) o.fed.set(by, o.until); return [of, levelOf(adventure, o)]; });
     at.push({ at: markOf(who), reach: own.reach, raised }); blows.push({ who, damage: s.built * own.blows, reach: own.reach });
+    // It counts from the start again, but stays on them, so that what Wind does all the time never stops because it went off.
+    s.many = SPENT; s.built = 0; s.until = now + ELEMENTALS.wind.lasts;
   }
   if (!at.length) return;
   tell(adventure, { t: 'gust', by: player.id, at });
@@ -295,5 +299,5 @@ export const stacks: Feature = {
 const levelled = (adventure: Adventure, s: Stack): [level?: number] => (VERBS.on ? [levelOf(adventure, s)] : []);
 function seen(adventure: Adventure): Extract<StacksNews, { t: 'on' }> {
   const { now } = adventure, all = [...worldOf(adventure).on].filter(([who]) => !isGone(adventure, who));
-  return { t: 'on', on: all.map(([who, own]) => ({ at: markOf(who), has: [...own].map(([e, s]): Seen => [e, Math.ceil(s.many - 0.001), Math.round(s.until - now), rulesFor(e, bendsOf(adventure, s.by)).most, ...levelled(adventure, s)]) })) };
+  return { t: 'on', on: all.map(([who, own]) => ({ at: markOf(who), has: [...own].filter(([, s]) => s.many > SPENT).map(([e, s]): Seen => [e, Math.ceil(s.many - 0.001), Math.round(s.until - now), rulesFor(e, bendsOf(adventure, s.by)).most, ...levelled(adventure, s)]) })) };
 }
