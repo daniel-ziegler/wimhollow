@@ -15,7 +15,7 @@ import { entranceOf } from '../rules/camps-land';
 import { BASICS } from '../rules/recipe-book';
 import { STATION } from '../rules/station';
 import { cookbook, mixOf } from './ui/cooking-page';
-import { openShrine, standingOf } from './levels';
+import { nextShrine, openShrine, standingOf } from './levels';
 import { MOST_LEVEL } from '../rules/features/levels';
 import { worthOf } from '../rules/features/silk';
 import { threadCost, type ThreadId } from '../rules/golden-thread';
@@ -257,8 +257,10 @@ function shrineGoal(game: Game): Goal[] {
   const used: Goal[] = justNow && now - last.at <= TICKED ? [{ text: 'Level up at a shrine', done: true, id: `shrine${last.level}`, places: () => [] }] : [];
   // The very first level has its goal before there is enough XP for it, so that people know what it is for.
   const { have, needs } = standingOf(game);
-  if (!shrine && level === 1 && game.intro) return [...used, { ...(have < needs ? { text: 'Earn XP, then level up at a shrine', count: `${have}/${needs}` } : { text: 'Level up at a shrine' }), done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => [] }];
-  return shrine ? [...used, { text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, reached: () => standingOf(game).level > level, about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : used;
+  const at = (to: Thing): Place[] => [{ x: to.x, z: to.z, wide: 2.2, ...STARS }];
+  // It shows the way to the shrine from the start, and enemies live around it. Without that nobody had anywhere to go for about 7 minutes after the Seamantis.
+  if (!shrine && level === 1 && game.intro) { const to = nextShrine(game); return [...used, { ...(have < needs ? { text: 'Earn XP, then level up at the shrine', count: `${have}/${needs}` } : { text: 'Level up at a shrine' }), done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => (to ? at(to) : []) }]; }
+  return shrine ? [...used, { text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, reached: () => standingOf(game).level > level, about: 'now.shrine', places: () => at(shrine) }] : used;
 }
 /** Where to go for a puzzle that lies in the ground: its sign while it sleeps, the puzzle itself, and then the door of its cave, because people walked up its outside when Wim waited beside it. null where puzzles stand in the open. */
 function atOld(game: Game, id: string): { places(): Place[]; up: boolean; solved: boolean; cave: boolean; given: boolean } | null {
@@ -809,11 +811,18 @@ function towerGoal(game: Game): Goal[] {
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
 const workOut = (game: Game, told: GoalsNews): Goal[] => [...friendGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...(mistOf(game).waits ? menderGoal(game) : []), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told), ...pickGoals(game), ...(mistOf(game).waits ? [] : menderGoal(game)), ...mapGoals(game)];
+/** One goal for the next level and not two that say nearly the same: the shrine's also names the patch that you picked and get there. While no shrine waits, the patch has a goal of its own, and that says enough about the level too. */
+export function oneForLevel(goals: readonly Goal[]): Goal[] {
+  const pick = goals.find(goal => !goal.done && goal.id?.startsWith('pick-')), shrine = goals.find(goal => !goal.done && goal.id?.startsWith('shrine'));
+  if (!pick) return [...goals];
+  if (!shrine) return goals.filter(goal => goal.done || !/^level\d/.test(goal.id ?? ''));
+  return goals.flatMap(goal => (goal === pick ? [] : goal === shrine ? [{ ...shrine, text: `${shrine.text.replace('Level up again, at another', 'Level up at another')} for your ${Object.keys(pick.names!)[0]}`, names: pick.names! }] : [goal]));
+}
 let holds = false, held: { game: Game; told: GoalsNews; chosen: string; goals: Goal[] } | null = null;
 /** Makes a picture in which the goals are worked out only once: the list, both maps, Wim and the fireflies all ask for them, several times in every picture. */
 export function withOneListOfGoals(picture: () => void) { holds = true; try { picture(); } finally { holds = false; held = null; } }
 export function goalsOf(game: Game, told: GoalsNews): Goal[] {
-  const all = () => { const goals = workOut(game, told); return kept(game, [...leftCaves(game, goals), ...goals]); };
+  const all = () => { const goals = workOut(game, told); return oneForLevel(kept(game, [...leftCaves(game, goals), ...goals])); };
   if (!holds) return all();
   const chosen = chosenGoals().join();
   if (held?.game !== game || held.told !== told || held.chosen !== chosen) held = { game, told, chosen, goals: all() };
