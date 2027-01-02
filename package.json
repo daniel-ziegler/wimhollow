@@ -45,6 +45,7 @@
     "balance:grind": "node scripts/balance/run.mjs --grind",
     "balance:builds": "node scripts/balance/run.mjs --builds",
     "balance:elements": "node scripts/balance/run.mjs --elements",
+    "balance:tricks": "node scripts/balance/run.mjs --tricks",
     "balance:combos": "node scripts/balance/run.mjs --combos",
     "balance:groups": "node scripts/balance/run.mjs --groups",
     "balance:camps": "node scripts/balance/run.mjs --camps",
