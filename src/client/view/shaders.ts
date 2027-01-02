@@ -80,14 +80,14 @@ export class Shaders {
   }
 
   /** Call before the scene is drawn. Whatever has a paint whose program isn't there yet stays out of this picture, and the browser builds it beside the game. Call `show` afterwards. */
-  wait(scene: THREE.Scene, camera: THREE.Camera, now: number) {
+  wait(scene: THREE.Scene, camera: THREE.Camera, now: number, /** Everything in it that shows, as `cullBatches` found it. */ shows: readonly THREE.Object3D[]) {
     const fresh: Drawn[] = [], late: Drawn[] = [];
-    scene.traverseVisible(o => {
+    for (const o of shows) {
       const inside = within.get(o);
       if (inside) for (const { things, scene: inner, target, whole } of inside()) for (const missing of this.missing('within', things, camera, inner, target, now)) this.hide(whole ? o : missing);
-      if (!drawn(o) || !o.material.visible || this.ready.has(o.material)) return;
+      if (!drawn(o) || !o.material.visible || this.ready.has(o.material)) continue;
       late.push(o); if (!this.waiting.has(o.material)) { this.waiting.set(o.material, now); fresh.push(o); }
-    });
+    }
     if (fresh.length) this.build(fresh, camera, scene, null);
     // Reading what the browser built takes some 10 ms for each on a slow computer, so while people play only one new program joins in a picture.
     let room = late.length && !document.getElementById('loading') ? 1 : Infinity;

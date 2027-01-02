@@ -546,12 +546,12 @@ export class Batch {
 }
 const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
 /** Call before each picture, once everything is in its place. `each` gets every batch that isn't hidden. */
-export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
+export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void, /** Gets everything that shows, for whoever would otherwise go through the scene again. */ shows: THREE.Object3D[] = []) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
   TO_CAMERA.copy(camera.getWorldDirection(AWAY)).negate();
   const many: THREE.InstancedMesh[] = [];
-  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
+  scene.traverseVisible(o => { shows.push(o); if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
   sendShown(many);
 }
 /** Measures every shape that has copies somewhere, one at a time. Otherwise the first picture does all of them at once. */
