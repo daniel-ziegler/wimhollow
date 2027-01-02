@@ -1,6 +1,8 @@
 /* Your first weapon: three to take, on a piece of the patchwork. It shares its movements with the choice of an outfit (reward.css). --r is one pixel of its design, which is 1010 wide and 890 tall. */
 #roles { --ink: #1d1830; --r: min(1.15px, 100vw / 1010, (100dvh - 95px) / 790); position: fixed; inset: 0; z-index: 8; pointer-events: auto; user-select: none; -webkit-user-select: none; font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); }
 #roles[hidden] { display: none; }
+/* In front of the screen, or its dark cloth hides them. */
+#hud > #roles-leaves { z-index: 9; }
 #roles .dim { position: absolute; inset: 0; background: #1f1c46; opacity: .72; animation: reward-dim .6s; }
 #roles .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 #roles h2 { position: absolute; z-index: 1; left: 50%; top: 0; translate: -50% -50%; width: calc(500 * var(--r)); height: calc(93 * var(--r)); margin: 0; }
