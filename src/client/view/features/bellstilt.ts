@@ -28,11 +28,15 @@ const out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
 /** What leaks out before a cloud opens, so that everyone sees that it comes and how far. Puffs slip out under the rim of the bell, `count` of them, closer and closer together and each larger than the last (`small` to `large`), and each is there for `lasts`.
  * On the ground others creep out from the middle, and the last ones get as far as the cloud does in its first moments (`BELLSTILT.cloud.small` and a bit). They have no mist and no bubbles between them, so nobody takes them for the cloud. */
 const LEAKS = { starts: 0.08, count: 22, small: 0.14, large: 0.48, lasts: 620, creep: 26, every: 4 };
+/** How long puffs take to shrink away once the cast is broken off, in milliseconds. */
+const STOPPED = 320;
 /** When the puff `i` of `count` comes, as a share of the warning: slowly at first, then faster and faster. */
 const leaksAt = (i: number, count: number) => LEAKS.starts + (0.97 - LEAKS.starts) * ((i + 0.5) / count) ** 0.62;
 /** One ball of the cloud. `away` is its place from the middle, as a share of how far the cloud gets that way. */
 interface Puff { way: number; away: number; size: number; /** It thins out sooner or later than others, from 0 to 1. */ late: number; beat: number; turn: number }
-interface Cloud { /** Its caster, or 0. */ by: number; /** When the warning of it began. */ from: number; /** How many puffs have been heard. */ heard: number; x: number; z: number; size: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
+/** What leaks out before it opens: how long that takes, and around which spot. rims: where each puff slipped out, which it then leaves behind however the bell moves. stopped: when somebody broke the cast off, after which no more come. */
+interface Leaks { from: number; long: number; x: number; z: number; heard: number; reach: number[]; size: number; rims: Map<number, { x: number; y: number; z: number }>; stopped?: number }
+interface Cloud { /** Its caster, or 0. */ by: number; leaks: Leaks; x: number; z: number; size: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 /** A heap of balls with a bright top, like a little thundercloud. They are drawn as one, so only the heap gets an ink line inside and out. */
 /** The wisps in a cloud that heals enemies: as green as the leaves that rise around them. */
@@ -98,6 +102,8 @@ function live(game: Game): Scene {
     vertexShader: MIST.vertex, fragmentShader: MIST.fragment, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uMore: { value: 0 }, uDark: { value: new THREE.Color(LILAC[0]) }, uPale: { value: new THREE.Color(LILAC[1]) } },
     transparent: true, side: THREE.DoubleSide, depthWrite: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc,
   });
+  /** Puffs of casts that were broken off, until they are gone. */
+  let fading: (Leaks & { by: number })[] = [];
   const drop = (id: number) => {
     const c = clouds.get(id);
     if (c) { group.remove(c.mist); c.mist.geometry.dispose(); c.mist.material.dispose(); }
@@ -105,6 +111,8 @@ function live(game: Game): Scene {
   };
 
   function add({ id, by, x, z, opens, ends, size: grows, heals }: Extract<BellstiltNews, { t: 'cloud' }>) {
+    // A caster that was shoved opens it where it has got to. What leaked out until then stays where it is.
+    const before = clouds.get(id)?.leaks;
     drop(id);
     const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU, WIDE * grows)), list: Puff[] = [];
     // A wall of puffs along the edge shows how far it goes. On the open ground inside there are only a few small ones, or it would hide everybody in it, and two of them half of a fight.
@@ -116,46 +124,47 @@ function live(game: Game): Scene {
     const mist = new THREE.Mesh(area(), wisps());
     if (heals) { mist.material.uniforms.uPale!.value = new THREE.Color(HEALS); mist.material.uniforms.uMore!.value = 1; }
     mist.position.set(x, 0.3, z); mist.frustumCulled = false; mist.visible = false; group.add(mist);
-    clouds.set(id, { by, from: now, heard: 0, x, z, size: grows, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
+    clouds.set(id, { by, leaks: before ?? { from: now, long: opens, x, z, heard: 0, reach, size: grows, rims: new Map() }, x, z, size: grows, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
   }
 
   const turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), spot = new THREE.Vector3(), scale = new THREE.Vector3();
   const matrix = (x: number, y: number, z: number, way: number, size: number, tall = size) => new THREE.Matrix4().compose(spot.set(x, y, z), turn.setFromAxisAngle(up, way), scale.set(size, tall, size));
 
   /** What slips out while the Bellstilt still swells up. */
-  function leak(c: Cloud, now: number, lumps: THREE.Matrix4[], balls: THREE.Matrix4[]) {
-    if (c.opens <= c.from) return;
-    const long = c.opens - c.from, imp = c.by ? fightOf(game).imps.get(c.by) : undefined, own = imp !== undefined && Math.hypot(imp.x - c.x, imp.z - c.z) < 1;
-    if (own) for (let i = 0; i < LEAKS.count; i++) {
-      const at = leaksAt(i, LEAKS.count), age = now - c.from - at * long, t = age / LEAKS.lasts;
-      if (t <= 0) break;
+  function leak(by: number, c: Leaks, now: number, lumps: THREE.Matrix4[], balls: THREE.Matrix4[]) {
+    const { long, stopped = Infinity } = c, left = 1 - smooth(clamp((now - stopped) / STOPPED)), until = Math.min(now, stopped);
+    if (long <= 0) return;
+    for (let i = 0; i < LEAKS.count; i++) {
+      const at = leaksAt(i, LEAKS.count), comes = c.from + at * long, t = (now - comes) / LEAKS.lasts;
+      if (comes >= until) break;
       // Every few of them are heard, louder and higher towards the end.
       if (i % LEAKS.every === 0 && c.heard <= i) { c.heard = i + 1; fightOf(game).note({ t: 'fume', x: c.x, z: c.z, much: at }); }
       if (t >= 1) continue;
-      const way = i * 2.39996 + c.x, rim = rimOf(c.by, way / RIM_STEP, 0.1);
-      if (!rim) break;
-      const size = (LEAKS.small + (LEAKS.large - LEAKS.small) * at ** 1.5) * smooth(clamp(t * 4)) * (1 - t ** 3), out = out3(t) * (0.35 + 0.5 * at), far = Math.atan2(rim.x - c.x, rim.z - c.z);
-      lumps.push(matrix(rim.x + Math.sin(far) * out, Math.max(size * 0.6, rim.y - 0.1 - 0.35 * t + 0.1 * Math.sin(t * 6 + i)), rim.z + Math.cos(far) * out, way, size, size * 0.85));
+      const way = i * 2.39996 + c.x;
+      let rim = c.rims.get(i);
+      if (!rim) { const imp = fightOf(game).imps.get(by), own = imp && Math.hypot(imp.x - c.x, imp.z - c.z) < 3 ? rimOf(by, way / RIM_STEP, 0.1) : null; if (!own) continue; c.rims.set(i, rim = own); }
+      const size = (LEAKS.small + (LEAKS.large - LEAKS.small) * at ** 1.5) * smooth(clamp(t * 4)) * (1 - t ** 3) * left, out = out3(t) * (0.4 + 0.65 * at), far = Math.atan2(rim.x - c.x, rim.z - c.z);
+      if (size > 0.006) lumps.push(matrix(rim.x + Math.sin(far) * out, Math.max(size * 0.6, rim.y - 0.1 - 1.1 * t + 0.08 * Math.sin(t * 6 + i)), rim.z + Math.cos(far) * out, way, size, size * 0.85));
     }
     const edge = reachAt(150) * c.size;
     for (let i = 0; i < LEAKS.creep; i++) {
-      const at = leaksAt(i, LEAKS.creep), age = now - c.from - at * long, t = age / (LEAKS.lasts * 1.25);
-      if (t <= 0) break;
+      const at = leaksAt(i, LEAKS.creep), comes = c.from + at * long, t = (now - comes) / (LEAKS.lasts * 1.25);
+      if (comes >= until) break;
       if (t >= 1) continue;
-      const way = i * 2.39996 + c.z, side = ((Math.round(((way % TAU) / TAU) * SIDES) % SIDES) + SIDES) % SIDES, away = Math.min(edge * (0.3 + 0.7 * at) * (0.35 + 0.65 * out3(t)), c.reach[side]! - 0.2), size = (0.1 + 0.22 * at) * smooth(clamp(t * 4)) * (1 - t ** 3);
+      const way = i * 2.39996 + c.z, side = ((Math.round(((way % TAU) / TAU) * SIDES) % SIDES) + SIDES) % SIDES, away = Math.min(edge * (0.3 + 0.7 * at) * (0.35 + 0.65 * out3(t)), c.reach[side]! - 0.2), size = (0.1 + 0.22 * at) * smooth(clamp(t * 4)) * (1 - t ** 3) * left;
       if (away > 0 && size > 0.006) lumps.push(matrix(c.x + Math.sin(way) * away, size * 0.5 + 0.06, c.z + Math.cos(way) * away, way, size, size * 0.8));
-      if (i % 3 === 0 && away > 0) balls.push(matrix(c.x + Math.sin(way) * away, 0.1 + t * 0.6, c.z + Math.cos(way) * away, 0, 0.06 * Math.sin(Math.PI * t) + 0.001));
+      if (i % 3 === 0 && away > 0) balls.push(matrix(c.x + Math.sin(way) * away, 0.1 + t * 0.6, c.z + Math.cos(way) * away, 0, 0.06 * Math.sin(Math.PI * t) * left + 0.001));
     }
   }
 
   return {
     group,
     first: () => [new THREE.Mesh(area(), wisps())],
-    welcome() { for (const id of [...clouds.keys()]) drop(id); darts.clear(); sick.clear(); splashes = []; slams = []; },
+    welcome() { for (const id of [...clouds.keys()]) drop(id); darts.clear(); sick.clear(); splashes = []; slams = []; fading = []; },
     news(message) {
       const m = message as BellstiltNews, now = performance.now();
       if (m.t === 'cloud') { add(m); if (m.by && m.opens > 0) { castAt.set(m.by, { from: now, opens: now + m.opens }); slams.push({ id: m.id, x: m.x, z: m.z, at: now + m.opens, told: false }); } else for (const s of slams) if (s.id === m.id) { s.x = m.x; s.z = m.z; } }
-      else if (m.t === 'stop') { slams = slams.filter(s => s.id !== m.id); drop(m.id); castAt.delete(m.by); }
+      else if (m.t === 'stop') { slams = slams.filter(s => s.id !== m.id); const c = clouds.get(m.id); if (c) fading.push({ ...c.leaks, by: c.by, stopped: now }); drop(m.id); castAt.delete(m.by); }
       else if (m.t === 'aims') { shotAt.set(m.by, now + BELLSTILT.petal.aims); throws.set(m.by, { from: now, lets: now + BELLSTILT.petal.aims }); gathers.set(m.by, now); }
       else if (m.t === 'petal') {
         const imp = fightOf(game).imps.get(m.by), side = imp ? Math.max(-2, Math.min(2, Math.round(wrap(m.dir - imp.facing) / FAN))) : 0, rim = imp ? rimOf(m.by, side, LIGHT.off) : null, toss = throws.get(m.by);
@@ -168,7 +177,7 @@ function live(game: Game): Scene {
       else if (m.left > 0) sick.set(m.who, now + m.left); else sick.delete(m.who);
     },
     frame(now) {
-      const busy = clouds.size + darts.size + sick.size + splashes.length + slams.length + gathers.size > 0;
+      const busy = clouds.size + darts.size + sick.size + splashes.length + slams.length + gathers.size + fading.length > 0;
       if (!busy && !shown) return;
       const lumps: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], flying: THREE.Matrix4[] = [], smoke: THREE.Matrix4[] = [], shining: Charm[] = [];
       for (const [id, d] of darts) {
@@ -226,10 +235,12 @@ function live(game: Game): Scene {
           if (size > 0.004) balls.push(matrix(at.x + Math.sin(way) * 0.4, 0.25 + t * 1.25, at.z + Math.cos(way) * 0.4, 0, size));
         }
       }
+      fading = fading.filter(c => now - c.stopped! < STOPPED);
+      for (const c of fading) leak(c.by, c, now, lumps, balls);
       for (const [id, c] of clouds) {
         if (now >= c.ends) { drop(id); continue; }
         // The last puffs are still there as it opens, so that it grows out of them.
-        if (now < c.opens + LEAKS.lasts * 1.25) leak(c, now, lumps, balls);
+        if (now < c.opens + LEAKS.lasts * 1.25) leak(c.by, c.leaks, now, lumps, balls);
         if (now < c.opens) continue;
         const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age) * c.size, grown = Math.min(1.9, (out / 3.2) ** 0.95);
         fit(c.mist, c.reach, out * open); c.mist.visible = true;
