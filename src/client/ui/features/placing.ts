@@ -46,12 +46,15 @@ export const placing: StartScreen = app => {
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
   let refused: number | null = null;
+  /** Where you last put something down, as in `key`. */
+  let placed: string | null = null;
   /** How wide the words are that say why not, so that they stay on the screen. Measured once. */
   let refusalWide = 0;
   /** Why it can't go where you point. Or, below a cooking fire that can, that it can't grow there: it would only have to move later. */
   function refuse(now: number) {
     const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why ?? ghost.says : undefined, tight = ghost?.allowed === true && ghost.grows === false;
-    if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
+    // Right where you just put something, the next one of it can't go, and nobody has to hear that before they point elsewhere.
+    if ((!why && !tight) || (why && key === placed)) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
     const reason = tight ? '' : whyHere(game, why!, ghost!), words = tight ? 'No room for a full kitchen' : ghost!.says ?? `Can’t go here: ${reason}${ghost!.item === 'workbench' && reason !== OUT ? '. Try open ground' : ''}`;
     if (refusal.textContent !== words) { refusal.textContent = words; refusalWide = 0; }
@@ -59,7 +62,7 @@ export const placing: StartScreen = app => {
     refusal.classList.toggle('later', tight);
     app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }), wide: refusalWide } : null);
   }
-  const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
+  const place = () => { const { ghost } = hand; placed = ghost?.allowed ? key : null; if (ghost) app.useItem(ghost.item, ghost); };
   /** Turns what is in hand by 45 degrees, if it is something that people rotate. Nothing turns by itself. */
   const turn = () => { const { ghost } = hand; if (!ghost || !canRotate(ghost.item)) return false; rotate(ghost.item); key = ''; return true; };
   turner.addEventListener('click', () => { turner.blur(); turn(); });
