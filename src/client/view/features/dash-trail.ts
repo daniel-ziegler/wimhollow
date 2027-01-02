@@ -1,4 +1,4 @@
-// The light that Brightbeard leaves behind when he dashes through the woods (rules/features/bosses/roams.ts): a broad band of it along his whole way, in the gold of his weapons' trail (light-trail.ts). It stands for a moment, and then its strands burn away, the oldest first.
+// The light that Brightbeard leaves behind when he dashes through the woods (rules/features/bosses/roams.ts): a broad band of it along his whole way, in the gold of his weapons' trail (light-trail.ts). It stands for a moment, and then burns away, its older end first.
 import * as THREE from 'three';
 import { PAINT, rgb } from './wim';
 
@@ -17,23 +17,21 @@ export class DashTrail {
     this.shape.setAttribute('aHow', new THREE.BufferAttribute(this.how, 4).setUsage(THREE.DynamicDrawUsage));
     this.shape.setIndex(new THREE.BufferAttribute(new Uint16Array(MOST * 6), 1).setUsage(THREE.DynamicDrawUsage));
     this.mesh = new THREE.Mesh(this.shape, new THREE.ShaderMaterial({
-      ...PAINT, side: THREE.DoubleSide, uniforms: { uHeart: rgb(0xfffbe6), uMain: rgb(0xffc24d), uDeep: rgb(0xf08a24) },
+      ...PAINT, side: THREE.DoubleSide, uniforms: { uHeart: rgb(0xffedb4), uMain: rgb(0xffb41c), uDeep: rgb(0xff7608) },
       // It always shows its broad side, whichever way he went.
       vertexShader: `in vec3 aWay; in vec4 aHow; out vec4 vHow; void main() { vHow = aHow; vec4 p = modelViewMatrix*vec4(position, 1.); vec2 w = (modelViewMatrix*vec4(aWay, 0.)).xy; p.xy += normalize(vec2(-w.y, w.x) + 1e-5)*aHow.x*${WIDE.toFixed(2)}; gl_Position = projectionMatrix*p; }`,
       fragmentShader: /* glsl */`in vec4 vHow; uniform vec3 uHeart, uMain, uDeep; out vec4 o;
         void main() {
           float old = clamp(vHow.y, 0., 1.), along = vHow.z, u = vHow.x, ends = smoothstep(0., 2.2, vHow.w);
-          // Like his hair of light: long strands beside each other, which drift apart and burn away one after the other.
-          float hot = 0., warm = 0.;
-          for (int i = 0; i < 6; i++) {
-            float f = float(i), r = fract(sin(f*12.99 + 1.7)*43758.5), lies = ((f - 2.5)*.25 + (r - .5)*.16)*ends + (.11 + .16*old)*sin(along*(.5 + .35*r) + f*2.4);
-            float lives = clamp(1. - old*(1.05 + r*.9) - .3*(.5 + .5*sin(along*(.8 + r) + f*4.))*old, 0., 1.), wide = (.06 + .17*r)*(.35 + .65*lives)*ends + .001, off = abs(u - lies);
-            warm = max(warm, (1. - smoothstep(wide*.5, wide*1.5, off))*lives); hot = max(hot, (1. - smoothstep(0., wide*.75, off))*lives*lives);
-          }
-          float haze = (1. - smoothstep(.1, .95*ends + .01, abs(u)))*(1. - smoothstep(0., .8, old))*.42;
-          vec3 c = mix(mix(uDeep, uMain, clamp(warm*1.3 + .25, 0., 1.)), uHeart, hot*.9);
-          float a = clamp(max(haze, warm*.85) + hot*.15, 0., 1.);
-          o = vec4(c*a*(1. + .2*hot), a*mix(.55, .92, max(warm, hot)));
+          // One flame, like the one behind his weapons: hot in the middle, and it burns away toward there from both sides, in slow, wide waves and without any stripes.
+          float side = u < 0. ? 1.7 : 0., wave = .6*sin(along*1.3 + side + old*2.) + .4*sin(along*2.9 - side*2. - old*3.), sways = (.08 + .14*old)*sin(along*.6);
+          float wide = max(0., (mix(.64, .02, pow(old, .8)) + wave*(.17 + .08*old))*ends), off = abs(u - sways);
+          float body = 1. - smoothstep(wide*.55, wide + .03, off), deep = 1. - smoothstep(0., wide + .01, off), heart = (1. - smoothstep(wide*.1, wide*.5 + .01, off))*(1. - old);
+          float beyond = (1. - smoothstep(wide*.5, wide + .24, off))*ends;
+          vec3 c = mix(mix(uDeep, uMain, smoothstep(.1, .7, deep)), uHeart, heart*.9);
+          float gone = 1. - smoothstep(.6, 1., old), a = max(body*mix(.42, .9, deep), beyond*beyond*.5)*gone;
+          if (a < .004) discard;
+          o = vec4(c*a*(1. + .18*heart), a*mix(.5, .9, deep));
         }`,
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.visible = false;

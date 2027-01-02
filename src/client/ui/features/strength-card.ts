@@ -4,7 +4,7 @@ import { work, type Board } from '../../../rules/patchwork';
 import { strengthFrom, type Strength } from '../strength';
 import './strength-card.css';
 
-const NAMES = { damage: ['Damage', 'a second', 'What your main hand does to one enemy, if you keep hitting it.'], takes: ['Toughness', '', 'How much damage you can take before you fall.'], heals: ['Healing', 'a second', 'How much health your hits give back.'] } as const;
+const NAMES = { damage: ['Damage', 'a second', 'What your main hand does to one enemy, if you keep hitting it.'], takes: ['You can take', 'damage', 'How much damage you can take before you fall: your health, and what you take less of.'], heals: ['Healing', 'a second', 'How much health your hits give back.'] } as const;
 /** The damage leaves chains out, see strength.ts. So where one runs the card says so, or a good chain would look like a loss. */
 const DEALS = new Set(['uses', 'bursts', 'echoes', 'casts']);
 const hasChain = (board: Board) => !TOUCH.on && work(board).chains.some(l => l.does && DEALS.has(l.does));

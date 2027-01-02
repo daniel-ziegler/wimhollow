@@ -36,7 +36,7 @@ export const GIFTS: { readonly [I in ItemId]?: Gifts } = {
   stag_beetle: weapon({ finishes: 0.4 }, '+40% damage to enemies that are low on health'),
   // Whoever protects draws enemies by it, so that takes no patch of its own.
   turtle: { weapon: { change: { plates: 0.35, grudge: 0.4 }, says: 'each Finisher brings a plate that takes 35% off one hit, and enemies go for you' }, boots: { change: { quicker: -0.25 }, says: 'dash again 33% later', costs: true } },
-  red_kerchief: { boots: { change: { dares: 40 }, says: 'dash through enemies, and they go for you while you have +40 armor for 3 seconds' } },
+  red_kerchief: { boots: { change: { dares: 40 }, says: 'dash through enemies, and they go for you while you take 29% less damage for 3 seconds' } },
   honey_drop: { weapon: jumping('25% of each heal or hit jumps on to the nearest other'), wisp: jumping('25% of each heal jumps on to the nearest hurt friend'), pod: jumping('25% of each hit jumps on to the nearest other enemy'), bolt: jumping('jumps on to the nearest other enemy with 25%') },
   candle: { weapon: { tends: candle, says: `whoever it heals ${lit}` }, wisp: { tends: candle, says: `whoever it heals ${lit}, on top of other candles` } },
   garden_gnome: { weapon: { tends: { plates: 0.35 }, says: 'its Finisher on a friend gives them a plate that takes 35% off one hit' }, wisp: { tends: { plates: 0.35 }, says: 'whoever it flies to gets a plate that takes 35% off one hit' } },

@@ -19,7 +19,7 @@ Tobias asked for this: a tooltip opens in a version that is "way, way, way short
 
 | Kind | What the short version has |
 | --- | --- |
-| Weapon | The hits of its combo as dots, damage, healing, health and Armor with their arrows, and the right click in a few words |
+| Weapon | The hits of its combo as dots, damage, healing, health and Toughness with their arrows, and the right click in a few words |
 | Boots, pendant | Their main numbers, and what Shift does |
 | Patch | What it costs, its first effect and its first drawback. Where that effect only says how it is set off, what comes of it stands there too. An element says what a stack does |
 | Patch on the board | Why it doesn't work, or its first two lines right there |
@@ -33,7 +33,7 @@ Something new gets one by itself, from the same data. What is short already has 
 Tobias asked for this: the most useful thing first, and every fact once, where it matters. Every kind of item has the same order, and leaves out what it doesn't have.
 
 1. **Name and kind.** A dish begins with how well it came out (`titleOf`). The arrows of the numbers say beside the kind what they compare with (`thanOf`).
-2. **What it always gives:** health, Armor, how many patches it can have, or how long food works.
+2. **What it always gives:** health, Toughness, how many patches it can have, or how long food works.
 3. **Each button in a part of its own** (`buttonPart`): its name with whom it is for, its price, its numbers, then what it does. `weaponText` in `tip.ts` puts a weapon together, the one in the hand too.
 4. **Conditions, then drawbacks** in one red block.
 5. **Where it comes from and what it makes.**

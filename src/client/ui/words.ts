@@ -6,11 +6,10 @@ import { FIRE, LIFE } from '../../rules/features/elements';
 import { FADED, GRUDGE } from '../../rules/features/grudges';
 import { COMBAT } from '../../rules/features/in-combat';
 import { KEEN } from '../../rules/features/keen';
-import { lessBy } from '../../rules/features/shield';
 import { SPIRIT } from '../../rules/spirit';
 import { KINDS, type Element, type Kind } from '../../rules/patchwork';
 import { ITEMS, type ItemId } from '../../rules/items';
-import { bullet, effectLines, time, WHENS, type Effect } from './effect';
+import { bullet, effectLines, STATS, time, WHENS, type Effect } from './effect';
 import { releaseEffects, stateEffects } from './effects';
 import { RATE } from './rate';
 import { hands } from '../hands';
@@ -48,7 +47,7 @@ export const WORDS = {
   rush: { name: RELEASES.yellow.name, find: 'rush', capital: true, get means() { return effectLines(releaseEffects('yellow')); } },
   flit: { name: RELEASES.white.name, find: 'flit', capital: true, get means() { return effectLines(releaseEffects('white')); } },
   surge: { name: RELEASES.blue.name, find: 'surge', capital: true, get means() { return effectLines(releaseEffects('blue')); } },
-  armor: { name: 'Armor', find: 'armor', means: rule(`Every hit deals less damage to you: ${[10, 25, 100].map(n => `${num(n)} Armor: −${pct(lessBy(n))}`).join(', ')}`, 'Poison ignores Armor.') },
+  armor: { name: STATS.armor, find: 'toughness|less damage from hits', means: rule('Every hit on you deals less damage.', 'More of it from several things helps a little less than their sum.', 'Poison ignores it.') },
   steal: { name: 'Life Steal', find: 'life steal|steals? life', means: rule('Heals you for this part of the damage you deal.', `Up to ${num(LIFE.steal.most)} health per second.`) },
   crit: { name: 'Critical Hit', find: 'critical hits?', means: rule(`Deals ${pct(1 + KEEN.crit)} damage.`) },
   speed: { name: 'Speed', find: '(?<!movement |attack )speed', capital: true, means: rule('Weapon: faster attacks', 'Other gear: shorter cooldown') },
