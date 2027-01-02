@@ -32,7 +32,18 @@ const EYE = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0.733, 0,
 /** The large shield of light around the real one while they fight. Tobias wanted one that moves along, and no copies left behind. size: at most so many times as large. It is as large as it has to be for its edge to end where the blow does. ahead: and at most so far further out than the real one, in tiles, so that it stays around it. opens, holds and closes: how long before a blow it grows, stays and shrinks again, ms. ease and fade: how soon it follows, and how soon it is gone, ms. */
 const AURA = tuned('nightglass_shield', 'The large shield of light', { size: 3.2, ahead: 0.4, glass: 0.85, edge: 0.6, opens: 130, holds: 50, closes: 170, ease: 32, fade: 90 }, { size: ['How many times as large at most', 1, 5], ahead: ['How far out at most, tiles', 0, 2], glass: ['How strong its glass is', 0, 1], edge: ['How strong its edge is', 0, 1], opens: ['Grows before a blow, ms', 20, 300], holds: ['Stays after it, ms', 0, 300], closes: ['Shrinks again, ms', 30, 500], ease: ['How soon it follows, ms', 5, 120], fade: ['How soon it is gone, ms', 20, 400] });
 /** While they turn and draw back, streaks of light run into the shield for the huge bash at the end, one every so many milliseconds, and it glows more and more. from: how far away they begin, and takes: how long each is on its way. */
-const STREAKS = { every: 24, takes: 190, from: 1.15, wide: 0.1 };
+const STREAKS = { every: 20, takes: 190, from: 1.35, wide: 0.13 };
+/** And its rim crackles: a new jagged spark every so many milliseconds, each of which lasts so long, more and brighter ones the more it holds. Right before the bash the light is drawn in tight, and then all of it is let out. inhales: for how long, ms, and tight: how much smaller it gets. */
+const CRACKLES = { every: 16, lasts: 75, wide: 0.075, inhales: 70, tight: 0.3 };
+/** So long before the huge bash lands it sets off. */
+const SETS = 20;
+/** How much light the shield holds for the huge bash, from 0 to 1. It charges from the beginning of the turn until the bash sets off. */
+export function chargeOf(swing: Swing, ms: number): number {
+  const { moves } = WEAPONS.nightglass_shield, last = moves.length - 1, turned = moves[last - 1]!.time, all = turned + moves[last]!.contact - SETS;
+  return swing.weapon !== 'nightglass_shield' ? 0 : swing.move === last - 1 ? clamp(ms / all) : swing.move === last && ms < all - turned ? clamp((turned + ms) / all) : 0;
+}
+/** How low its edge may come, in tiles, or the ground would cut it off. */
+const FLOOR = 0.07;
 /** How they go to it: into the dark and out of it again, as with the daggers, only broader. */
 const TRIP = tuned('nightglass_shield', 'The dash', { goes: 35, comes: 150, back: 60, wide: 1.7, fade: 300, smoke: 14 }, { goes: ['Time to vanish, ms', 10, 200], comes: ['Comes out after, ms', 50, 400], back: ['Time to come out, ms', 10, 300], wide: ['Width of the streak', 0, 4], fade: ['The streak fades in, ms', 30, 1000], smoke: ['Puffs of dark', 0, 40] });
 /** The cut through somebody on the way of a dash: how long it is, in tiles, and how long it stays. */
@@ -53,7 +64,7 @@ const grounded = (place: THREE.Matrix4) => { const own = place.clone(); own.elem
 
 interface Ghost { on: THREE.Group; glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
 /** The large shield around somebody's. much: how strong it is. size: how many times as large. out: how far out from the real one. flash: how much light it has gathered. The others are what these go to. */
-interface Aura { much: number; size: number; out: number; flash: number; goal: number; reach: number; open: number; lit: number }
+interface Aura { much: number; size: number; out: number; flash: number; goal: number; reach: number; open: number; lit: number; /** Where it was drawn last. */ on: THREE.Matrix4 | null }
 interface Gash { by: number; at: number; x: number; z: number; dir: number }
 interface Wake { streak: THREE.Group; from: { x: number; z: number }; last: number; came: boolean; over: number; x: number; z: number; dir: number; on: number; /** Whose it is, and how large. */ by: number; big: number; /** It isn't out any more. */ left?: true }
 interface Home { by: number; at: number; x: number; z: number; big: number }
@@ -132,12 +143,11 @@ export function ghosts(game: Game) {
         const ms = msOf(swing, now), { contact } = moveIn(swing.weapon, swing.move), at = game.people.get(who)?.shown, joint = carriedOn.get(who)?.joint;
         if (!at || !joint) continue;
         const spins = swing.move === moves.length - 2, crashes = swing.move === moves.length - 1, { reach = WEAPONS.nightglass_shield.reach } = moveIn(swing.weapon, swing.move);
-        // It charges from the beginning of the turn until the huge bash sets off.
-        const turned = WEAPONS.nightglass_shield.moves[moves.length - 2]!.time, sets = moves[moves.length - 1]!.contact - 20, charged = spins ? ms / (turned + sets) : crashes && ms < sets ? (turned + ms) / (turned + sets) : 0;
+        const turned = moves[moves.length - 2]!.time, sets = moves[moves.length - 1]!.contact - SETS, charged = chargeOf(swing, ms);
         if (swing.move < moves.length) {
-          const a = auras.get(who) ?? auras.set(who, { much: 0, size: 1, out: 0, flash: 0, goal: 0, reach: 0, open: 0, lit: 0 }).get(who)!, lands = smooth(clamp((ms - contact + AURA.opens) / AURA.opens)) * (1 - smooth(clamp((ms - contact - AURA.holds) / AURA.closes)));
+          const a = auras.get(who) ?? auras.set(who, { much: 0, size: 1, out: 0, flash: 0, goal: 0, reach: 0, open: 0, lit: 0, on: null }).get(who)!, lands = smooth(clamp((ms - contact + AURA.opens) / AURA.opens)) * (1 - smooth(clamp((ms - contact - AURA.holds) / AURA.closes)));
           // All through the turn and until the last bash has landed it stays open.
-          const open = spins ? smooth(clamp(ms / 110)) * (1 - 0.4 * smooth(clamp((ms - contact - 40) / 130))) : crashes && ms < contact ? 0.6 + 0.4 * smooth(clamp((ms - sets + 50) / 60)) : lands;
+          const open = spins ? smooth(clamp(ms / 110)) * (1 - 0.4 * smooth(clamp((ms - contact - 40) / 130))) : crashes && ms < contact ? 0.6 + 0.3 * smooth(clamp(ms / (sets - CRACKLES.inhales))) - CRACKLES.tight * smooth(clamp((ms - sets + CRACKLES.inhales + 30) / CRACKLES.inhales)) + (0.1 + CRACKLES.tight) * smooth(clamp((ms - sets + 20) / 35)) : lands;
           a.goal = spins || crashes && ms < contact + AURA.holds ? 1 : 0.35 + 0.65 * open; a.reach = reach; a.open = open; a.lit = charged > 0 ? charged : crashes && ms >= sets ? 1 - clamp((ms - contact - 60) / 200) : 0;
         }
         if (charged > 0) {
@@ -149,6 +159,16 @@ export function ghosts(game: Game) {
             const q = (since - n * STREAKS.every) / STREAKS.takes, begins = n * STREAKS.every / (turned + sets), a = n * 2.4 + swing.at % 7, up = Math.sin(n * 1.7) * 0.6, far = STREAKS.from * (0.75 + 0.5 * begins), head = far * (1 - q) ** 1.4, tail = Math.min(far, head + 0.55 * (0.4 + q)), points: RibbonPoint[] = [];
             for (let i = 0; i <= 6; i++) { const r = tail + (head - tail) * i / 6, b = a + r * 0.55; points.push({ p: new THREE.Vector3(mx + Math.sin(b) * r, Math.max(0.08, my + up * r), mz + Math.cos(b) * r), gone: r, age: 0.1, wide: STREAKS.wide * (0.6 + 0.6 * begins) * (i / 6) ** 0.7 }); }
             airOf(game).ribbon(points, (0.45 + 0.55 * begins) * Math.min(1, q * 4), 0.2 + n * 0.13 % 0.6, tintOf('nightglass_shield', null));
+          }
+          // Sparks jump along the edge of the large shield, wherever it is.
+          const lit = auras.get(who); if (lit?.on) {
+            const { points: rim } = made().rim;
+            for (let n = Math.floor(since / CRACKLES.every); n >= 0 && since - n * CRACKLES.every < CRACKLES.lasts; n--) {
+              const begins = n * CRACKLES.every / (turned + sets); if (chance(n) > 0.25 + begins * 1.1) continue;
+              const q = (since - n * CRACKLES.every) / CRACKLES.lasts, first = Math.floor(chance(n + 0.3) * rim.length), long = 3 + Math.round(5 * begins), points: RibbonPoint[] = []; let gone = 0;
+              for (let i = 0; i <= long; i++) { const out = 1 + (i && i < long ? 0.05 + 0.3 * chance(n * 3.1 + i) * (0.5 + begins) : 0); const p = rim[(first + i) % rim.length]!.clone().sub(made().rim.center).multiplyScalar(out).add(made().rim.center).applyMatrix4(lit.on); p.y = Math.max(FLOOR, p.y); if (i) gone += p.distanceTo(points[i - 1]!.p); points.push({ p, gone, age: 0.05, wide: CRACKLES.wide * (0.6 + 0.9 * begins) * (i % 2 ? 1 : 0.55) * (1 - q) }); }
+              airOf(game).ribbon(points, 1 - 0.5 * q, 0.4, tintOf('nightglass_shield', null));
+            }
           }
           hush(false);
         }
@@ -175,16 +195,19 @@ export function ghosts(game: Game) {
         if (swing?.weapon !== 'nightglass_shield' || swing.move >= moves.length || !fight.busy(who, now)) { a.goal = a.open = a.lit = 0; }
         a.much += (a.goal - a.much) * (a.goal > a.much ? eases : fades); a.flash += (a.lit - a.flash) * eases;
         if (a.much < 0.02 && !a.goal) { auras.delete(who); continue; }
-        joint.updateWorldMatrix(true, false); const held = grounded(joint.matrixWorld), rim = made().rim; spot.copy(rim.center).applyMatrix4(held);
+        joint.updateWorldMatrix(true, false); const held = straight(grounded(joint.matrixWorld)), rim = made().rim; spot.copy(rim.center).applyMatrix4(held);
         const ox = spot.x - at.x, oz = spot.z - at.z, off = Math.hypot(ox, oz) || 1, ux = ox / off, uz = oz / off; let half = 0;
         for (const p of rim.points) { size.copy(p).applyMatrix4(held).sub(spot); half = Math.max(half, size.x * ux + size.z * uz); }
         const own = fight.bigOf(who), wants = Math.max(1.5, Math.min(AURA.size * own, (a.reach * own - off - AURA.ahead * a.open) / Math.max(0.05, half))); a.size += (1.3 + (wants - 1.3) * a.open - a.size) * eases;
         const big = a.size, goes = a.open * Math.max(0, Math.min(AURA.ahead, a.reach * own - off - half * big)); a.out += (goes - a.out) * eases;
         hush(who !== game.you);
-        const one = next(true, AURA.glass * a.much * (1 + 0.6 * a.flash), a.much * (AURA.edge + (1 - AURA.edge) * a.flash));
-        if (a.flash > 0.02) { one.edge.material.color.lerp(CORE, 0.8 * a.flash); one.glass.material.color.lerp(CORE, 0.5 * a.flash); }
-        on.copy(held).multiply(MOVE.makeTranslation(rim.center)).scale(size.setScalar(big)).multiply(MOVE.makeTranslation(-rim.center.x, -rim.center.y, -rim.center.z));
-        on.elements[12] = on.elements[12]! + ux * a.out; on.elements[14] = on.elements[14]! + uz * a.out; one.on.matrix.copy(on); one.on.matrixWorldNeedsUpdate = true;
+        const one = next(true, AURA.glass * a.much * (1 + 1.3 * a.flash), a.much * (AURA.edge + (1 - AURA.edge) * a.flash));
+        if (a.flash > 0.02) { one.edge.material.color.lerp(CORE, 0.8 * a.flash); one.glass.material.color.lerp(CORE, 0.7 * a.flash); }
+        // Only its face grows. As deep as it is wide it would look like a bent bowl from the side.
+        on.copy(held).multiply(MOVE.makeTranslation(rim.center)).scale(size.set(big, big, Math.min(big, 1.2))).multiply(MOVE.makeTranslation(-rim.center.x, -rim.center.y, -rim.center.z));
+        let low = Infinity; for (const p of rim.points) low = Math.min(low, size.copy(p).applyMatrix4(on).y);
+        on.elements[13] = on.elements[13]! + Math.max(0, FLOOR - low);
+        on.elements[12] = on.elements[12]! + ux * a.out; on.elements[14] = on.elements[14]! + uz * a.out; one.on.matrix.copy(on); one.on.matrixWorldNeedsUpdate = true; (a.on ??= new THREE.Matrix4()).copy(on);
         hush(false);
       }
       // The one that they threw. It lies flat with its point ahead as it flies, and stands up where it waits.
@@ -271,6 +294,16 @@ export function ghosts(game: Game) {
   };
 }
 const CORE = new THREE.Color(NIGHT_LIGHT[2]), MOVE = new THREE.Matrix4();
+/** The same place without what stretches an arm or a body, which would bend whatever is large and hangs on it. */
+const turnedBy = new THREE.Quaternion(), placed = new THREE.Vector3(), sized = new THREE.Vector3(), bare = new THREE.Matrix4();
+function straight(place: THREE.Matrix4): THREE.Matrix4 {
+  // Its long side and its face keep their directions, as the real one shows them.
+  const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(); place.extractBasis(x, y, z); const big = Math.cbrt(x.length() * y.length() * z.length());
+  y.normalize(); x.addScaledVector(y, -x.dot(y)).normalize(); z.crossVectors(x, y);
+  turnedBy.setFromRotationMatrix(bare.makeBasis(x, y, z)); return place.compose(placed.setFromMatrixPosition(place), turnedBy, sized.setScalar(big));
+}
+/** The same number from 0 to 1 for the same spark in every picture. */
+const chance = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5; return s - Math.floor(s); };
 function outlineOf(shape: THREE.BufferGeometry) {
   const at = shape.getAttribute('position'), points = Array.from({ length: at.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(at, i)); shape.computeBoundingBox(); shape.dispose();
   return { center: shape.boundingBox!.getCenter(new THREE.Vector3()), points };

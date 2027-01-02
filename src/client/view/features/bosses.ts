@@ -9,7 +9,7 @@ import { CLONE } from '../../../rules/features/bosses/clones';
 import type { WeaponName } from '../../../rules/features/combat';
 import { CLOCK, DOLLS, DUSK, numsOf, TIDES, TWIN } from '../../../rules/features/bosses/last';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
-import { isLight, type RoamNews } from '../../../rules/features/bosses/roams';
+import { isLight, ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { LARGE, MANTIS, THROW, THREAD, mantisLies } from '../../../rules/features/bosses/seamantis';
 import { doll, dollArms } from './last-shapes';
@@ -63,7 +63,7 @@ import type { ForestView } from '../forest/forest';
 import { SilkFigure } from './seamantis-silk';
 import { MIDNIGHT_AIR, WINE } from './midnight';
 import { drain, ribbon, tail, web, WEB } from './seamantis-large';
-import { far } from '../../../rules/numbers';
+import { clamp, far } from '../../../rules/numbers';
 
 const { golds } = COLORS;
 /** The moves in which Brightbeard's weapon leaves its light behind. */
@@ -291,7 +291,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (hauled > 0.3) { hauled = 0; burst('dust', headAt.x, 0.12, headAt.z, 4, 1.8, 1.3); burst('chunk', headAt.x, 0.12, headAt.z, 1, 2, 0.6); if (scraped > 0.75) { scraped = 0; sound('skid'); } }
   };
   const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: airBy(body), ...more }, performance.now());
-  const shake = (strong: number) => { const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
+  const shake = (strong: number) => { /** What he does out in the world is not against anybody. */ if ((news?.more.roams as RoamNews | undefined)?.blow) return; const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
   const bandOf = (mesh: THREE.Mesh, r: Ring, from: number, to: number) => {
@@ -344,14 +344,14 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
   const blow = (m: Hit) => {
     if (!news) return;
-    const { out, high } = SIZE[kind], heavy = m.big || fight.isHeavy(m.by), who = personAt(m.by) ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - at.x, who.z - at.z), x = at.x + Math.sin(way) * out, z = at.z + Math.cos(way) * out, mine = m.by === game.you;
-    fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
+    const { out, high } = SIZE[kind], heavy = m.big || fight.isHeavy(m.by), who = personAt(m.by) ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - at.x, who.z - at.z), x = at.x + Math.sin(way) * out, z = at.z + Math.cos(way) * out, mine = m.by === game.you, own = moves(m.by) && !m.extra;
+    fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy, m.extra);
     fight.harm('boss', m.by, m.did ?? 0, at, m.far, m.extra === true, m.from ?? 'swing');
-    if (!open) { silk?.hurt(0.8, 0, moves(m.by)); if (moves(m.by)) shove = { x: -Math.sin(way), z: -Math.cos(way), size: silk ? 0 : 0.12 }; burst(silk ? 'silk' : 'dust', x, high, z, 3, 1.6, 0.7); fight.note({ t: 'boss', sound: 'soft', x, z }); return; }
+    if (!open) { silk?.hurt(0.8, 0, own); if (own) shove = { x: -Math.sin(way), z: -Math.cos(way), size: silk ? 0 : 0.12 }; burst(silk ? 'silk' : 'dust', x, high, z, 3, 1.6, 0.7); fight.note({ t: 'boss', sound: 'soft', x, z }); return; }
     if (m.blocked) { burst('dust', x, high, z, 5, 2.2, 0.8); if (!m.far) sparks.throw(x, high, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
-    figure?.hurt(heavy ? 1.6 : 1, (calm.matches ? 0.2 : 1) * whitens(m.by), moves(m.by)); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0, fight.swings.get(m.by)?.turned)); if (moves(m.by)) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.45 : 0.28 };
-    if (figure instanceof BellwetherFigure && moves(m.by)) figure.strike(heavy ? 0.5 : 0.25);
+    figure?.hurt(heavy ? 1.6 : 1, (calm.matches ? 0.2 : 1) * whitens(m.by) * (m.extra ? 0.3 : 1), own); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0, fight.swings.get(m.by)?.turned)); if (own) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.45 : 0.28 };
+    if (figure instanceof BellwetherFigure && own) figure.strike(heavy ? 0.5 : 0.25);
     if (hitLook.now === 'star') { burst(kind === 'seamantis' ? 'petal' : 'dust', x, high, z, heavy ? 10 : 5, 3, 1.1); burst('ember', x, high, z, heavy ? 8 : 4, 3.4, 1); if (!m.far) sparks.throw(x, high, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }
     else hitsOf(game).onBoss(fight, m, { x, y: high, z }, way + Math.PI, heavy, elementsOf(game).edges.get(m.by), who);
   };
@@ -361,6 +361,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   /** A bolt from the sky onto one of its horns. */
   const charged = () => { const ram = figure; if (ram instanceof BellwetherFigure) lightning().onto(() => ram.horn(1)); };
   const did = ({ what, x, z, way = 0, long = 1, by }: Extract<BossNews, { t: 'did' }>) => {
+    /** One of Brightbeard's slams: the ground breaks open in exactly what it hit. */
+    const slammed = (radius: number, arc: number, fades = 0.32, strong = 0.62) => marks.powers.hits({ shape: 'wedge', x, z, way, radius, arc }, 'radiance', fades, strong);
     const note = (sound: string) => fight.note({ t: 'boss', sound, x, z });
     switch (what) {
       // The Bellwether
@@ -430,8 +432,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
       // Brightbeard
       // Its hammer, around him to the one side and the other, and then down onto the ground, which tears open far ahead.
-      case 'pound0': case 'pound1': note('thud'); shake(0.22); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 16, 4, 1.7); } break;
-      case 'pound2': { const e = ahead({ x, z }, way, 2.5); pillar(e, 1.3); note('thud'); note('crash'); note('lit'); shake(0.4); ring('knightshift', e.x, e.z, 2.6, 0.3); burst('dust', e.x, 0.15, e.z, 30, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); for (const d of [3.6, 4.8, 6, 7]) { const c = ahead({ x, z }, way, d); burst('chunk', c.x, 0.1, c.z, 4, 3, 0.8); burst('dust', c.x, 0.1, c.z, 6, 2.4, 1.4); } rays({ x, z }, [way], 2, WATCH.pounds.radius[2], 0.42); break; }
+      case 'pound0': case 'pound1': slammed(WATCH.pounds.radius[0], WATCH.pounds.arc[0]); note('thud'); shake(0.22); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 16, 4, 1.7); } break;
+      case 'pound2': { slammed(WATCH.pounds.radius[2], WATCH.pounds.arc[2], 0.6, 1); const e = ahead({ x, z }, way, 2.5); pillar(e, 1.3); note('thud'); note('crash'); note('lit'); shake(0.4); burst('dust', e.x, 0.15, e.z, 30, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); for (const d of [3.6, 4.8, 6, 7]) { const c = ahead({ x, z }, way, d); burst('chunk', c.x, 0.1, c.z, 4, 3, 0.8); burst('dust', c.x, 0.1, c.z, 6, 2.4, 1.4); } rays({ x, z }, [way], 2, WATCH.pounds.radius[2], 0.42); break; }
       case 'hop': note('leap'); burst('dust', x, 0.12, z, 12, 3, 1.4); break;
       case 'springs': note('soars'); shake(0.14); burst('dust', x, 0.12, z, 26, 4.4, 1.8); ring('knightshift', x, z, 1.8); break;
       case 'bump': pillar({ x, z }, 1.5, true); note('thud'); note('crash'); note('lit'); shake(0.48); ring('knightshift', x, z, WATCH.bounds.radius + 0.3, 0.3); gust('knightshift', x, z, WATCH.bounds.radius + 0.8, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); burst('chunk', x, 0.2, z, 18, 5, 1); break;
@@ -449,13 +451,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'hour': { const { radius, blades: hours } = WATCH.clock; claw('knightshift', x, z, way, Math.PI / hours, radius, { y: 0.5, deep: 0.85, ms: 70 }); rays({ x, z }, [way], 1, radius, 0.5); if (performance.now() - forked > 60) { forked = performance.now(); note('swoosh'); note('lit'); shake(0.12); } for (const d of [4, 7.5, 11]) { const c = ahead({ x, z }, way, d); burst('dust', c.x, 0.1, c.z, 3, 2.4, 1.3); } break; }
       // His spear: stabs, a wide sweep, a jump behind its point, and rows of spears that fly over everything.
       case 'thrust': rays({ x, z }, [way], 1, WATCH.thrusts.long, 0.45); note('snap'); note('swoosh'); shake(0.1); break;
-      case 'sweeps': note('leap'); note('lit'); shake(0.24); burst('dust', x, 0.15, z, 22, 5, 1.7); break;
+      case 'sweeps': slammed(WATCH.thrusts.radius, WATCH.thrusts.arc); note('leap'); note('lit'); shake(0.24); burst('dust', x, 0.15, z, 22, 5, 1.7); break;
       case 'pierces': pillar({ x, z }, 1.6, true); note('thud'); note('clang'); note('lit'); shake(0.45); ring('knightshift', x, z, WATCH.leaps.radius + 0.2, 0.3); burst('dust', x, 0.15, z, 36, 5, 2); burst('chunk', x, 0.2, z, 14, 4.6, 1); break;
       case 'splits': { const { lines, long } = WATCH.leaps, many = lines[Number(news?.more.stage ?? 1) - 1]!, ways = Array.from({ length: many }, (_, i) => way + i * Math.PI * 2 / many); rays({ x, z }, ways, 0.6, long, 0.42); note('crash'); note('lit'); shake(0.32); for (const w of ways) for (const d of [3, 6]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.2, 0.8); } break; }
       case 'flies': flights.push({ x, z, way, age: 0 }); if (performance.now() - forked > 60) { forked = performance.now(); note('soars'); note('lit'); shake(0.26); } break;
       // His shield: blows, its edge, a charge, and the light that burns everything but the place below it.
-      case 'bash0': case 'bash1': { const e = ahead({ x, z }, way, 1.6); ring('knightshift', e.x, e.z, 2, 0.22); burst('dust', e.x, 0.15, e.z, 18, 4.4, 1.6); note('clang'); note('thud'); shake(0.26); break; }
-      case 'bash2': { const e = ahead({ x, z }, way, 2); pillar(e, 1.1); note('thud'); note('crash'); note('lit'); shake(0.4); burst('dust', e.x, 0.15, e.z, 28, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); rays({ x, z }, [way - 0.35, way, way + 0.35], 1.6, WATCH.bashes.radius[2], 0.4); break; }
+      case 'bash0': case 'bash1': { slammed(WATCH.bashes.radius[0], WATCH.bashes.arc[0]); const e = ahead({ x, z }, way, 1.6); burst('dust', e.x, 0.15, e.z, 18, 4.4, 1.6); note('clang'); note('thud'); shake(0.26); break; }
+      case 'bash2': { const e = ahead({ x, z }, way, 2); pillar(e, 1.1); note('thud'); note('crash'); note('lit'); shake(0.4); burst('dust', e.x, 0.15, e.z, 28, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); break; }
       case 'charged': rays({ x, z }, [way], 0.4, WATCH.charges.long, 1.05); note('leap'); note('rumble'); note('lit'); shake(0.4); burst('dust', x, 0.12, z, 34, 5, 2.1); break;
       case 'burns': { const { radius, near } = WATCH.closes; note('blazes'); note('crash'); note('lit'); shake(0.6); gust('knightshift', x, z, radius, 0.5, 'radiance'); for (let i = 0; i < 14; i++) pillar(ahead({ x, z }, i * 2.4, near + 1.4 + (radius - near - 2) * (i % 3) / 2), 1.1); break; }
       case 'bursts': pillar({ x, z }, 2, true); note('thud'); note('crash'); note('lit'); shake(0.5); ring('knightshift', x, z, WATCH.closes.bursts, 0.35); gust('knightshift', x, z, WATCH.closes.bursts + 0.4, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); break;
@@ -606,7 +608,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (news && performance.now() - heard > 320) again = performance.now();
           // From his round in the world to his yard, or the other way: he is simply there.
           if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; dashes?.begins(); }
-          news = m; heard = performance.now();
+          // Among somebody's enemies out in the world he is drawn as in his own fight, only faster.
+          const { blow: strikes, age: into } = (m.more.roams ?? {}) as Partial<RoamNews>;
+          news = strikes ? { ...m, act: strikes.act, age: into!, more: { ...m.more, weapon: strikes.weapon, stage: 1, begun: 1, haste: ROAMS.hastes, air: strikes.air } } : m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
           for (const [id, x, z] of list) { const b = boulders.get(id); if (!b || b.broke >= 0 && far(b, { x, z }) > 0.1 || b.broke < 0 && far(b, { x, z }) > 0.1) boulders.set(id, { x, z, age: 0, broke: -1, lean: id * 1.9 }); }
@@ -623,7 +627,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           break;
         }
         case 'gone': if (news && news.act !== 'beaten' && news.act !== 'home') burst('dust', news.x, 0.5, news.z, 26, 3, 2); clear(); break;
-        case 'mark': if (kind === 'snufferer') { signs.add(m.id, m.mark, m.lands, m.look); if (m.look === 'breath' && m.lands < 1.2) fight.note({ t: 'boss', sound: 'inhales', x: m.mark.x, z: m.mark.z }); } else marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1, kind === 'knightshift' ? 'radiance' : null); break;
+        case 'mark': if (kind === 'snufferer') { signs.add(m.id, m.mark, m.lands, m.look); if (m.look === 'breath' && m.lands < PANDA.blows.every) fight.note({ t: 'boss', sound: 'inhales', x: m.mark.x, z: m.mark.z }); } else marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1, kind === 'knightshift' ? 'radiance' : null); break;
         case 'off': marks.off(m.ids); signs.off(m.ids); break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
@@ -635,7 +639,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000, home = homeOf(game.land.map, kind), me = game.people.get(game.you)?.shown;
       if (home && me) { const under = heightAt(me.x, me.z), floor = heightAt(home.x, home.z); lift += (under - lift) * (Math.abs(under - lift) > 3 ? 1 : 1 - Math.exp(-elapsed / 70)); group.position.y = floor ? floor + OVER - lift : 0; }
-      const roams = news?.act === 'home' ? news.more.roams as RoamNews | undefined : undefined, doing = roams ? roams.age + Math.min(0.3, (now - heard) / 1000) : 0; if (roams?.out && me) { const floor = heightAt(at.x, at.z); group.position.y = floor ? floor + OVER - lift : 0; }
+      const roams = news?.more.roams as RoamNews | undefined, doing = roams ? roams.age + Math.min(0.3, (now - heard) / 1000) : 0; if (roams?.out && me) { const floor = heightAt(at.x, at.z); group.position.y = floor ? floor + OVER - lift : 0; }
       const seen = figure !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (figure) figure.group.visible = seen && (open || !silk);
       if (silk) silk.group.visible = seen && !open;
@@ -672,7 +676,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
         // Before a fight, out in the world: nobody can fight him there.
-        fight.roams = roams?.out && !roams.does.match(/^(dashes|flies)$/) ? { x: at.x, z: at.z } : null;
+        fight.roams = roams?.out && !roams.does.match(/^(dashes|flies|fells)$/) ? { x: at.x, z: at.z } : null;
         const wasLight = errand.endsWith('light'), does = roams ? `${roams.does}${isLight({ ...roams, age: doing }) ? ' light' : ''}` : '';
         if (roams && does !== errand) {
           const note = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });
@@ -806,7 +810,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
       marks.frame(seconds, figure ? at : null); if (kind === 'snufferer') signs.frame(seconds, land, calm.matches);
       thump += seconds;
-      const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : hard * Math.exp(-thump * 9) * Math.cos(thump * 38);
+      // A blow right in front of you shakes the picture fully, and one at a friend further away less and less.
+      const push = calm.matches || thump > 0.5 ? 0 : hard * clamp((15 - Math.hypot(game.position.x - at.x, game.position.z - at.z)) / 9) * Math.exp(-thump * 9) * Math.cos(thump * 38);
       nudge.x = nudge.z = push * 0.7;
 
       // Boulders push up out of the ground, and sink back once they are broken.

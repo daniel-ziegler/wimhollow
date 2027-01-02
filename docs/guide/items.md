@@ -246,10 +246,10 @@ They have four steps, Uncommon, Rare, Epic and Legendary (the words are in `RARI
 
 ## Levels of professions
 
-`rules/professions.ts` holds all of it: from how many points each level begins, what every level brings (`GAINS`, `YIELD`, `STACKS`), and the knacks (`KNACKS`, their numbers in `KNACK`). Saves hold points and knack ids, so an id is never renamed and no level may begin later than before.
+`rules/professions.ts` holds all of it: from how many points each level begins, what every level brings (`GAINS`, `YIELD`), and the knacks (`KNACKS`, their numbers in `KNACK`). Saves hold points and knack ids, so an id is never renamed and no level may begin later than before.
 
-- Every level brings a bit more of everything and larger stacks. One more thing takes turns, and levels 4, 7, 10 and 13 let people pick one of three knacks. At 16 they pick any one more that they haven't taken. Bonuses add up and never multiply.
-- **Trees and rocks give half at level 1** (`YIELD.first`) and all of it at about level 8. What just lies on the ground never changes, and rare finds and wild plants are never halved. A half piece counts toward the next one (`haulOf` in `features/found.ts`), so nothing is left to chance.
+- Gathering takes turns through four things in a fixed order: more yield from everything, more rare finds, larger stacks, more time for a perfect blow. Each level brings two of them, and levels with a pick only one (`GAINS`). Tobias wanted few and large steps, so never add a small bonus to every level. Levels 4, 7, 10 and 13 let people pick one of three knacks. At 16 they pick any one more that they haven't taken. Bonuses add up and never multiply.
+- **Trees and rocks give half at level 1** (`YIELD.first`) and all of it at about level 8. Wild plants give all of it at level 1 and grow by the same share, so a master gets about three times as much of everything. What just lies on the ground never changes, and what a hiding place holds grows with the luck. A half piece counts toward the next one (`haulOf` in `features/found.ts`), so nothing is left to chance.
 - Anything new that people gather calls `haulOf` for what it gives and then `found`, and `luckOf` for its rare finds.
 - **Stacks** of gathered things are larger for some people than for others. The size travels with the bag (`grownBag`), so ask `stackOf(item, bag)`. A chest always has the usual size. When stacks get smaller, whatever is too much stays in the bag.
 - `npm run balance:professions` says how long each level takes, how long the first tools take, and what the knacks are worth. A Shockwave is about as good as Strong arms in a dense wood, and weaker where trees stand apart.

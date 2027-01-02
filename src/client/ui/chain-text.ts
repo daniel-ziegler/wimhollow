@@ -73,7 +73,7 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
 }
 
 /** The steps, numbered if there is more than one. each: what goes into the tag of each step. */
-export const stepsList = ({ steps }: Chain, each: (step: Step) => string = () => '') => `<ol class="steps ${steps.length > 1 ? '' : 'one'}">${steps.map(s => `<li ${each(s)}>${upper(s.text)}</li>`).join('')}</ol>`;
+export const stepsList = ({ steps }: Chain, each: (step: Step) => string = () => '', mark: (step: Step) => string = () => '') => `<ol class="steps ${steps.length > 1 ? '' : 'one'}">${steps.map(s => `<li ${each(s)}>${mark(s)}${upper(s.text)}</li>`).join('')}</ol>`;
 /** For tooltips. to: what it goes to first, if that isn't what starts it. The short version leaves long steps out, see briefCard in brief.ts. */
 export const chainRow = (chain: Chain, to = chain.first) => `${row('sets', chain.starts, `triggers ${to}`)}${stepsList(chain)}`;
 

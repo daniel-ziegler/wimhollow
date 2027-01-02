@@ -107,7 +107,7 @@ export class KnightshiftFigure extends BossFigure {
     /** How far all of him has gone over, head first, around his own middle. */
     let flips = 0;
     /** How much of his weapon is there, and of the arrow on the string. */
-    const shown = roams ? { spots: over(since, 0.08, 0.36), dashes: 1, looms: 1, peers: 1, points: 1 - over(since, 0, 0.25), dares: 1 - over(since, 0, 0.25) }[roams.does as string] ?? 0 : act === 'home' ? 0 : act === 'rise' ? over(age, 1, 1.45) : act === 'draws' ? over(age, 0.32, 0.72) : act === 'kneels' ? 1 - over(age, 0.5, 1) : act === 'rises' ? over(age, BACK.turns, BACK.turns + 0.4) : act === 'beaten' ? 1 - over(age, 0.4, 1) : 1;
+    const shown = roams ? { spots: over(since, 0.08, 0.36), dashes: 1, looms: 1, peers: roams.fought ? 0 : 1, nears: 1 - over(since, 0, 0.25), points: roams.fought ? 0 : 1 - over(since, 0, 0.25), dares: roams.fought ? 0 : 1 - over(since, 0, 0.25) }[roams.does as string] ?? 0 : act === 'home' ? 0 : act === 'rise' ? over(age, 1, 1.45) : act === 'draws' ? over(age, 0.32, 0.72) : act === 'kneels' ? 1 - over(age, 0.5, 1) : act === 'rises' ? over(age, BACK.turns, BACK.turns + 0.4) : act === 'beaten' ? 1 - over(age, 0.4, 1) : 1;
     let nocked = 0, loaded = 0;
     // At rest the hammer lies on his shoulder, or the bow hangs from his left hand.
     let p: Pose = { high: 0.02 + breath * 0.012, ahead: 0, side: 0, lean: 0.05 + breath * 0.012, twist: archer ? -0.25 : -0.12, hip: 0, bank: 0, nod: 0.02, look: 0.12, hand: archer ? [-0.4, -0.12 + breath * 0.01, 0.12] : [-0.3, 0.3 + breath * 0.012, 0.36], yaw: -0.12, pitch: 2.35, roll: Math.PI / 2, lamp: [0.4, -0.12, 0.2], yaw2: 0.35, pitch2: 1.25, roll2: 0.2, right: [-0.24, 0, -0.16], left: [0.22, 0, 0.18], blown: 0.25, both: 0, drawn: 0, ground: 0, cant: 0 }, key = 'rest', quick = 9;
@@ -186,10 +186,18 @@ export class KnightshiftFigure extends BossFigure {
       const { points: POINTS, spots: SPOTS, crouches: LOW } = ROAMS, { does } = roams, both = { both: 1, roll: 0 };
       // His sword far back over his shoulder, out beside him, and then up over whoever he is about to strike.
       const coiled: Partial<Pose> = { ...both, twist: -0.85, hip: 0.2, hand: [-0.5, 0.3, -0.05], yaw: -1.7, pitch: 0.35, right: [-0.28, 0, -0.5], left: [0.26, 0, 0.46] };
+      /** His fists on his hips, his elbows out. */
+      const akimbo: Partial<Pose> = { both: 0, hand: [-0.3, 0.04, 0.06], lamp: [0.3, 0.04, 0.06] };
       if (does === 'spots') { const low = over(since, 0.1, SPOTS * 0.7); p = { ...p, ...coiled, high: -0.3 * low, lean: 0.3 * low, ahead: -0.16 * low, look: 0, nod: -0.16, blown: 0.3 + 0.5 * low }; loaded = low * 0.7; }
       // Stretched out along his way, his legs behind him.
       else if (does === 'dashes') p = { ...p, ...coiled, high: -0.16, lean: 0.78, ahead: 0.3, look: 0, nod: -0.5, right: [-0.2, 0.3, -0.85], left: [0.2, 0.16, 0.3], blown: 1.9 };
       else if (does === 'looms') { const up = over(since, 0, 0.12), shakes = Math.sin(time * 46) * 0.014 * up; p = { ...p, ...coiled, high: 0.06 * up, lean: -0.12, ahead: -0.06, side: shakes, look: 0, nod: 0.1, twist: -0.7, hand: [-0.34, 0.86, 0.02], yaw: -1.5, pitch: 1, blown: 0.7 * (1 - up) + 0.3 }; loaded = up * (0.7 + 0.5 * Math.exp(-since * 9)); }
+      else if (does === 'peers' && roams.fought) {
+        // He stands over them with his fists on his hips. Then he bends down from there, his head to one side and to the other, and comes closer still.
+        const near = over(since, ROAMS.stands, ROAMS.stands + 0.35), nose = over(since, ROAMS.stands + 0.95, ROAMS.stands + 1.15), tilts = Math.sin((since - ROAMS.stands) * 5.2) * near * (1 - nose);
+        p = { ...p, ...akimbo, high: -0.26 * near - 0.06 * nose, lean: -0.08 * (1 - near) + 0.66 * near + 0.2 * nose, ahead: 0.14 * near + 0.12 * nose, side: 0.07 * tilts, bank: 0.12 * tilts, twist: 0, look: 0.24 * tilts, nod: 0.16 * (1 - near) - 0.4 * near - 0.16 * nose, right: [-0.34, 0, -0.16], left: [0.34, 0, 0.12], blown: 0.25 };
+      }
+      else if (does === 'nears') { const done = over(since, 0, 0.3); p = { ...p, ...free, ...(done > 0.5 && akimbo), nod: 0.04, look: 0 }; }
       else if (does === 'peers') {
         // The sword sinks while he bends down over them, one foot in front, to one side and to the other. Then he comes closer still, until they are nose to nose.
         const near = over(since, 0.08, 0.5), nose = over(since, 1.05, 1.25), tilts = Math.sin((since - 0.3) * 5.2) * near * (1 - nose);
@@ -203,7 +211,7 @@ export class KnightshiftFigure extends BossFigure {
         const back = over(since, 0, 0.16), out = over(since, 0.18, 0.34), ends = over(since, POINTS - 0.75, POINTS - 0.45), jabs = Math.max(0, Math.sin((since - 0.34) * 8.5)) ** 2 * over(since, 0.5, 0.7) * (1 - over(since, 2.1, 2.4)), waves = over(since, 2.5, 2.7) * (1 - ends) * Math.sin(since * 13), shows = out * (1 - over(since, 2.45, 2.65));
         points = shows;
         p = { ...p, ...free, high: -0.05 * out * (1 - ends), ahead: -0.1 * back * (1 - out) + (0.12 + 0.07 * jabs) * shows, lean: -0.14 * back * (1 - out) + (0.24 + 0.08 * jabs) * shows - 0.08 * (out - shows), twist: mix(-0.5 * back * (1 - out), 0.3, shows), nod: -0.16 * shows - 0.12 * jabs, look: -0.1 * shows + 0.16 * waves,
-          hand: [mix(mix(-0.5, -0.3, out), -0.44 + 0.2 * waves, out - shows), mix(mix(0.3 * back, 0.72, out), 0.78, out - shows), mix(-0.25 * back, 0.72 + 0.16 * jabs, out) - 0.3 * (out - shows)], lamp: [0.46, -0.2, 0.02], right: [-0.26, 0, -0.2 - 0.06 * out], left: [0.24, 0, 0.2 + 0.16 * shows], blown: 0.25 + 0.5 * out };
+          hand: [mix(mix(-0.5, -0.3, out), -0.44 + 0.2 * waves, out - shows), mix(mix(0.3 * back, 0.72, out), 0.78, out - shows), mix(-0.25 * back, 0.72 + 0.16 * jabs, out) - 0.3 * (out - shows)], lamp: roams.fought ? akimbo.lamp! : [0.46, -0.2, 0.02], right: [-0.26, 0, -0.2 - 0.06 * out], left: [0.24, 0, 0.2 + 0.16 * shows], blown: 0.25 + 0.5 * out };
       } else if (does === 'dares') {
         // At last: arms wide and his head back with laughter, and then his finger toward his yard.
         const wide = over(since, 0.05, 0.3) * (1 - over(since, 2, 2.35)), laughs = Math.sin(time * 19) * wide; points = over(since, 2.55, 2.8);
@@ -368,7 +376,9 @@ export class KnightshiftFigure extends BossFigure {
     // His right hand goes with the string.
     const has = (which: string) => more.weapon === which && shown > 0.01, drawn = n(28), nock = new THREE.Vector3(0, 0, -BENT - 0.84 * drawn);
     if (has('bow') && drawn > 0.04) { const at = nock.clone().multiplyScalar(HUGE).applyQuaternion(this.bow.quaternion).add(left); hand.lerp(at, Math.min(1, drawn * 4)); hold(hand, -1); }
-    const held = Math.max(0, Math.min(1, loaded)), tense = 1 + held * (0.13 + 0.025 * Math.sin(time * 38)), elbows = [bend(this.arms[0]!, from(-1), hand, v([-0.8, -0.5, -0.4]), seconds), bend(this.arms[1]!, from(1), left, v([0.8, -0.6, -0.4]), seconds)], upright = UP.clone().applyQuaternion(this.bow.quaternion);
+    // With his fists on his hips, his elbows point straight out.
+    const fist = !!roams?.fought && ['nears', 'peers', 'points'].includes(roams.does as string), hips = fist && roams!.does !== 'points';
+    const held = Math.max(0, Math.min(1, loaded)), tense = 1 + held * (0.13 + 0.025 * Math.sin(time * 38)), elbows = [bend(this.arms[0]!, from(-1), hand, v(hips ? [-1, 0, 0.1] : [-0.8, -0.5, -0.4]), seconds), bend(this.arms[1]!, from(1), left, v(fist ? [1, 0, 0.1] : [0.8, -0.6, -0.4]), seconds)], upright = UP.clone().applyQuaternion(this.bow.quaternion);
     // His muscles swell while he strains against his own weapon.
     for (const { a, b } of this.arms) { a.scale.x = a.scale.z = tense; b.scale.x = b.scale.z = 1 + (tense - 1) * 0.8; }
     // Each fist closes around what it holds.

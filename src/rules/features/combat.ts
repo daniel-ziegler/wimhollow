@@ -33,7 +33,7 @@ import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, HEART_KINDS, nextHealth } from './health';
 import { pullOf, type Pull } from './gather';
 import { vigorOf, GRAZED, IMP_STATES, Imps, LEASH, SEEN_LATE, wrap, type Imp, type ImpOrders } from './imps';
-import { blowOf, comesAlong, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
+import { blowOf, comesAlong, fullHealth, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
 import { givenBy, isAway, lessBy, ownGrudge } from './shield';
 import { slowly } from './simmer';
@@ -217,7 +217,7 @@ export const WEAPONS = {
     { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 350, contact: 220, damage: 11, stagger: 18, push: 1, pull: 0.85, reach: 2, arc: 1, charges: true },
     { time: 390, contact: 220, damage: 5, stagger: 10, push: 0.3, pull: 0.4, reach: 2.35, arc: Math.PI, charges: true, leads: true },
-    { time: 820, contact: 240, damage: 20, stagger: 34, push: 7, pull: 1.5, seeks: 1.4, reach: 2.6, arc: 1.2, charges: true },
+    { time: 820, contact: 200, damage: 20, stagger: 34, push: 7, pull: 1.5, seeks: 1.4, reach: 2.6, arc: 1.2, charges: true },
   ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true, walks: 1 }, then: [
     // It hits whoever they pass on the way, at that moment (`RAMS` in nightglass-shield.ts), and nobody by itself.
     { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true, walks: 1 },
@@ -952,6 +952,18 @@ class Fight {
     imp.orders?.died?.(imp);
   }
 
+  /** Nobody of the players beats it, but somebody far stronger, with one blow. It is his, and brings nobody anything, unless people had taken at least half of its health already. */
+  fell(imp: Imp, way: number) {
+    if (imp.state === 'dead' || imp.state === 'sprout') return;
+    const had = imp.hp;
+    if (had * 2 > fullHealth(kindOf(imp), imp, this.adventure.gear)) imp.hitBy.clear();
+    this.imps.strike(imp, way, { damage: 1e6, push: 9 }, false, { by: 0 });
+    // Whatever shell it hides in doesn't help it.
+    if (imp.hp > 0) { imp.hp = 0; imp.barrier = null; this.imps.set(imp, 'dead'); }
+    this.adventure.news('combat', { hit: imp.id, by: 0, hp: 0, dir: round(way), did: round(had), from: sourceOr('ability'), ...(imp.thrown?.at === this.adventure.now && { to: [round(imp.thrown.to.x), round(imp.thrown.to.z)], ms: imp.thrown.ms, ends: imp.thrown.at + imp.thrown.ms, ...(imp.thrown.flies && { flies: true }) }) });
+    this.ended(imp);
+  }
+
   /** Harm on top of a blow, by an imp's own rules. */
   sting(player: Player, imp: Imp, damage: number) {
     if (imp.state === 'dead' || imp.state === 'sprout') return;
@@ -1062,6 +1074,8 @@ export function resent(adventure: Adventure, player: Player, foe: number, damage
   const shield = isShield(slots.weapon?.item ?? null) ? slots.weapon!.item : !far && isShield(slots.offhand?.item ?? null) ? slots.offhand!.item : null;
   grudgesOf(adventure).add(player, foe, damage * GRUDGE.damage * ((piece?.grudge ?? 1) + (shield && piece?.item !== shield ? ownGrudge(shield) - 1 : 0)));
 }
+/** Somebody stronger than any player beats it with one blow, see Fight. */
+export const fell = (adventure: Adventure, imp: Imp, way: number) => { fightIn(adventure).fell(imp, way); };
 /** Takes an enemy away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. foe: the enemy's number, if a shield can stop it. */

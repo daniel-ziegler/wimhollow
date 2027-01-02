@@ -135,7 +135,7 @@ function thingIn(adventure: Adventure, { things }: Holds) {
 function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
   const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * luckOf(adventure, player) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = {};
   // Seeds are for the farm, so nobody's level changes how many there are.
-  for (const [item, count] of listItems(gives)) all[item] = isGathered(item) ? haulOf(adventure, player, { [item]: count }, 'plant', 'hideaway')[item] ?? 0 : count;
+  for (const [item, count] of listItems(gives)) all[item] = isGathered(item) ? haulOf(adventure, player, { [item]: count }, 'hidden', 'hideaway')[item] ?? 0 : count;
   for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: manyOfFind(adventure, player) }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
