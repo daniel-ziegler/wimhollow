@@ -1,6 +1,6 @@
 // "npm run balance:story": the way through the alpha, from the first imps over the Seamantis and the Wartlock to the Tollstorm, for each role and weapon that people can have by then, alone in a world of their own and as two in a world for friends.
 // Each has only patches that were on offer by then, once laid well (searched for, as in roster-make.ts) and once carelessly: any of them, anywhere. So a row that is far off the others is a choice that makes the story a wall or a walkover.
-// STEP=imps,seamantis,level2,level4,wartlock,level5,level7,tollstorm looks at some steps, WHO=alone or WHO=two, WEAPON=bloom_staff at some weapons, RUNS says how many fights, SKILL=average|good how well they play in homes, SEES=0.5 how much of a boss's attacks they see. PART=0/4 does every fourth row, so that four can run at once.
+// STEP=imps,seamantis,level2,level4,wartlock,level5,level7,tollstorm looks at some steps, WHO=alone or WHO=two, WEAPON=bloom_staff at some weapons, RUNS says how many fights, SKILL=average|good how well they play in homes, SEES=0.5 how much of a boss's attacks they see. GROUP=silver_shield+cloud_staff+moonsliver looks at other groups, with WHO=two. PART=0/4 does every fourth row, so that four can run at once.
 // Bosses: how many tries it takes, since people come back. Homes: won, seconds for a fight, health lost for each fight, and XP a minute with the rest in between and a way of 6 seconds to the next home. Computer players stand still less than people do, so compare the rows with each other.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -77,21 +77,21 @@ function homesOf({ areas, days, bosses = [] }: Step): readonly Home[] {
   const filled = all.map(den => { const foes = dens.ranksOf(den, inner.size(den), true).map((rank, i): Foe => { const kind = den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank) }; }); return { foes, xp: foes.reduce((n, f) => n + Math.round(XP.enemy * powerOf(f.kind, f.rank).worth), 0) }; }).filter(h => !h.foes.some(f => RARE_KINDS.includes(f.kind)));
   return Array.from({ length: Number(RUNS) }, () => filled[Math.floor(luck() * filled.length)]!);
 }
-// SOLO=1.1,0.6,0.1 tries another health, harm and `keeps` of the Tollstorm alone, and TOAD=400,0.25 of the Wartlock.
-if (process.env.SOLO) { const [solo, soloHarm, keeps = STORM.keeps] = process.env.SOLO.split(',').map(Number); Object.assign(STORM, { solo, soloHarm, keeps }); }
+// SOLO=1.1,0.6,0.1,0.1 tries another health and harm of the Tollstorm alone and another `keeps` for one and two, and TOAD=400,0.25 of the Wartlock.
+if (process.env.SOLO) { const [solo, soloHarm, ...keeps] = process.env.SOLO.split(',').map(Number); Object.assign(STORM, { solo, soloHarm, ...(keeps.length ? { keeps } : {}) }); }
 if (process.env.TOAD) { const [solo, soloHarm] = process.env.TOAD.split(',').map(Number); Object.assign(TOAD.gear, { solo, soloHarm }); }
 const MANY = Number(process.env.MANY ?? 8);
 let row = 0;
 for (const [id, step] of Object.entries(STEPS)) {
   if (STEP && !STEP.split(',').includes(id)) continue;
-  const groups = [...(WHO === 'two' ? [] : step.weapons.map(w => [w])), ...(WHO === 'alone' ? [] : step.pairs.map(p => [...p]))].filter(g => !WEAPON || g.some(w => WEAPON.split(',').includes(w))), homes = step.boss ? [] : homesOf(step);
+  const groups = [...(WHO === 'two' ? [] : step.weapons.map(w => [w])), ...(WHO === 'alone' ? [] : process.env.GROUP ? process.env.GROUP.split(',').map(g => g.split('+') as ItemId[]) : step.pairs.map(p => [...p]))].filter(g => !WEAPON || g.some(w => WEAPON.split(',').includes(w))), homes = step.boss ? [] : homesOf(step);
   for (const group of groups) for (const how of step.kit < 2 ? ['plain'] : ['good', 'careless']) {
     if (row++ % parts !== part) continue;
     const wears = (n: number) => group.map((w, i) => rowsFor(w, step.kit, how === 'careless' ? n * 2 + i : null, n)), name = `${id.padEnd(9)} ${group.join(' + ').padEnd(29)} ${how.padEnd(8)}`;
     if (step.boss) {
       bossesFor(group.length === 1);
-      // Whoever falls comes back, and finds the Seamantis at a first meeting and the Tollstorm alone as hurt as they left it. Nobody goes on after MANY tries.
-      const keeps = group.length === 1 ? { seamantis: 0.3, bellwether: STORM.keeps, wartlock: 1 }[step.boss] : step.boss === 'seamantis' ? 0.3 : 1;
+      // Whoever falls comes back, and finds the Seamantis at a first meeting and the Tollstorm as hurt as they left it. Nobody goes on after MANY tries.
+      const keeps = { seamantis: 0.3, bellwether: STORM.keeps[group.length - 1] ?? 1, wartlock: 1 }[step.boss];
       const runs = Array.from({ length: Number(RUNS) }, (_, n) => {
         let starts = 1, tries = 0, seconds = 0;
         for (;;) { const r = fight(wears(n) as never, { boss: step.boss!, seed: n * 20 + tries + 1, skill: Number(SEES), walks: 25, rights: true, first: step.boss === 'seamantis', starts }); tries++; seconds += r.seconds; starts = keeps < 1 ? Math.max(keeps, Math.min(starts, r.left)) : 1; if (r.won || tries >= MANY) return { won: r.won, tries, seconds, last: r.seconds, hurt: mean(r.taken) }; }

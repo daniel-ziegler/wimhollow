@@ -94,6 +94,8 @@ export abstract class Boss {
   health = 0;
   /** null: it is whole again once nobody fights it. Or the share of its health that it has at least when the next try begins, and until then it stays as hurt as it is. */
   protected get keeps(): number | null { return null; }
+  /** Whether it was clearly hurt already when this try began, see `keeps`. */
+  protected tired = false;
   private stagger = 0; private quiet = 0; crowd = 1; fewer = 0; private bored = 0;
   private via: Via | null = null;
   protected target: Player | null = null;
@@ -427,9 +429,9 @@ export abstract class Boss {
 
   /** The fight begins, with as many players as are near. */
   private wake() {
-    const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
+    const left = this.left;
     this.wakes();
-    this.crowd = Math.max(1, this.near(BOSS.sees)); this.firm = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
+    this.crowd = Math.max(1, this.near(BOSS.sees)); const share = this.keeps === null ? 1 : Math.max(this.keeps, left); this.tired = share < 0.95; this.firm = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
     this.begin('rise');
   }
   /** For trying it: awake without what usually wakes it. */
