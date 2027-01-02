@@ -18,11 +18,11 @@ import { freeFist, onBlade, PeopleView, tipOf } from '../people';
 import { tintOf, tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { COPIES, facesFrom, wayFrom } from '../../../rules/features/daggers';
-import { cameBy, goneAt, whereIs } from '../../../rules/features/sent';
+import { cameBy, goneAt, isThere, whereIs } from '../../../rules/features/sent';
 import { msOf, type Swing } from '../../fight';
 import { NIGHTGLASS } from '../../makings/nightglass';
 import { sentOf } from '../../sent';
-import { DANCE } from '../moves/dagger-dance';
+import { DANCE, daggersEased } from '../moves/dagger-dance';
 import { HealthBar } from './health-bar';
 import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
@@ -93,6 +93,8 @@ void main() { float body = 1. - smoothstep(.12, .95, off(uFeet, uHead)), blade =
   { uFeet: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uHand: { value: new THREE.Vector2() }, uTip: { value: new THREE.Vector2() }, uBody: { value: new THREE.Color() }, uShow: { value: 0 } }, { ...BEHIND, depthWrite: false });
 const SHEET = new THREE.PlaneGeometry(HALO, HALO);
 
+/** How the daggers' figure waits. */
+const easedAt = (now: number): Pose => { const { stance, blade, hop, more } = daggersEased(now); return poseOf(stance, blade, 0, 0, hop, more ?? null); };
 /** All parts of someone as one shape, made once for each outfit and weapon. */
 function joined(pieces: readonly Piece[]): THREE.BufferGeometry {
   const all = new THREE.BufferGeometry(), counts = pieces.map(p => p.shape.getAttribute('position').count), count = counts.reduce((a, b) => a + b, 0), index: number[] = [], part = new Float32Array(count);
@@ -179,8 +181,8 @@ function live(game: Game): Scene {
   };
   /** Whose colors the edge of a shadow has. */
   const paintOf = (mesh: Mesh, of: { middle: THREE.Color; light: THREE.Color }) => { mesh.light.uniforms.uMiddle!.value = of.middle; mesh.frays[0]!.paint.uniforms.uBody!.value = of.light; mesh.frays[1]!.paint.uniforms.uBody!.value = of.middle; };
-  /** One figure of the daggers for each person. swing: which of its owner's it copies now, and solo how. from: the pose that it goes over from, since `at`. trail: a key for each hand. */
-  interface Figure { mesh: Mesh; idle: Solo; swing: Swing | null; next: Swing | null; solo: Solo | null; way: number; faces: number; pose: Pose | null; from: Pose | null; at: number; struck: boolean; trail: readonly [object, object] }
+  /** One figure of the daggers for each person. swing: which of its owner's it copies now, and solo how. from: the pose that it goes over from, since `at`. eases: whether it has come and waits. trail: a key for each hand. */
+  interface Figure { mesh: Mesh; idle: Solo; swing: Swing | null; next: Swing | null; solo: Solo | null; way: number; faces: number; pose: Pose | null; from: Pose | null; at: number; eases: boolean; struck: boolean; trail: readonly [object, object] }
   const figures = new Map<number, Figure>();
   const copy = (now: number, elapsed: number) => {
     const all = sentOf(game), weapon = 'nightglass_daggers', { moves: { length }, reach } = WEAPONS[weapon];
@@ -188,7 +190,7 @@ function live(game: Game): Scene {
     for (const [who, sent] of all) {
       const owner = game.people.get(who); if (sent.item !== weapon || !owner) continue;
       actor(who);
-      let f = figures.get(who); if (!f) figures.set(who, f = { mesh: meshFor(), idle: soloOf(weapon, 0), swing: null, next: null, solo: null, way: sent.dir, faces: sent.dir, pose: null, from: null, at: now, struck: true, trail: [{}, {}] });
+      let f = figures.get(who); if (!f) figures.set(who, f = { mesh: meshFor(), idle: soloOf(weapon, 0), swing: null, next: null, solo: null, way: sent.dir, faces: sent.dir, pose: null, from: null, at: now, eases: false, struck: true, trail: [{}, {}] });
       const { mesh } = f, { x, z } = whereIs(sent, now), big = fight.bigOf(who), theirs = fight.swings.get(who);
       // It does what they did a moment ago, so the next of their swings waits until then.
       if (theirs && theirs.weapon === weapon && theirs.move < length && theirs !== f.swing) f.next = theirs;
@@ -199,8 +201,10 @@ function live(game: Game): Scene {
         const near = facesFrom({ x, z }, ((WEAPONS[weapon].moves[f.swing!.move] as { reach?: number }).reach ?? reach) * big, [...fight.imps.values()].filter(i => i.state !== 'dead'), i => kindOf(i).target), { boss } = fight, foe = near ?? (boss && Math.hypot(boss.x - x, boss.z - z) - boss.radius < reach * big + COPIES.sees ? boss : null);
         f.faces = wayFrom({ x, z }, f.swing!.points, foe, f.swing!.dir);
       } else if (over) { f.swing = null; f.solo = null; f.from = f.pose; f.at = now; }
+      // It comes on guard. Once it is there it stands at ease until it strikes, and again after that.
+      const eases = !f.swing && isThere(sent, now); if (eases && !f.eases && f.pose) { f.from = f.pose; f.at = now; } f.eases = eases;
       f.way += Math.atan2(Math.sin(f.faces - f.way), Math.cos(f.faces - f.way)) * (1 - Math.exp(-elapsed / 35));
-      const ms = f.swing ? msOf(f.swing, now - COPIES.late) : 0, solo = f.solo ?? f.idle, goal = solo.pose(ms, 0), t = clamp((now - f.at) / (f.swing ? 55 : 220)), eased = f.from && t < 1 ? between({ ...f.from, turn: Math.atan2(Math.sin(f.from.turn ?? 0), Math.cos(f.from.turn ?? 0)) }, goal, smooth(t)) as Pose : goal;
+      const ms = f.swing ? msOf(f.swing, now - COPIES.late) : 0, solo = f.solo ?? f.idle, goal = eases ? easedAt(now) : solo.pose(ms, 0), t = clamp((now - f.at) / (f.swing ? 55 : eases ? 420 : 220)), eased = f.from && t < 1 ? between({ ...f.from, turn: Math.atan2(Math.sin(f.from.turn ?? 0), Math.cos(f.from.turn ?? 0)) }, goal, smooth(t)) as Pose : goal;
       f.pose = eased;
       const pose: Pose = { ...eased, turn: f.way + (eased.turn ?? 0) }, { pieces, all: shape } = doubleOf(who).shape(owner, weapon, pose, false), floor = aboveYou(x, z), high = floor + 0.05, u = mesh.light.uniforms, gone = clamp((now - goneAt(sent) + GLASS.fades) / GLASS.fades);
       pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += z; });
