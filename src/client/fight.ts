@@ -35,6 +35,7 @@ import type { Energy } from '../rules/spirit';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
+import { bowPace, PACES } from '../rules/features/paces';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
 import { pushedBy, pushLeft, shorter, type Push } from '../rules/features/kinds/shared-push';
@@ -79,8 +80,6 @@ const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all 
 const OUCH = 90, SCRATCH = 40, HEAVY = 1.4;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
 const LAST = { long: 460, pace: 0.28, alone: 9 };
-/** How fast you walk during a punch. */
-const SLOW = 0.6;
 /** A button that was down for less than this was clicked and not held, and whoever clicks may click again within this. In milliseconds. */
 const CLICK = 300;
 /** A shot that takes at least so long goes on following the mouse, and the server hears of it this long before the arrow leaves. In milliseconds. */
@@ -101,8 +100,8 @@ export const TURNING = { from: 8.5, to: 19 } as const;
 export const PIVOT = { on: true };
 /** An attack stops this far from an enemy's edge, in tiles. */
 const APART = 0.55;
-/** How fast people walk while they charge a staff or the spear, and while the spear carries them on. */
-const CHARGING = 0.5, RUSHING = 0;
+/** How fast people walk while the spear carries them on. */
+const RUSHING = 0;
 
 /** A throw that this browser shows by itself, from the moment of the hit on. ends: when it is over by the server's clock, once the server has said so. flies: see Throw. */
 interface Flung { from: { x: number; z: number }; to: { x: number; z: number }; at: number; ms: number; flies: boolean; ends: number | null; /** Somebody else's blow: it sets off softly instead of with a jerk. */ glides?: true; /** Through the air, so many tiles high in the middle, and turning over once. */ high?: number; /** On the hook of a Nightglass Halberd, around whoever swings it. off, gap: where it was as it was caught, from the way they look, and caught: when that shows here. */ around?: { by: number; dir: number; off: number; gap: number; caught: number } }
@@ -950,7 +949,7 @@ export class Fight {
     const { grip } = this, s = this.swings.get(this.game.you), own: Weapon = WEAPONS[this.weapon];
     return own.loose === true && s !== undefined && s.move < own.moves.length && !grip.down && this.wish === null && this.now >= grip.since + (grip.held ? 0 : CLICK) && msOf(s, this.now) >= moveIn(s.weapon, s.move, s.finale).contact;
   }
-  get pace() { return this.isLoose ? 1 : this.swings.get(this.game.you)?.turns && this.busy(this.game.you, this.now) ? SPIN.walks : this.charging.has(this.game.you) ? CHARGING : this.rushing ? RUSHING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : this.casts ?? (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : 1; }
+  get pace() { return this.isLoose ? 1 : this.swings.get(this.game.you)?.turns && this.busy(this.game.you, this.now) ? SPIN.walks : this.charging.has(this.game.you) ? PACES.charging : this.rushing ? RUSHING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : this.casts ?? (WEAPONS[this.weapon] as Weapon).walks ?? PACES.swing : 1; }
 
   /** How fast you walk while the beam of your staff is on somebody. With nobody in reach you go on as with any weapon, so that you can walk up to them. */
   private get casts() {
@@ -966,8 +965,7 @@ export class Fight {
 
   /** Whether your special carries you on just now. */
   private get rushing() { const swing = this.swings.get(this.game.you); return swing !== undefined && swing.move >= WEAPONS[swing.weapon].moves.length && this.moveOf(swing).steps === true && this.busy(this.game.you, this.now); }
-  /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
-  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = msOf(s, this.now) < moveIn(s.weapon, s.move).contact; if (s.weapon === 'emberwood_crossbow') return draws && s.move === WEAPONS.emberwood_crossbow.moves.length - 1 ? 0.35 : 1; return s.move > 2 && s.weapon === 'willow_bow' ? 0.3 : draws ? (s.move === 2 ? 0.15 : 0.3) : 0.45; }
+  private get bowPace() { const s = this.swings.get(this.game.you)!; return bowPace(s.weapon, s.move, msOf(s, this.now) < moveIn(s.weapon, s.move).contact); }
 
   /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { if (!this.swings.get(this.game.you)?.turns) this.stop ??= { left: ms * slowdown.now * weightOf(this.weapon) * this.fresh, imps: [] }; }

@@ -78,7 +78,7 @@ export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, dashes: 'Dashes in a row', range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
   pricks: upper(STATS.hits), burn: upper(STATS.burn), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
-  plates: 'Off one hit per plate', dares: `${STATS.armor} after a ${lower(WHENS.dash_hit)}`, clings: `${STATS.armor} per enemy close by`,
+  plates: 'Off one hit per plate', dares: `${STATS.armor} after a ${lower(WHENS.dash_hit)}`, clings: `${STATS.armor} per enemy close by`, knits: `${STATS.health} a second in a fight`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was && f.sort !== 'wait' ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
@@ -269,8 +269,9 @@ function reasonFor(board: Board, id: number, does: Working): Why | null {
 export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }
 /** The numbers of everything on a board. */
 export function sumOf(board: Board): Sum {
-  const { slots, health, pricks, guards, clings } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
+  const { slots, health, knits, pricks, guards, clings } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
   if (health) whole.push(factOf('health', more('health', health, true)));
+  if (knits) whole.push({ sort: 'knits', value: `+${tenth(knits)}`, word: NAMES.knits, changed: true, worse: false, was: '' });
   if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: STATS.hits, changed: true, worse: true });
   if (guards) whole.push(factOf('guards', more('taken', -Math.min(SHELTER.most, guards))));
   if (clings) whole.push({ sort: 'clings', value: `+${tenth(clings)}`, word: `${STATS.armor} per enemy close by`, changed: true, worse: false, was: '' });

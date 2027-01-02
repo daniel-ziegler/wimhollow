@@ -29,6 +29,7 @@ import { WHIRL, whirled } from './finale';
 import { Pivot } from '../moves/pivot';
 import { dashOf } from '../../dash';
 import { beganAt, fightOf, msOf, whirling, ownStops, sends, PIVOT, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
+import { looksFrom } from '../../revive';
 import type { Blade, Game, More, Person, Pose } from '../../game';
 import { DROPS, INGREDIENTS_OF } from '../../../rules/features/drops';
 import { type ItemId } from '../../../rules/items';
@@ -1487,6 +1488,7 @@ class CombatScene implements Scene {
       if (person.id === game.you) fight.bladeAt = sideOf(held.blade);
       // Turns quickly into a punch, and gently back to the way you walk.
       const look = down ? undefined : fight.looks.get(person.id), to = look ?? shown.facing;
+      const from = looksFrom.get(person.id); if (from !== undefined) { held.turn = from; held.turns = 0; looksFrom.delete(person.id); }
       if (held.turn === null && look !== undefined) { held.turn = shown.facing; held.turns = 0; }
       if (held.turn !== null) {
         // It sets off gently and slows down before it is there, also on the way back, or it would look like a flip. While they draw back, there is only so much time left until the blow lands.

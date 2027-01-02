@@ -11,6 +11,7 @@ import { airOf } from '../wind/wind';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import { elementsOf } from '../../elements';
+import { legible, YOU } from '../../legible';
 import { actor, moves, whitens } from '../../others';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
@@ -363,10 +364,11 @@ function live(game: Game): Scene {
         // Earth thrown up along the front.
         if (gone < 0) for (let n = Math.ceil(seconds * 130); n > 0; n--) { const a = Math.random() * 6.283; air.bits?.scatter('dust', s.x + Math.sin(a) * s.radius, 0.1, s.z + Math.cos(a) * s.radius, 1, 1.6, 1.4); }
       }
+      const you = legible.you ? game.me?.shown : null, me = you && { x: you.x, z: you.z, low: YOU.flames };
       for (const [id, b] of burns) {
         const left = 1 - (b.age += seconds) / b.lasts;
         if (!coolDown(b.ground, b.age, b.lasts)) { quench(b); burns.delete(id); continue; }
-        if (left > 0) fire.ground(b.x, b.z, b.radius, frontOf(b.age, b.radius), seconds, Math.min(1, left * 4), b.spots, Math.max(0, 1 - b.age / Math.min(0.9, b.lasts * 0.5)));
+        if (left > 0) fire.ground(b.x, b.z, b.radius, frontOf(b.age, b.radius), seconds, Math.min(1, left * 4), b.spots, Math.max(0, 1 - b.age / Math.min(0.9, b.lasts * 0.5)), me);
       }
       fire.update(seconds);
       const flown = splinters.step(seconds), some = flown.some(p => p.length > 0);

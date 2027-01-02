@@ -23,7 +23,7 @@ import { itemEffects } from '../item-effects';
 import { chainRow, chainsOn } from '../chain-text';
 import { JOINS, loopsAlone, loopsOf } from './patchwork-loops';
 import { symbolAt } from '../stack-symbols';
-import { likeBadge, likeHere, likeLine, likeOf } from '../like-text';
+import { likeBadge, likeHere, likeLine, likeOf, nextHeart } from '../like-text';
 import { PLACES } from '../../../rules/patch-places';
 import { RESTING } from '../../../rules/patch-ways';
 import { SPOTS, spotsIn } from '../../../rules/patch-spots';
@@ -366,7 +366,8 @@ export const patchwork: StartScreen = app => {
   /** The whole tooltip of what is on the board, with only what counts there. */
   const cardOf = (item: ItemId, id: number): string | null => {
     const placed = board.pieces[id];
-    if (placed?.item !== item) return null;
+    // One that waits beside the board says what it would add to those that are on it.
+    if (placed?.item !== item) { const next = likeOf(item) === 'cloth' ? nextHeart(board, work(board)) : ''; return next ? `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>${patchLines(item).replace(likeLine(item), '')}${next}${likeLine(item)}</div>` : null; }
     const named = (o: number) => ITEMS[board.pieces[o]!.item].name, all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
     // How many of its patches are there, as the last of what it always has.
     if (slot) { const core = work(board).cores[slot], room = core?.placed === id && !spotsIn(item) ? `<div><dt>${PATCHES}</dt><dd>${core.used} of ${core.links}</dd></div>` : '', withRoom = (table: string) => (!room ? table : table ? table.replace(/<\/dl>$/, `${room}</dl>`) : `<dl class="stats">${room}</dl>`);
@@ -407,7 +408,7 @@ export const patchwork: StartScreen = app => {
   const spare = () => listItems(game.bag).flatMap(([item, n]) => { const left = pieceOf(item) ? Math.min(n, mostOf(item)) - onBoard(item) : 0; return left > 0 ? [{ item, left }] : []; })
     .sort((a, b) => rank(a.item) - rank(b.item));
   /** The list beside the board: everything you have that is made for it, also what is on it already. So nothing moves when you put something on. left: how many could still go on. */
-  const owned = () => listItems(game.bag).flatMap(([item, n]) => { const on = onBoard(item); return pieceOf(item) && !(PLACES.on !== 'off' && !on && RESTING.has(item)) ? [{ item, n: Math.max(n, on), on, left: Math.min(n, mostOf(item)) - on }] : []; })
+  const owned = () => listItems(game.bag).flatMap(([item, n]) => { const on = onBoard(item); return pieceOf(item) && !(PLACES.basics && !on && RESTING.has(item)) ? [{ item, n: Math.max(n, on), on, left: Math.min(n, mostOf(item)) - on }] : []; })
     .sort((a, b) => rank(a.item) - rank(b.item));
   /** Patches in the bag that don't fit on the board, because one of that kind is all it takes. */
   const extra = () => listItems(game.bag).flatMap(([item, n]) => (isPatch(item) && n > mostOf(item) ? [{ item, n: n - mostOf(item) }] : []));

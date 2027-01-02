@@ -1,11 +1,11 @@
-// "npm run balance:likes early damage" (or late; tank, healer): what the rules for places (rules/patch-places.ts) make of whole boards. It looks for good boards of each role by an estimate (client/ui/strength.ts, chains by their energy),
+// "npm run balance:likes early damage" (or late; tank, healer; WITHOUT=quick_feather takes a like away): what the rules for places (rules/patch-places.ts) make of whole boards. It looks for good boards of each role by an estimate (client/ui/strength.ts, chains by their energy),
 // and says for each rule how strong the best is, how many clearly different ones come near it, and how much a good layout gives over a careless one of the same patches.
 import { SPIRIT, COSTS, ENERGIES } from '../../src/rules/spirit';
 SPIRIT.on = true;
 import { boardWith, buildFrom, type Row } from '../../src/rules/features/build';
 import type { ItemId } from '../../src/rules/items';
 import { wornOn, work } from '../../src/rules/patchwork';
-import { LIKED, PLACES } from '../../src/rules/patch-places';
+import { LIKED, LIKES, PLACES } from '../../src/rules/patch-places';
 import { PICKED, TAUGHT } from '../../src/rules/patch-ways';
 import { strengthFrom } from '../../src/client/ui/strength';
 import { fitsIn, gearIn } from './builds';
@@ -64,7 +64,7 @@ function careless(rows: readonly Row[], pockets: number, role: Role, rnd: () => 
   return all.sort((a, b) => a - b)[6]!;
 }
 const overlap = (a: readonly string[], b: readonly string[]) => a.filter(x => b.includes(x)).length / new Set([...a, ...b]).size;
-const [, , stage = 'early', only = 'damage', only_ = ''] = process.argv as string[] as [string, string, keyof typeof STAGES, Role, string]; if (process.env.ADDS) LIKED.adds = +process.env.ADDS; const CLIMBS = +(process.env.CLIMBS ?? 16), TRIES = +(process.env.TRIES ?? 2500);
+const [, , stage = 'early', only = 'damage', only_ = ''] = process.argv as string[] as [string, string, keyof typeof STAGES, Role, string]; if (process.env.ADDS) LIKED.adds = +process.env.ADDS; for (const item of (process.env.WITHOUT ?? '').split(',')) delete (LIKES as Record<string, unknown>)[item]; const CLIMBS = +(process.env.CLIMBS ?? 16), TRIES = +(process.env.TRIES ?? 2500);
 for (const role of ROLES.filter(r => r === only)) for (const rule of Object.keys(RULES)) {
   RULES[rule]!();
   if (only_ && rule !== only_) continue;
@@ -72,5 +72,5 @@ for (const role of ROLES.filter(r => r === only)) for (const rule of Object.keys
   // The best boards that share at most half of their patches with each better one.
   const kept: { rows: Row[]; n: number }[] = []; for (const f of found) if (kept.every(k => overlap(key(k.rows, G), key(f.rows, G)) <= 0.5)) kept.push(f);
   const loose = found.slice(0, 5).map((f, i) => f.n / careless(f.rows, pockets, role, random(i + 5))), does = work(boardWith(top.rows)), foes = role === 'damage' ? [1, 5] : [1], real = foes.map(f => measure(top.rows, { seed: 1, foes: f }));
-  console.log([stage, role, rule, process.env.ADDS ?? ''].join(' ').padEnd(28), `x${(top.n / bare).toFixed(2)}`, `others ${kept.slice(1, 5).map(k => Math.round(k.n / top.n * 100)).join(' ')}`.padEnd(22), `layout x${(loose.reduce((a, b) => a + b, 0) / loose.length).toFixed(2)}`, `met ${[...does.likes.values()].filter(l => l.adds).length}/${does.likes.size}`, `fight ${real.map(r => r.damage.toFixed(0)).join('/')}`, process.env.SAY ? kept.slice(0, 3).map(k => `\n    ${Math.round(k.n / top.n * 100)} ${key(k.rows, G).join(' ')}\n ${process.env.SAY === '2' ? JSON.stringify(k.rows) : ''}`).join('') : '');
+  console.log([stage, role, rule, process.env.ADDS ?? '', process.env.WITHOUT ? `without ${process.env.WITHOUT}` : ''].join(' ').padEnd(28), `x${(top.n / bare).toFixed(2)}`, `others ${kept.slice(1, 5).map(k => Math.round(k.n / top.n * 100)).join(' ')}`.padEnd(22), `layout x${(loose.reduce((a, b) => a + b, 0) / loose.length).toFixed(2)}`, `met ${[...does.likes.values()].filter(l => l.adds).length}/${does.likes.size}`, `fight ${real.map(r => r.damage.toFixed(0)).join('/')}`, process.env.SAY ? kept.slice(0, 3).map(k => `\n    ${Math.round(k.n / top.n * 100)} ${key(k.rows, G).join(' ')}\n ${process.env.SAY === '2' ? JSON.stringify(k.rows) : ''}`).join('') : '');
 }
