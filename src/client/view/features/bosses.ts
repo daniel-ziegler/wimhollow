@@ -9,7 +9,7 @@ import { CLONE } from '../../../rules/features/bosses/clones';
 import type { WeaponName } from '../../../rules/features/combat';
 import { CLOCK, DOLLS, DUSK, numsOf, TIDES, TWIN } from '../../../rules/features/bosses/last';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
-import { ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
+import { isLight, type RoamNews } from '../../../rules/features/bosses/roams';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { LARGE, MANTIS, THROW, THREAD, mantisLies } from '../../../rules/features/bosses/seamantis';
 import { doll, dollArms } from './last-shapes';
@@ -138,7 +138,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   /** When news came again after a break in the connection. For a moment it then glides to where it is, instead of being there in one picture. */
   let again = -1e9;
   /** What Brightbeard did last out in the world, and whether he has left from there in light. */
-  let errand = '', left = false;
+  let errand = '', dashed: Spot = { x: 0, z: 0 };
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
   /** How high you stand, followed as View.lift does. Everything here is lifted by that, but the ram's clearing stays where it is while you are on the stairs below. */
   let lift = 0;
@@ -594,7 +594,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           if (news && performance.now() - heard > 320) again = performance.now();
           // From his round in the world to his yard, or the other way: he is simply there.
-          if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; left = false; }
+          if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; dashed = { ...at }; }
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
@@ -664,10 +664,18 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
         // Before a fight, out in the world: nobody can fight him there.
-        fight.roams = roams?.out && !left ? { x: at.x, z: at.z } : null;
-        if (roams && roams.does !== errand) { if (roams.does === 'runs' || roams.does === 'points' || roams.does === 'dares') fight.note({ t: 'boss', sound: 'huff', x: at.x, z: at.z }); errand = roams.does; } else if (!roams) errand = '';
-        if (roams?.does === 'dares') { if (!left && doing >= ROAMS.leaves) { left = true; pillar(at, 1.8); gust('knightshift', at.x, at.z, 3.4, 0.4, 'radiance'); burst('dust', at.x, 0.12, at.z, 26, 4, 1.8); fight.note({ t: 'boss', sound: 'soars', x: at.x, z: at.z }); } } else left = false;
-        if (left) figure.group.visible = false;
+        fight.roams = roams?.out && !roams.does.match(/^(dashes|flies)$/) ? { x: at.x, z: at.z } : null;
+        const wasLight = errand.endsWith('light'), does = roams ? `${roams.does}${isLight({ ...roams, age: doing }) ? ' light' : ''}` : '';
+        if (roams && does !== errand) {
+          const note = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });
+          if (roams.does === 'spots') note('lit'); else if (roams.does === 'peers') note('grumbles'); else if (roams.does === 'points' || roams.does === 'dares') note('huff');
+          if (does.endsWith('light')) { gust('knightshift', at.x, at.z, 2.6, 0.3, 'radiance'); burst('dust', at.x, 0.12, at.z, 18, 4, 1.6); note('swoosh'); note('leap'); dashed = { ...at }; }
+          // He stands again, and the light flies off him.
+          if (wasLight && roams.does === 'looms') { gust('knightshift', at.x, at.z, 3, 0.34, 'radiance'); burst('ember', at.x, 1, at.z, 22, 4, 1.3); burst('dust', at.x, 0.12, at.z, 20, 4, 1.7); note('thud'); shake(0.16); }
+        }
+        errand = does;
+        // What he leaves behind him as he goes: one long streak out of pieces, and sparks.
+        if (does.endsWith('light') && !fight.frozen) { const long = far(dashed, at); if (long > 1.1 && long < 9) { rays(dashed, [Math.atan2(at.x - dashed.x, at.z - dashed.z)], 0, long + 0.3, 0.62); burst('ember', at.x, 1, at.z, 5, 1.4, 1.1); } if (long > 1.1) dashed = { ...at }; }
         fight.boss = act === 'beaten' || roams?.out ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
         if (kind === 'knightshift') brightbeardAt.at = fight.boss;
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }

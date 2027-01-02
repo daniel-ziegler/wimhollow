@@ -1,67 +1,73 @@
-/* Three ways to fight, with your first level. In low windows the cards are wider than the design, because their words don't get smaller than people can read. It looks like the choice of an outfit (reward.css), whose movements it shares. --r is one pixel of its design, which is 1010 wide and 760 tall. */
-#roles { --ink: #1d1830; --r: min(1.12px, 100vw / 1010, 100dvh / 760); position: fixed; inset: 0; z-index: 8; pointer-events: auto; user-select: none; -webkit-user-select: none; font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); }
+/* Two new things to try, with your first level: a small web on a piece of the patchwork. It shares its movements with the choice of an outfit (reward.css). --r is one pixel of its design, which is 1010 wide and 760 tall. */
+#roles { --ink: #1d1830; --r: min(1.15px, 100vw / 1010, 100dvh / 745); position: fixed; inset: 0; z-index: 8; pointer-events: auto; user-select: none; -webkit-user-select: none; font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); }
 #roles[hidden] { display: none; }
 #roles .dim { position: absolute; inset: 0; background: #1f1c46; opacity: .72; animation: reward-dim .6s; }
 #roles .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-#roles h2 { position: relative; flex: none; width: calc(500 * var(--r)); height: calc(93 * var(--r)); margin: 0 0 calc(20 * var(--r)); animation: reward-pop .5s .1s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+#roles h2 { position: absolute; z-index: 1; left: 50%; top: 0; translate: -50% -50%; width: calc(500 * var(--r)); height: calc(93 * var(--r)); margin: 0; }
 #roles h2 svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-#roles h2 b { position: absolute; inset: 0 0 calc(17 * var(--r)); display: grid; place-items: center; font: 600 calc(38 * var(--r))/1 Fredoka, sans-serif; white-space: nowrap; }
-#roles .cards { display: flex; gap: calc(26 * var(--r)); }
-#roles [data-role] { position: relative; display: flex; flex-direction: column; align-items: center; width: max(290 * var(--r), min(240px, (100vw - 80px) / 3)); height: calc(470 * var(--r)); min-height: 0; padding: calc(16 * var(--r)); border: max(3px, 4 * var(--r)) solid var(--ink); border-radius: calc(38 * var(--r)); background: #d9ae78; color: var(--ink); box-shadow: 0 calc(8 * var(--r)) 0 rgb(29 24 48 / .5); cursor: pointer; transition: translate .2s, scale .2s, box-shadow .2s, filter .2s; animation: reward-pop .5s .3s cubic-bezier(.3, 1.4, .5, 1) backwards; }
-#roles [data-role]:nth-child(2) { animation-delay: .42s; }
-#roles [data-role]:nth-child(3) { animation-delay: .54s; }
-#roles [data-role]::before { content: ""; position: absolute; inset: calc(6 * var(--r)); border: 2px dashed #a87748; border-radius: calc(30 * var(--r)); pointer-events: none; }
-/* --w is how wide the picture is: in a wide card it would show what stands beside them. */
-#roles .stage { position: relative; container-type: size; flex: 1; min-height: 0; width: 100%; overflow: hidden; border: max(2px, 3 * var(--r)) solid var(--ink); border-radius: calc(24 * var(--r)); background: linear-gradient(#2f7f83 74%, #1f5768 74%); }
-#roles .halo { position: absolute; left: 50%; top: 44%; width: 104%; translate: -50% -50%; opacity: .25; }
-#roles .halo polygon { fill: var(--glow); }
-#roles .stage > * { --w: min(100cqw, 95cqh); }
-#roles .stage i { position: absolute; left: 50%; top: 78%; width: calc(.54 * var(--w)); height: 11%; translate: -50% 0; border-radius: 50%; background: #143c4c; }
-#roles [data-role=supporter] .stage i { left: calc(50% + .21 * var(--w)); }
-#roles canvas { position: absolute; top: 0; left: calc(50% - var(--w) / 2); width: var(--w); height: 100%; }
-#roles .friends { position: absolute; left: calc(8 * var(--r)); top: calc(8 * var(--r)); display: grid; gap: calc(4 * var(--r)); justify-items: start; }
-#roles .friends span { max-width: calc(150 * var(--r)); overflow: hidden; padding: .1em .6em; border-radius: 1em; background: #fbf3dc; font-size: max(12px, 15 * var(--r)); text-overflow: ellipsis; white-space: nowrap; }
-#roles strong { margin-top: calc(12 * var(--r)); font: 600 max(17px, 31 * var(--r))/1.1 Fredoka, sans-serif; white-space: nowrap; }
-#roles [data-role] p { display: grid; place-items: center; min-height: 2.4em; margin: calc(5 * var(--r)) 0 calc(10 * var(--r)); font: 800 max(13px, 18 * var(--r))/1.2 Nunito, sans-serif; text-align: center; text-wrap: balance; }
-#roles .with { display: grid; grid-auto-columns: minmax(min-content, 1fr); grid-auto-flow: column; gap: calc(8 * var(--r)); width: 100%; }
-#roles .with > span { display: flex; align-items: center; gap: calc(6 * var(--r)); min-width: 0; padding: calc(5 * var(--r)); border-radius: calc(14 * var(--r)); background: #efd3a3; }
-#roles .with :is(img, .no-picture) { flex: none; width: calc(38 * var(--r)); height: calc(38 * var(--r)); object-fit: contain; }
-#roles .with > span > span { display: grid; align-content: center; min-width: 0; min-height: calc(52 * var(--r)); text-align: left; }
-#roles .with small { font-size: max(11px, 12 * var(--r)); line-height: 1.1; color: #7a4d2a; }
-#roles .with b { min-width: 0; font-size: max(12px, 15 * var(--r)); line-height: 1.1; text-align: left; }
-#roles [data-role]:hover { background: #e6c08f; translate: 0 calc(-5 * var(--r)); }
-#roles [data-role]:focus-visible { outline: 3px solid #8ff5df; outline-offset: 7px; }
-#roles .some [aria-checked=false] { filter: brightness(.78); }
-#roles .some [aria-checked=false]:hover { filter: brightness(.95); }
-#roles [aria-checked=true] { background: var(--button-top); translate: 0 calc(-10 * var(--r)); box-shadow: 0 0 0 max(4px, 6 * var(--r)) #fbf3dc, 0 calc(17 * var(--r)) 0 rgb(29 24 48 / .5); }
-#roles [aria-checked=true] .halo { opacity: .75; animation: halo-turn 40s linear infinite; }
+#roles h2 b { position: absolute; inset: 0 0 calc(17 * var(--r)); display: grid; place-items: center; font: 600 calc(34 * var(--r))/1 Fredoka, sans-serif; white-space: nowrap; }
+/* A piece of the patchwork: dark cloth with its weave, a seam around it, and light behind you. */
+#roles .cloth { position: relative; margin-top: calc(44 * var(--r)); width: min(calc(980 * var(--r)), 100vw - 20px); padding: calc(58 * var(--r)) calc(34 * var(--r)) calc(24 * var(--r)); border: max(3px, 4 * var(--r)) solid var(--ink); border-radius: calc(46 * var(--r)); background: radial-gradient(circle at 50% 40%, #6d65ad 0, #6d65ad00 42%), repeating-linear-gradient(0deg, #ffffff0b 0 2px, transparent 2px 5px), repeating-linear-gradient(90deg, #0000001c 0 2px, transparent 2px 5px), #423b70; box-shadow: 0 calc(9 * var(--r)) 0 rgb(29 24 48 / .5); animation: reward-pop .5s .2s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+#roles .cloth::before { content: ""; position: absolute; inset: calc(9 * var(--r)); border: 2px dashed #9a91d6; border-radius: calc(36 * var(--r)); pointer-events: none; }
+#roles .threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; animation: reward-dim .7s .6s backwards; }
+#roles .threads path { fill: none; stroke: var(--thread); stroke-width: max(2px, 4 * var(--r)); stroke-linecap: round; stroke-dasharray: calc(11 * var(--r)) calc(10 * var(--r)); opacity: .5; transition: opacity .2s; }
+#roles .threads .own path { stroke-width: max(4px, 8 * var(--r)); stroke-dasharray: calc(15 * var(--r)) calc(14 * var(--r)); opacity: .8; }
+#roles .threads .lit path { opacity: 1; }
+/* A light runs along the threads of the patch, to everything that it works with. */
+#roles .threads .lit .runs { stroke: #fff6e0; stroke-dasharray: 9 91; stroke-dashoffset: 9; opacity: .9; animation: role-runs 2.4s linear infinite; }
+@keyframes role-runs { to { stroke-dashoffset: -91; } }
+#roles .web { position: relative; display: grid; grid-template-columns: 1fr 1.15fr 1fr; }
+#roles [data-role] { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: calc(70 * var(--r)); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: calc(30 * var(--r)); background: none; color: #fbf3dc; box-shadow: none; text-align: center; cursor: pointer; }
+#roles [data-role=fighter] { gap: calc(24 * var(--r)); }
+#roles :is(.thing, .sewn) { position: relative; display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+#roles :is(.thing, .sewn) > span:not(.art, .friends) { max-width: 15em; font: 800 max(13px, 18 * var(--r))/1.2 Nunito, sans-serif; color: #dcd6ff; text-wrap: balance; }
+#roles .sewn > span:not(.art) { min-height: 2.4em; }
+#roles strong { margin: calc(5 * var(--r)) 0 calc(2 * var(--r)); font: 600 max(15px, 27 * var(--r))/1.1 Fredoka, sans-serif; }
+#roles .art { display: grid; place-items: center; transition: scale .2s cubic-bezier(.3, 1.6, .5, 1), rotate .2s, filter .2s; }
+#roles .thing .art:not(.you) { width: calc(168 * var(--r)); height: calc(150 * var(--r)); filter: drop-shadow(0 calc(6 * var(--r)) 0 rgb(29 24 48 / .4)); }
+#roles .sewn .art { width: calc(112 * var(--r)); height: calc(112 * var(--r)); filter: drop-shadow(0 calc(5 * var(--r)) 0 rgb(29 24 48 / .4)); }
+#roles .art img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+#roles .you { position: relative; width: calc(290 * var(--r)); height: calc(240 * var(--r)); }
+#roles .you i { position: absolute; left: 30%; right: 30%; bottom: 3%; height: 9%; border-radius: 50%; background: rgb(29 24 48 / .4); }
+#roles[data-tries=supporter] .you i { translate: 48% 0; }
+/* Larger than its place: the character fills only the middle of its picture. */
+#roles canvas { position: absolute; left: -16%; top: -24%; width: 132%; height: 132%; }
+/* A cloth tag, sewn to what you couldn't make before. */
+#roles em { position: absolute; z-index: 1; left: calc(50% - 92 * var(--r)); top: calc(4 * var(--r)); padding: .18em .6em; border: max(2px, 3 * var(--r)) solid var(--ink); border-radius: .5em; background: #fbf3dc; color: var(--ink); font: 600 max(12px, 17 * var(--r))/1.1 Fredoka, sans-serif; rotate: -9deg; }
+#roles .friends { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+#roles .thing:has(.you) .friends { position: absolute; top: 0; }
+#roles .friends span { max-width: 9em; overflow: hidden; padding: .1em .6em; border-radius: 1em; background: #fbf3dc; color: var(--ink); font-size: max(12px, 15 * var(--r)); text-overflow: ellipsis; white-space: nowrap; }
+#roles [data-role]:hover .art:not(.you) { scale: 1.06; rotate: -2deg; }
+#roles [data-role]:hover strong { color: #fff; }
+#roles [data-role]:not(:focus-visible) { outline: none; }
+#roles [data-role]:focus-visible { outline: 3px solid #8ff5df; outline-offset: 5px; }
+#roles [aria-checked=true] .art:not(.you) { scale: 1.12; filter: drop-shadow(0 0 calc(3 * var(--r)) #fff6e0) drop-shadow(0 0 calc(14 * var(--r)) var(--thread)); }
 #roles .go { min-width: calc(330 * var(--r)); min-height: max(46px, 58 * var(--r)); margin-top: calc(28 * var(--r)); padding: 0 max(1.6rem, 40 * var(--r)); border: max(2px, 4 * var(--r)) solid var(--ink); border-radius: 2rem; background: linear-gradient(var(--button-top) 50%, var(--button) 50%); color: var(--ink); font: 600 max(18px, 27 * var(--r))/1 Fredoka, sans-serif; animation: reward-up .4s .8s backwards; }
 #roles .go:hover:not(:disabled) { background: linear-gradient(#fbf3dc 50%, var(--button-lit) 50%); }
 #roles .go:focus-visible { outline: 3px solid #8ff5df; outline-offset: 4px; }
 #roles .go:disabled { opacity: 1; background: #b9a98f; color: #4a4152; cursor: default; }
-#roles .later { margin: calc(12 * var(--r)) 0 0; font-size: max(14px, 18 * var(--r)); color: #fbf3dc; }
+#roles .later { margin: calc(12 * var(--r)) 12px 0; text-align: center; text-wrap: balance; font-size: max(14px, 18 * var(--r)); color: #fbf3dc; }
 #roles.going { pointer-events: none; }
 #roles.going .dim { opacity: 0; transition: opacity .4s; }
 #roles.going .middle { opacity: 0; scale: .92; transition: opacity .3s, scale .4s; }
-/* Taller than wide, such as a phone: one card below the other, with the character on its left. */
+/* Taller than wide, such as a phone: the same web, narrower and longer. */
 @media (max-aspect-ratio: 1/1) {
   #roles { --r: min(1.7px, 100vw / 420, 100dvh / 800); }
-  #roles h2 { width: calc(370 * var(--r)); height: calc(69 * var(--r)); margin-bottom: calc(16 * var(--r)); }
-  #roles h2 b { inset: 0 0 calc(13 * var(--r)); font-size: calc(29 * var(--r)); }
-  #roles .cards { flex-direction: column; gap: calc(14 * var(--r)); }
-  #roles [data-role] { display: grid; grid-template: auto auto 1fr / calc(138 * var(--r)) minmax(0, 1fr); column-gap: calc(12 * var(--r)); align-items: start; width: calc(390 * var(--r)); height: calc(180 * var(--r)); padding: calc(11 * var(--r)); border-radius: calc(28 * var(--r)); text-align: left; }
-  #roles [data-role]::before { inset: calc(4 * var(--r)); border-radius: calc(22 * var(--r)); }
-  #roles .stage { grid-row: 1 / 4; height: 100%; border-radius: calc(18 * var(--r)); }
-  #roles strong { margin: 0; font-size: calc(23 * var(--r)); }
-  #roles [data-role] p { display: block; min-height: 0; margin: calc(3 * var(--r)) 0 0; font-size: max(13px, 15 * var(--r)); text-align: left; text-wrap: wrap; }
-  #roles .with { align-self: end; grid-auto-flow: row; gap: calc(3 * var(--r)); }
-  #roles .with > span { padding: calc(2 * var(--r)) calc(7 * var(--r)) calc(2 * var(--r)) calc(4 * var(--r)); border-radius: calc(10 * var(--r)); }
-  #roles .with > span > span { display: flex; flex-direction: row-reverse; flex: 1; align-items: center; justify-content: space-between; gap: 4px; min-height: 0; }
-  #roles .with small { white-space: nowrap; }
-  #roles .with b { font-size: max(12px, 12.5 * var(--r)); }
-  #roles .with :is(img, .no-picture) { width: calc(30 * var(--r)); height: calc(30 * var(--r)); }
-  #roles [aria-checked=true] { translate: none; scale: 1.02; }
-  #roles .go { margin-top: calc(18 * var(--r)); min-width: calc(290 * var(--r)); font-size: calc(20 * var(--r)); }
+  #roles h2 { width: calc(350 * var(--r)); height: calc(65 * var(--r)); }
+  #roles h2 b { inset: 0 0 calc(12 * var(--r)); font-size: calc(24 * var(--r)); }
+  #roles .cloth { padding: calc(52 * var(--r)) calc(14 * var(--r)) calc(26 * var(--r)); border-radius: calc(34 * var(--r)); }
+  #roles .cloth::before { inset: calc(6 * var(--r)); border-radius: calc(27 * var(--r)); }
+  #roles .web { grid-template-columns: 1fr 1.05fr 1fr; }
+  #roles [data-role] { gap: calc(190 * var(--r)); }
+  #roles [data-role=fighter] { gap: calc(20 * var(--r)); padding-top: calc(170 * var(--r)); }
+  #roles .thing .art:not(.you) { width: calc(108 * var(--r)); height: calc(104 * var(--r)); }
+  #roles .sewn .art { width: calc(80 * var(--r)); height: calc(80 * var(--r)); }
+  #roles .you { width: calc(150 * var(--r)); height: calc(190 * var(--r)); }
+  #roles em { left: 0; top: calc(-6 * var(--r)); }
+  #roles strong { font-size: max(14px, 17 * var(--r)); }
+  #roles :is(.thing, .sewn) > span:not(.art, .friends) { font-size: max(13px, 14 * var(--r)); }
+  #roles .later { min-height: 2.5em; }
+  #roles .go { margin-top: calc(24 * var(--r)); min-width: calc(290 * var(--r)); font-size: calc(21 * var(--r)); }
 }
 @media (prefers-reduced-motion: reduce) { #roles, #roles * { animation: none !important; transition: none !important; } }
 /* Everything else on the screen makes room for it. */

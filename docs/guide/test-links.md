@@ -57,11 +57,12 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `lies=glowcap*3,stone` | Items on the ground around you, to pick up |
 | `learn=canoe` | Recipes. In the meadow you know them all |
 | `knows=workbench,thorn_sword` | Only these recipes and the plain ones, to see a short list |
-| `learned=gathering*214,farming*14` | So many points in a profession (`FROM` in `rules/professions.ts`). Only professions with points show. `picks=light_feet` is what was picked |
+| `learned=gathering*214,farming*14` | So many points in a profession (`FROM` in `rules/professions.ts`). Only professions with points show. `picks=light_feet` is what was picked. Both work with `stage=` too |
 | `new=pail` | These recipes still say "New!" |
 | `quiet` | The same outside the meadow, so that no scroll with a new recipe comes up over what you want to show |
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |
+| `called` | The computer's friends have made-up names like people's over their heads, in place of “Tank” or “Healer” |
 | `hurt` | Those helpers only stand there and lose health again and again, to heal them |
 | `open=crafting` | Begins with that window open: any name of `KEY` in `client/keys.ts`, `use` for whatever stands beside you (E), or `shop` beside Ondalo. It works behind a stage too. `pick=pail` also chooses that recipe (`client/ui/opens-window.ts`) |
 | `lacks=pale`, `compare` | How recipes look that you know but can't craft yet: `wash`, `pale` or `sign`. `compare` adds a small box that switches between them (`client/ui/lacking.ts`) |

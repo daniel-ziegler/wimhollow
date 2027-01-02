@@ -1,5 +1,6 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
+import { pretendNames } from '../../name-tags';
 import { ON_PHONE } from '../../phone-list';
 import { hands } from '../../hands';
 import { PRETEND } from '../../levels';
@@ -253,7 +254,7 @@ export function feelPage(app: App) {
   if (query.get('woven') === 'off') weaving.on = false;
   TURNED.on = query.has('over') ? query.get('over') === 'new' : GAME.turned;
   MEETS.on = query.has('blows') ? query.get('blows') === 'met' : GAME.met;
-  newSounds.offered = true; newSounds.on = query.has('sounds') ? query.get('sounds') === 'new' : !!about?.sounds;
+  newSounds.offered = true; newSounds.on = query.has('sounds') ? query.get('sounds') === 'new' : !!about?.sounds; pretendNames(!!about?.called || query.has('called'));
   const hears = (f: Fresh | null) => { newSounds.only = f?.hears ? new RegExp(`^(?:${f.hears})$`) : null; }; hears(about);
   const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0), partyFor = (f: Fresh | null) => groupOf(f?.party);
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
@@ -311,7 +312,7 @@ export function feelPage(app: App) {
     const to = readFeel(f.feel); if (!to) return;
     // "Next" can be pressed over the open menu and in a pause. In a world that stands still, nobody new would come.
     if (menu.open) menu.show(false); pace.goOn();
-    asNow(); SPOTS.on = loopsIn(f); PLACES.on = 'likes'; basicsIn(f); newSounds.on = !!f.sounds; TURNED.on = GAME.turned; MEETS.on = !!f.met || GAME.met; hears(f); aggro.ends(); SHOWN.on = true; OWN_HIT.on = true;
+    asNow(); SPOTS.on = loopsIn(f); PLACES.on = 'likes'; basicsIn(f); newSounds.on = !!f.sounds; pretendNames(!!f.called || query.has('called')); TURNED.on = GAME.turned; MEETS.on = !!f.met || GAME.met; hears(f); aggro.ends(); SHOWN.on = true; OWN_HIT.on = true;
     const mixed = about?.mix; about = null; bare.clear(); app.ask('rose', { item: to.weapon, on: !!f.rose }); wear(to); about = f; around(f);
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     const party = partyFor(f);

@@ -7,7 +7,10 @@ import type { Feature } from './feature';
 import { heal } from './healing';
 
 /** by, to: who sends it, and to whom. ms: how long it stays there. */
-export interface WispNews { by: number; to: number; ms: number }
+export interface WispNews { by: number; to: number; ms: number; /** Only flies over and is gone. */ bead?: true }
+/** Called each time one heals. much: what they really got. first: the first time of this wisp. */
+export const TICKED: ((adventure: Adventure, by: Player, to: Player, much: number, first: boolean) => void)[] = [];
+export const sendBead = (adventure: Adventure, from: Player, to: Player) => adventure.news('healingWisp', { by: from.id, to: to.id, ms: WISP.flies, bead: true } satisfies WispNews);
 interface On { by: Player; left: number; next: number; much: number }
 const all = new WeakMap<Adventure, Map<Player, On>>();
 const of = (adventure: Adventure) => all.get(adventure) ?? all.set(adventure, new Map()).get(adventure)!;
@@ -24,7 +27,9 @@ export const healingWisp: Feature = {
     for (const [to, w] of wisps) {
       if (isDown(adventure, to)) { wisps.delete(to); continue; }
       if (adventure.now < w.next) continue;
-      w.next += WISP.every; heal(adventure, w.by, to, WISP.heals * w.much, 'balm', null);
+      w.next += WISP.every;
+      const got = heal(adventure, w.by, to, WISP.heals * w.much, 'balm', null);
+      for (const heard of TICKED) heard(adventure, w.by, to, got, w.left === WISP.times);
       if (--w.left <= 0) wisps.delete(to);
     }
   },

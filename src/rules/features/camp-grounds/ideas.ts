@@ -17,7 +17,7 @@ export const shields: Camp = {
     s.put('deadwood', 5.8, 13, FRONT + 0.4); s.put('fire', 4.4, 9.2); s.put('hutthistle', -5.8, 10.4, FRONT); s.put('logseat', 2.4, 10.6, FRONT); s.put('crates', -8.6, 7.4, FRONT);
     // One post each, a step apart, so that nobody walks between them.
     const posts: [number, number][] = [[-1.9, -7.2], [0, -7.6], [1.9, -7.2]];
-    const wall = s.squad([['barkguard', 'elite', ...posts[0]!], ['barkguard', 'master', ...posts[1]!], ['barkguard', 'elite', ...posts[2]!]], { near: 7 });
+    const wall = s.squad([['barkguard', 'elite', ...posts[0]!], ['barkguard', 'master', ...posts[1]!], ['barkguard', 'elite', ...posts[2]!]], { near: 7, whole: true });
     const back = s.squad([['mender', 'veteran', 0, -1.6], ['bellstilt', 'master', -1.6, 6.4], ['whirl', 'veteran', 3, 5.6]], { near: 6 });
     // Someone on each way around, who gives them away.
     s.squad([['imp', 'veteran', -9.4, -3], ['imp', 'scrapper', -8.6, -0.8]], { near: 5 }); s.squad([['whirl', 'veteran', 9.4, -4.4], ['totter', 'veteran', 9, -2.2]], { near: 5 });
@@ -111,9 +111,9 @@ export const brothers: Camp = {
       now.forEach((f, i) => {
         if (!down[i]) return;
         if (!back[i]) {
-          back[i] = s.now + TURNS_BACK; fell[i] = f ? { x: f.x, z: f.z } : s.at(...homes[i]!);
+          back[i] = s.now + TURNS_BACK * s.slower; fell[i] = f ? { x: f.x, z: f.z } : s.at(...homes[i]!);
           s.says = 'One is down. He gets up again when the circle is full, so get the other one!';
-          s.news({ t: 'mark', mark: { shape: 'spot', ...fell[i]!, radius: 1.9 }, ms: TURNS_BACK });
+          s.news({ t: 'mark', mark: { shape: 'spot', ...fell[i]!, radius: 1.9 }, ms: TURNS_BACK * s.slower });
           s.send(both[1 - i]!);
           // The first time, the one who still stands calls others to keep people away from him.
           if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['totter', 'elite', r * 0.62, u - 6.4], ['imp', 'elite', r * 0.8, u + 5]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
@@ -138,15 +138,15 @@ export const beds: Camp = {
     for (const [r, u] of [[3.4, -9.8], [7, -10.6], [5.2, -7.6], [-4.4, 4.8], [-7.6, 5.6], [-3.4, 7.8], [-6.8, 8.4], [2.4, 16.8], [-2.6, 17], [0, 19.6]] as const) s.put('flowerbed', r, u, FRONT + r * 0.02);
     for (const [r, u] of [[9.4, -6.6], [-9.8, 9.6], [4.8, 20.4], [-5, 20.6]] as const) s.put('bellflower', r, u);
     s.put('flowerarch', -6, -1.6, FRONT); s.put('flowerarch', 6, 11, FRONT); s.put('petalthrone', 0, 22.6, FRONT);
-    const plot = (says: string, pots: readonly Who[], flowers: readonly Who[]) => {
-      const water = s.squad(pots, { near: 7 }), bed = s.squad(flowers, { near: 6 }), /** What was cut down before everyone left grows back too. */ grow: { at: number; who: Who }[] = bed.foes.length ? [] : flowers.map(who => ({ at: s.now + REGROWS, who })), seen = new Set<Imp>(), who = new Map<Imp, Who>(bed.foes.map((f, i) => [f, flowers[i]!]));
+    const plot = (says: string, pots: readonly Who[], all: readonly Who[]) => {
+      const flowers = s.comers(all), regrows = REGROWS * s.slower, water = s.squad(pots, { near: 7 }), bed = s.squad(flowers, { near: 6, chosen: true }), /** What was cut down before everyone left grows back too. */ grow: { at: number; who: Who }[] = bed.foes.length ? [] : flowers.map(who => ({ at: s.now + regrows, who })), seen = new Set<Imp>(), who = new Map<Imp, Who>(bed.foes.map((f, i) => [f, flowers[i]!]));
       let dry = false;
       s.each(() => {
         if (!dry && !water.left) { dry = true; grow.length = 0; s.says = `${says} is dry. Nothing grows back there any more.`; s.news({ t: 'sound', what: 'out' }); }
         if (dry) return;
         for (const [f, w] of who) if (f.hp <= 0 && !seen.has(f)) {
-          seen.add(f); grow.push({ at: s.now + REGROWS, who: w }); s.says = 'It grows back as long as the bed is watered. Get the Drizzlepot!';
-          s.news({ t: 'mark', mark: { shape: 'spot', ...s.at(w[2], w[3]), radius: 0.95 }, ms: REGROWS });
+          seen.add(f); grow.push({ at: s.now + regrows, who: w }); s.says = 'It grows back as long as the bed is watered. Get the Drizzlepot!';
+          s.news({ t: 'mark', mark: { shape: 'spot', ...s.at(w[2], w[3]), radius: 0.95 }, ms: regrows });
         }
         for (const g of [...grow]) if (s.now >= g.at) { grow.splice(grow.indexOf(g), 1); const at = s.at(g.who[2], g.who[3]), f = s.again(bed, g.who[0], g.who[1], at, GROWN * (g.who[4] ?? 1)); if (f) who.set(f, g.who); s.news({ t: 'burst', ...at, radius: 1.2 }); }
       });

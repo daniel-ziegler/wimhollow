@@ -14,16 +14,15 @@ export interface OreInfo {
   /** How wide the time for a good or perfect blow is. */ eases: number;
   /** How likely it is to hold something rare, next to a plain rock. */ hides: Record<Rarity, number>;
   /** How long it takes until it is back, in milliseconds. */ back: number;
-  /** A Treasure map shows it. */ prized?: true;
 }
 /** The harder the rock, the longer it takes, the closer they have to be timed, and the less often something rare is in it. */
 export const ORES: Readonly<Record<Ore, OreInfo>> = {
   stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, tier: 1, eases: 1.2, hides: { rare: 1, epic: 1 }, back: GROWS_BACK_MS },
-  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, tier: 1, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: GROWS_BACK_MS, prized: true },
-  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, tier: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000, prized: true },
+  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, tier: 1, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: GROWS_BACK_MS },
+  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, tier: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000 },
   // What these two give goes into pickaxes, axes, and the gems that strong patches take.
-  rose_quartz: { name: 'Rose quartz', gives: { rose_quartz: 2, stone: 3 }, chipped: { rose_quartz: 1, stone: 2 }, tier: 3, eases: 0.7, hides: { rare: 0.6, epic: 0.5 }, back: 10 * 60_000, prized: true },
-  nightglass: { name: 'Nightglass', gives: { nightglass: 2, stone: 3 }, chipped: { nightglass: 1, stone: 2 }, tier: 5, eases: 0.65, hides: { rare: 0.6, epic: 0.6 }, back: 12 * 60_000, prized: true },
+  rose_quartz: { name: 'Rose quartz', gives: { rose_quartz: 2, stone: 3 }, chipped: { rose_quartz: 1, stone: 2 }, tier: 3, eases: 0.7, hides: { rare: 0.6, epic: 0.5 }, back: 10 * 60_000 },
+  nightglass: { name: 'Nightglass', gives: { nightglass: 2, stone: 3 }, chipped: { nightglass: 1, stone: 2 }, tier: 5, eases: 0.65, hides: { rare: 0.6, epic: 0.6 }, back: 12 * 60_000 },
 };
 export const isOre = (value: unknown): value is Ore => typeof value === 'string' && Object.hasOwn(ORES, value);
 
