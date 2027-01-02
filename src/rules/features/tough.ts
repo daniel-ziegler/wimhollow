@@ -1,5 +1,6 @@
 // Three patches with which a tank earns their armor by what they do, in worlds with gear. Their strength is in PIECES (rules/patchwork.ts), and everything else about them is here.
 // The Turtle: each Finisher that hits brings a plate, and each plate takes part of one hit and breaks. The Burdock: armor for each enemy close by. The Red Kerchief: a dash through enemies makes them go for you, and gives armor for a moment.
+import { STRONG } from '../strong-edge';
 import type { Adventure, Note } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
@@ -57,7 +58,7 @@ HURTS.push((adventure, player, damage) => {
   if (!--has.plates) has.given = 0;
   tell(adventure, player, true);
   for (const heard of BROKE) heard(adventure, player);
-  return damage * (1 - Math.min(TOUGH.plates.least, part));
+  return damage * (1 - Math.min(STRONG.on ? 0.7 : TOUGH.plates.least, part));
 });
 ARMORS.push((adventure, player) => {
   const has = all.get(player);

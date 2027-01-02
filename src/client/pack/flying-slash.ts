@@ -170,7 +170,7 @@ export class FlyingSlashes {
       // Once it flies, fire goes back along its way, and no longer toward the hand.
       if (burns && dir !== null) side.lerp(back, 0.85 * smooth(clamp(came / 0.9))).normalize();
       for (let k = 0; k < ACROSS; k++) {
-        const y = burns ? [-AHEAD, 0, broad * 0.6, broad * 1.2][k]! : mix(-0.75, 1.02, k / (ACROSS - 1));
+        const y = burns ? [-AHEAD, 0, broad * 0.6, broad * 1.2][k]! : mix(-0.75, Math.max(1.02, broad + 0.35), k / (ACROSS - 1)); // A wide slash needs more room, or it ends in a straight line.
         at.copy(edge).addScaledVector(side, y);
         place.setXYZ(i * ACROSS + k, at.x, Math.max(aboveYou(at.x, at.z) + 0.03, at.y), at.z); to.setXYZ(i * ACROSS + k, gone, y, broad);
       }

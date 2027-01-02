@@ -589,11 +589,14 @@ function reveal() {
 
 /** Minus and plus show more or less of the world. With the map open they are for that (ui/features/map.ts). */
 const ZOOMS: Record<string, number> = { Minus: 1.15, NumpadSubtract: 1.15, Equal: 1 / 1.15, NumpadAdd: 1 / 1.15 };
-/** The ground under the finger lies behind anything tall, such as a shrine. So a tap on one walks up to it, on the side where you are. */
+/** Whoever stays in one place and talks. A tap on the head of Ondalo meant the ground behind, so people walked past and stood hidden there. */
+const SITS: ReadonlySet<string> = new Set(['folk trader', 'folk cook', 'folk stump', 'folk mender', 'folk moth', 'folk heron']);
+/** The ground under the finger lies behind anything tall, such as a shrine or Ondalo. So a tap on one walks up to it, on the side where you are. */
 function toTapped(): boolean {
-  const on = hands.touch ? hover?.under(true) : null, thing = on?.key.startsWith('thing ') ? game.land.things.get(on.id) : undefined;
-  if (!thing || !adventuring || solidRadius(thing) <= 0) return false;
-  const { x, z } = game.position, far = Math.hypot(x - thing.x, z - thing.z) || 1, out = Math.max(0.8, solidRadius(thing) + PLAYER_RADIUS + 0.05);
+  const on = hands.touch ? hover?.under(true) : null, folk = on && SITS.has(on.key) ? on : undefined, thing = folk ?? (on?.key.startsWith('thing ') ? game.land.things.get(on.id) : undefined);
+  const wide = folk ? folk.wide + 0.5 : thing && 'kind' in thing ? solidRadius(thing) : 0;
+  if (!thing || !adventuring || wide <= 0) return false;
+  const { x, z } = game.position, far = Math.hypot(x - thing.x, z - thing.z) || 1, out = Math.max(0.8, wide + PLAYER_RADIUS + 0.05);
   if (far > out + 0.2) adventuring.walkTo({ x: thing.x + (x - thing.x) / far * out, z: thing.z + (z - thing.z) / far * out });
   return true;
 }

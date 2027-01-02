@@ -83,7 +83,7 @@ void main() {
   vec3 stands = aRoot.xyz + (rise > 0. ? vec3(0., (1. - tread.a)*rise/${n(COS)} + .03, 0.) : vec3(UPS.x, 0., UPS.z)*rise/${n(SIN * SIN)} + vec3(0., .03, 0.)) + stiff*(1. - tread.a)*FRONT; gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(stands, 1.)).z;
 }`, /* glsl */`in vec2 vUv; flat in float vShade; in vec3 vWorld; in float vShown; in float vUp; flat in vec4 vKindle; uniform sampler2D uPicture; ${land} ${KINDLE_GLSL}
 void main() {
-  if (vShade > .5) { vec2 p = vUv*2. - 1.; float a = atan(p.y, p.x), edge = length(p)*(1. + .05*sin(a*5. + vWorld.x) + .04*sin(a*9.)), dark = .42*(1. - smoothstep(.86, .97, edge))*vShown; if (dark < .02) discard; vec3 ground = vec3(.09, .27, .33); o = vec4(lit(ground, vWorld), dark); return; }
+  if (vShade > .5) { vec2 p = vUv*2. - 1.; float a = atan(p.y, p.x), edge = length(p)*(1. + .05*sin(a*5. + vWorld.x) + .04*sin(a*9.)), dark = .42*(1. - smoothstep(.78, .9, edge))*vShown; if (dark < .02) discard; vec3 ground = vec3(.09, .27, .33); o = vec4(lit(ground, vWorld), dark); return; }
   vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; vec3 leaf = c.rgb/c.a; o = vec4(kindled(lit(leaf, vWorld), leaf, vKindle, vUp, fract(sin(dot(floor(vUv*180.), vec2(12.99, 78.23)))*43758.5)), c.a*vShown); }`, { ...BARE, uTread: { value: tread.map }, uKindle: { value: tread.kindle.map }, uKindles: { value: kindles }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: null } }, { transparent: true }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -2.5;
     this.mesh.visible = false;
