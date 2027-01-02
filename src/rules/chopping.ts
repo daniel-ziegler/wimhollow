@@ -20,16 +20,16 @@ export interface WoodInfo {
   many: string; /** How hard it is, for the times of hardness.ts. */ tier: Tier;
   /** What everyone who helped gets, and how much more of its wood whoever cut it well. */ gives: Items; wood: ItemId; well: number;
   /** How much time it leaves for a good or perfect blow. */ eases: number;
-  /** How often something falls out of it. */ hides: number; /** A Treasure map shows it. */ prized?: true; /** How long it takes until it is back, in milliseconds. */ back: number;
+  /** How often something falls out of it. */ hides: number; /** How long it takes until it is back, in milliseconds. */ back: number;
 }
 export const WOODS: Readonly<Record<Wood, WoodInfo>> = {
   birch: { name: 'Tree', many: 'green trees', tier: 1, gives: { birch_wood: 3, branch: 5 }, wood: 'birch_wood', well: 1, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
   oak: { name: 'Purple tree', many: 'the purple trees', tier: 2, gives: { oak_wood: 3, branch: 4 }, wood: 'oak_wood', well: 1, eases: 1, hides: 1, back: 15 * 60_000 },
-  redwood: { name: 'Birch', many: 'the white birches', tier: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, eases: 0.85, hides: 1.5, prized: true, back: 20 * 60_000 },
+  redwood: { name: 'Birch', many: 'the white birches', tier: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, eases: 0.85, hides: 1.5, back: 20 * 60_000 },
   // Nothing here is luck: always the wood for tools, and the two finds that strong patches take.
-  golden: { name: 'Golden Tree', many: 'the Golden Trees', tier: 3, gives: { golden_wood: 3, golden_leaf: 1, blue_egg: 1 }, wood: 'golden_wood', well: 1, eases: 0.85, hides: 0, prized: true, back: 30 * 60_000 },
-  moon: { name: 'Moon Tree', many: 'the Moon Trees', tier: 4, gives: { moon_wood: 3, silver_acorn: 1, glow_mushroom: 1 }, wood: 'moon_wood', well: 1, eases: 0.85, hides: 0, prized: true, back: 30 * 60_000 },
-  ember: { name: 'Ember Pine', many: 'the Ember Pines', tier: 4, gives: { ember_wood: 3, glowing_heartwood: 1, ember_feather: 1 }, wood: 'ember_wood', well: 1, eases: 0.85, hides: 0, prized: true, back: 30 * 60_000 },
+  golden: { name: 'Golden Tree', many: 'the Golden Trees', tier: 3, gives: { golden_wood: 3, golden_leaf: 1, blue_egg: 1 }, wood: 'golden_wood', well: 1, eases: 0.85, hides: 0, back: 30 * 60_000 },
+  moon: { name: 'Moon Tree', many: 'the Moon Trees', tier: 4, gives: { moon_wood: 3, silver_acorn: 1, glow_mushroom: 1 }, wood: 'moon_wood', well: 1, eases: 0.85, hides: 0, back: 30 * 60_000 },
+  ember: { name: 'Ember Pine', many: 'the Ember Pines', tier: 4, gives: { ember_wood: 3, glowing_heartwood: 1, ember_feather: 1 }, wood: 'ember_wood', well: 1, eases: 0.85, hides: 0, back: 30 * 60_000 },
 };
 export const WOOD_IDS = Object.keys(WOODS) as Wood[];
 

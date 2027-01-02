@@ -21,13 +21,13 @@ import { round as tidy } from '../rules/numbers';
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
-/** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { /** Where they were until just now, to show them evenly. */ past?: Sample[]; /** Counts their blows, so that the picture knows when a new one begins. */ blow?: number; /** How far they are in it, in milliseconds, while it lasts. */ blown?: number; id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; /** They came out of a break of the connection this many milliseconds ago or less, so they glide to where they are. */ glides?: number; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How much is left of what is in that fist, from 0 to 1, or all of it. */ left?: number; /** How many waterings are in their pail. */ water?: number; /** Their sickle at its best, once a whetstone has given it another blade. */ sharp?: SickleId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
+/** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. blush: how red that is instead, only on you. ring: how red the ring at your feet is. */
+export interface Person { blush?: number; ring?: number; /** Where they were until just now, to show them evenly. */ past?: Sample[]; /** Counts their blows, so that the picture knows when a new one begins. */ blow?: number; /** How far they are in it, in milliseconds, while it lasts. */ blown?: number; id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; /** They came out of a break of the connection this many milliseconds ago or less, so they glide to where they are. */ glides?: number; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How much is left of what is in that fist, from 0 to 1, or all of it. */ left?: number; /** How many waterings are in their pail. */ water?: number; /** Their sickle at its best, once a whetstone has given it another blade. */ sharp?: SickleId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** In which color they dissolve, if not into light. */ goneTo?: number; /** How much of a blow this is, from 0 to 1. Only a blow may take a weapon into the ground. */ strikes?: number; /** How much of `turn` is the body turning around in a swing, in radians. */ spin?: number; /** How far the head looks ahead of the body as they turn around, in radians. */ seeks?: number; /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; /** How much their feet trail behind them in the air, from 0 to 1. */ flies?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** They hold what they carry in front of them with both hands, one on each side: how far ahead of their feet and how high, in the figure's own units, and how far it tips forward, in radians. much: 0 for arms that hang and 1 for hands on it. */ both?: { ahead: number; high: number; tip: number; much: number }; /** How far they step forward for as long as it lasts, in tiles. */ step?: number; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number; /** How much of them has dissolved, from 0 to 1. Whatever is left is one light blue shape. */ gone?: number }
+export interface Pose { /** Both feet stay on the ground as they are, however the body turns (mining/footing.ts). turn: which way they point, much: how far they are set up like that, from 0 to 1. steps: how far they are in a step closer, one foot after the other. x, z: how far the body is from between them, in tiles of the world. */ planted?: { turn: number; much: number; steps: number; x: number; z: number }; /** In which color they dissolve, if not into light. */ goneTo?: number; /** How much of a blow this is, from 0 to 1. Only a blow may take a weapon into the ground. */ strikes?: number; /** How much of `turn` is the body turning around in a swing, in radians. */ spin?: number; /** How much their eyes stay in one place while they spin, 1 if left out. A fast, heavy spin takes the head along. */ spots?: number; /** How far the head looks ahead of the body as they turn around, in radians. */ seeks?: number; /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; /** How much their feet trail behind them in the air, from 0 to 1. */ flies?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** They hold what they carry in front of them with both hands, one on each side: how far ahead of their feet and how high, in the figure's own units, and how far it tips forward, in radians. much: 0 for arms that hang and 1 for hands on it. */ both?: { ahead: number; high: number; tip: number; much: number }; /** How far they step forward for as long as it lasts, in tiles. */ step?: number; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number; /** How much of them has dissolved, from 0 to 1. Whatever is left is one light blue shape. */ gone?: number }
 export interface Arm { up: number; out: number }
 /** What the ways of moving on trial add to a pose (view/moves/). side: tipped to the side. x, z: how far the body is beside and ahead of the feet. give: how far it is pressed together, or stretched below 0. head: turned, leaning and tipped on top of the body.
  * free: where the other arm points, as for a blade, and how much it does. feet: the left and the right one, from where they usually stand: beside, up, ahead and turned. Lengths are in the figure's own units. */
@@ -222,6 +222,8 @@ export class Game {
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, story: number, ack: number) {
+    const { landed } = this;
+    if (landed) { if (ack > landed.seq) this.landed = null; else if (Math.hypot(x - landed.x, z - landed.z) > 0.05) { landed.late = [x, z, story]; return; } else landed.late = null; }
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
     this.body.x = x; this.body.z = z; this.body.story = story;
@@ -231,13 +233,14 @@ export class Game {
     if (gap < 1e-4) return;
     this.corrections++;
     this.before.x -= dx; this.before.z -= dz;
-    if (gap < 2) { this.slip.x += dx; this.slip.z += dz; } else this.slip = { x: 0, z: 0, vx: 0, vz: 0 };
+    if (gap < (performance.now() < this.thrown ? CATCH_UP.most : 2)) { this.slip.x += dx; this.slip.z += dz; } else this.slip = { x: 0, z: 0, vx: 0, vz: 0 };
   }
 
   /** Call once per drawn frame. steer is asked for a direction once per step. */
   advance(now: number, elapsedMs: number, steer: () => Move | null) {
     const me = this.me;
     if (!me) return;
+    if (this.landed && now > this.landed.until) { const { late, seq } = this.landed; this.landed = null; if (late) this.correct(...late, seq); }
     this.spare = Math.min(this.spare + elapsedMs, STEP_MS * 5);
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
@@ -261,9 +264,9 @@ export class Game {
     }
     const aims = this.face !== null;
     if (aims !== this.aimed) { this.aimed = aims; this.settling = 1; }
-    const share = this.spare / STEP_MS, seconds = elapsedMs / 1000, fade = Math.exp(-SLIPS * seconds), { slip } = this;
+    const share = this.spare / STEP_MS, seconds = elapsedMs / 1000, slips = now < this.thrown ? THROWN.slips : SLIPS, fade = Math.exp(-slips * seconds), { slip } = this;
     // It sets off gently too. A blow that throws you comes as one correction in each step, and with a fade that is fastest at once you went in twenty jerks a second.
-    for (const [at, v] of [['x', 'vx'], ['z', 'vz']] as const) { const push = slip[v] + SLIPS * slip[at]; slip[at] = (slip[at] + push * seconds) * fade; slip[v] = (slip[v] - SLIPS * push * seconds) * fade; }
+    for (const [at, v] of [['x', 'vx'], ['z', 'vz']] as const) { const push = slip[v] + slips * slip[at]; slip[at] = (slip[at] + push * seconds) * fade; slip[v] = (slip[v] - slips * push * seconds) * fade; }
     this.aboard = Math.max(0, this.aboard - 1);
     if (!this.aboard) me.shown = {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
@@ -293,6 +296,18 @@ export class Game {
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. Call it for every picture. */
   carry(at: Body) { this.aboard = 2; this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0, vx: 0, vz: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
 
+  /** Whatever carried you set you down here, and the server hears of it just now. Until it has, it still says where you were on the way, and whoever believed that would be thrown back there and forward again. late: the last of that, in case it was right. */
+  landed: { x: number; z: number; seq: number; until: number; late: readonly [x: number, z: number, story: number] | null } | null = null;
+  /** Until when you are on your way through the air after a fall at a gallop. The rules had you a few tiles back, and you tumble there instead of being there at once. */
+  private thrown = 0;
+  throwOff(now: number) { this.thrown = now + THROWN.lasts; }
+  /** You are on your own feet again from this picture on. */
+  setDown(x: number, z: number, now: number) {
+    this.aboard = 0; this.body = { ...this.body, x, z }; this.before = { ...this.body }; this.slip = { x: 0, z: 0, vx: 0, vz: 0 }; if (this.me) this.me.shown = { ...this.me.shown, x, z };
+    // The next step begins with the next picture, so that nobody stops in between.
+    this.spare = STEP_MS - 1; this.landed = { x, z, seq: this.seq, until: now + LATE_NEWS, late: null };
+  }
+
   /** You are there from this moment on, and the server hears of it with your steps. Ask the feature that allows it first (`mayJump` in rules/adventure.ts). */
   jump(to: { x: number; z: number; story: number }) {
     const move: Move = { dx: 0, dz: 0, to: [fine(to.x), fine(to.z), to.story] };
@@ -317,6 +332,10 @@ export class Game {
   }
 }
 
+/** For so long after something set you down, what the server says may still be from before, in milliseconds. */
+const LATE_NEWS = 1500;
+/** How long a fall off a mount lasts, in milliseconds, and how firmly it ends where the rules have you. */
+const THROWN = { lasts: 900, slips: 9 };
 /** How firmly you go where the server has you: most of the way in about 2 / SLIPS seconds. */
 const SLIPS = 22;
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */

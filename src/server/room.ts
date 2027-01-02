@@ -212,7 +212,7 @@ export class Room {
         break;
       case 'leave':
         // Saved first, so that the answer is true.
-        this.drop(guest);
+        this.drop(guest, undefined, '', message.back);
         this.send(guest, { t: 'safe' });
         break;
     }
@@ -279,7 +279,7 @@ export class Room {
     guest.savedAt = spotOf(guest.player);
   }
 
-  private drop(guest: Guest, code?: number, reason = '') {
+  private drop(guest: Guest, code?: number, reason = '', away = false) {
     if (!this.guests.delete(guest)) return;
     this.enter();
     if (code !== undefined) try { guest.connection.close(code, reason); } catch { /* already closed */ }
@@ -291,7 +291,7 @@ export class Room {
     // After that, because whoever goes while they are down is put where they would have woken up.
     guest.unsaved = true;
     this.savePlace(guest);
-    this.sendAll({ t: 'left', id: player.id });
+    this.sendAll({ t: 'left', id: player.id, ...(away && { away: true as const }) });
   }
 
   private send(guest: Guest, message: ServerMessage) { this.sendText(guest, JSON.stringify(message)); }

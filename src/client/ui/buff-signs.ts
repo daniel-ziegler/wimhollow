@@ -12,6 +12,8 @@ const SPARK = (x: number, y: number, r: number) => `M${x} ${y - r}C${x + r * 0.2
 const SIGNS: Record<BuffId | 'heals', string> = {
   // Health that comes back: a cross. More of all healing: a leaf with a cross.
   heals: shape('M18 6h12v12h12v12H30v12H18V30H6V18h12Z', '#8fd86a') + line('M22 11h4', '#e6fbd0'),
+  // A green heart that beats: health comes back by itself.
+  rests: shape(HEART, '#8fd86a') + line('M11 24h7l4-8 5 14 4-6h6', '#fff8e4', 3.6),
   mends: shape('M41 6C20 5 7 14 7 28c0 8 5 13 12 13C33 41 42 28 41 6Z', '#7fcf6a') + line('M9 42c5-10 11-17 19-22', INK, 3) + shape('M28 24h5v5h5v5h-5v5h-5v-5h-5v-5h5Z', '#fff8e4', 'transform="translate(-2 2)"'),
   // An eye with a spark in it.
   shows: shape('M3 24C10 12 17 8 24 8s14 4 21 16C38 36 31 40 24 40S10 36 3 24Z', '#fff8e4') + `<circle cx="24" cy="24" r="10.500" fill="#4bb6a6" stroke="${INK}" stroke-width="3"/><path d="${SPARK(24, 24, 7.5)}" fill="#ffe27a"/>`,
@@ -63,6 +65,6 @@ export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria
 
 /** What a buff is called, in two words at most. */
 export const BUFF_NAMES: Record<BuffId | 'heals', string> = {
-  heals: 'Healing', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More health', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
+  heals: 'Healing', rests: 'Quick recovery', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More health', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
   flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', strikes: 'Strength', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee', bounty: 'Harvest moon', leaps: 'Double dash', shell: 'Nutshell', magpie: 'Magpie', lures: 'Tasty smell', whirls: 'Whirly hits', softens: 'Soft wool',
 };

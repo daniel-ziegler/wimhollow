@@ -12,6 +12,10 @@ const all = new WeakMap<Game, PicksNews>(), hears = new Set<() => void>();
 export const onPicks = (hear: () => void) => { hears.add(hear); };
 export function hearPicks(game: Game, news: PicksNews) { all.set(game, news); for (const hear of hears) hear(); }
 export const picksNow = (game: Game): PicksNews | null => all.get(game) ?? null;
+/** Patches that you have just taken here yourself, and so have seen: neither they nor their recipe need a card of their own. */
+const taken = new Set<ItemId>();
+export const takes = (patch: ItemId) => { taken.add(patch); };
+export const shownByPick = (item: ItemId | undefined) => item !== undefined && taken.has(item);
 const isLeft = (game: Game, patch: ItemId) => !all.get(game)?.took.includes(patch) && !game.bag[patch] && !(isRecipeId(patch) && game.recipes.has(patch));
 /** What is left to pick, row by row: what you can have now, and dimmed what the next level adds. */
 export function rowsNow(game: Game): { name: string; of: readonly Pick[] }[] {
@@ -31,7 +35,7 @@ export function leftToDo(game: Game): string {
 }
 export function pickGoals(game: Game): Goal[] {
   const news = all.get(game);
-  if (!news) return [];
+  if (!news || news.waits) return [];
   const { pick, earned } = news, { have, needs, ready, top } = towardLevel(game);
   if (pick) return [{ text: `${top ? 'Solve' : 'Level up or solve'} a puzzle for your ${ITEMS[pick].name}`, names: { [ITEMS[pick].name]: pick }, ...(!ready && !top && { count: `${have}/${needs}` }), done: false, id: `pick-${pick}`, aside: true, reached: () => all.get(game)?.took.includes(pick) === true, places: () => [] }];
   if (!canPick(game)) return [];

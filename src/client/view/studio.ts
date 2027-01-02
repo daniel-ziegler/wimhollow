@@ -1,7 +1,9 @@
 // Draws people on a screen instead of in the world: always in daylight, from where the game's camera is, on a clear background.
 import * as THREE from 'three';
 import type { OutfitId } from '../../rules/features/outfits';
+import type { ItemId } from '../../rules/items';
 import type { Person } from '../game';
+import { STRONG } from '../speed';
 import { INK_VALUES } from './ink';
 import { PeopleView } from './people';
 import { LIGHT } from './palette';
@@ -9,6 +11,8 @@ import { finish } from './wear';
 
 /** null is the player's own clothes. */
 export type Clothes = OutfitId | null;
+/** A name for someone who is drawn with things in their hands, see `arm`. */
+export type Posed = `as-${string}`;
 /** Whoever is drawn. */
 export type Model = Pick<Person, 'look' | 'outfit'>;
 const FROM = new THREE.Vector3(1, 0.72, 1).normalize(), AHEAD = Math.PI / 4, APART = 20;
@@ -22,7 +26,7 @@ export class Studio {
   private readonly line = { value: 0.01 };
   private readonly view: PeopleView;
   private readonly people = new Map<number, Person>();
-  private readonly ids = new Map<Clothes, number>();
+  private readonly ids = new Map<Clothes | Posed, number>();
 
   constructor() {
     const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1), color = (c: readonly number[]) => ({ value: new THREE.Vector3(...c as [number, number, number]) });
@@ -49,8 +53,21 @@ export class Studio {
     }
     this.view.update(this.people, 0, seconds, this.camera, 1, 1);
   }
+  /** The same for you as you are, each time with other things in hand. */
+  arm({ look, outfit }: Model, wears: Clothes, all: ReadonlyMap<Posed, { turn: number; holds: ItemId | null; /** How far to the right in the picture, in tiles, so that something long fits. */ aside: number }>, seconds: number) {
+    if (wears) finish(wears);
+    for (const [name, { turn, holds, aside }] of all) {
+      let id = this.ids.get(name);
+      if (!id) this.ids.set(name, id = this.ids.size + 1);
+      let person = this.people.get(id);
+      if (!person) this.people.set(id, person = { id, name: '', look, wears, samples: [], shown: { x: id * APART, z: 0, facing: 0 }, walking: false, pose: null, hand: null, holds, drawn: 1, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 });
+      if (outfit) person.outfit = outfit; else delete person.outfit;
+      Object.assign(person, { look, wears, holds, name: outfit ? '' : `cloak ${look}`, shown: { x: id * APART + aside * Math.SQRT1_2, z: -aside * Math.SQRT1_2, facing: AHEAD + turn } });
+    }
+    this.view.update(this.people, 0, seconds, this.camera, 1, 1);
+  }
   /** Draws one of those who were posed onto a canvas, as big as the page shows it. */
-  draw(wears: Clothes, onto: HTMLCanvasElement, w = onto.clientWidth, h = onto.clientHeight, least = TALL) {
+  draw(wears: Clothes | Posed, onto: HTMLCanvasElement, w = onto.clientWidth, h = onto.clientHeight, least = TALL) {
     if (!w || !h) return;
     const tall = Math.max(least, 1.35 * h / w);
     this.take(wears, onto, w, h, tall, FEET * tall / Math.sqrt(1 - FROM.y ** 2) - (TALL - least) * 0.1, FROM);
@@ -61,10 +78,10 @@ export class Studio {
     this.pose(model, new Map([[wears, turn]]), 0.5);
     this.take(wears, onto, onto.clientWidth, onto.clientHeight, tall, middle, new THREE.Vector3(1, down, 1).normalize());
   }
-  private take(wears: Clothes, onto: HTMLCanvasElement, w: number, h: number, tall: number, middle: number, from: THREE.Vector3) {
+  private take(wears: Clothes | Posed, onto: HTMLCanvasElement, w: number, h: number, tall: number, middle: number, from: THREE.Vector3) {
     const id = this.ids.get(wears), dpr = Math.min(2, devicePixelRatio), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (!id || !W || !H) return;
-    const { camera } = this, r = this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const { camera } = this, r = this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, ...STRONG });
     const size = r.getSize(new THREE.Vector2());
     if (size.x < W || size.y < H) r.setSize(Math.max(size.x, W), Math.max(size.y, H), false);
     const all = r.getSize(size);

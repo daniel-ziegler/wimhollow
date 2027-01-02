@@ -1,11 +1,12 @@
-// The Moonwood Harp in the world: its notes, which bounce from one to the next with a tail behind them, smaller ones that hop off where they do, small ones around everybody who feels a song, a sign over whoever goes on to another song, and the lines of music that swirl out with the right click after Shift.
+// The Moonwood Harp in the world: its light, which builds up in the strings until they let go of a note, its notes, which bounce from one to the next with a tail behind them, small ones around everybody who feels a song, a sign over whoever goes on to another song, and the lines of music that swirl out with the right click after Shift.
 // Each song has its own note and color (client/songs.ts), so everybody sees which one is played. An element in the harp colors the tail. The rules are in rules/features/harp.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
+import { moveIn, WEAPONS } from '../../../rules/features/combat';
 import type { HarpNews } from '../../../rules/features/harp';
 import { clamp, smooth } from '../../../rules/numbers';
 import { SONG, SONGS } from '../../../rules/songs';
-import { fightOf } from '../../fight';
+import { fightOf, msOf } from '../../fight';
 import type { Game } from '../../game';
 import { fourOf } from '../../makings/mix';
 import { DREAM_TIME } from '../ink';
@@ -15,9 +16,11 @@ import { Ribbon } from '../../pack/vine';
 import { feelsNow, playsNow, SONG_LOOKS, whoFeels } from '../../songs';
 import { tuned } from '../../tune';
 import { onBlade } from '../people';
+import type { Pose } from '../../game';
 import type { FeatureView, Scene } from './scene';
 
-const LOOKS = tuned('moonwood_lantern', 'Notes that bounce', { size: 0.86, tail: 260, wide: 0.075, high: 0.42, bends: 0.16, around: 0.36, chips: 2, halo: 1.5 }, { size: ['Size of a note, tiles', 0.1, 1.5], tail: ['How long its tail is, ms', 40, 500], wide: ['Width of its tail', 0.02, 0.4], high: ['How high it bounces between two', 0, 2.5], bends: ['How far it swings to the side', 0, 1.5], around: ['Notes around whoever feels a song', 0, 0.8], chips: ['Small notes that hop off where one bounces', 0, 8], halo: ['Light around the harp in a hand', 0, 3] });
+const LOOKS = tuned('moonwood_lantern', 'Notes that bounce', { size: 0.86, tail: 420, wide: 0.06, high: 0.16, bends: 0.05, around: 0.36, halo: 1.5, shine: 1 }, { size: ['Size of a note, tiles', 0.1, 1.5], tail: ['How long its tail is, ms', 40, 500], wide: ['Width of its tail', 0.02, 0.4], high: ['How high it bounces between two', 0, 2.5], bends: ['How far it swings to the side', 0, 1.5], around: ['Notes around whoever feels a song', 0, 0.8], halo: ['Light around the harp in a hand', 0, 3], shine: ['How bright the strings and the wood get', 0, 2] });
+const WALKS = tuned('moonwood_lantern', 'Walking', { walks: WEAPONS.moonwood_lantern.walks }, { walks: ['Walking speed while you play', 0, 1] }, () => { Object.assign(WEAPONS.moonwood_lantern, { walks: WALKS.walks }); });
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 type Three = readonly [string, string, string];
 const tailOf = (song: number, e: Element | null): Three => { if (!e) { const { color, pale } = SONG_LOOKS[song]!; return [color, pale, '#ffffff']; } const [deep, middle, , core] = fourOf(e); return [hex(deep), hex(middle), hex(core)]; };
@@ -36,21 +39,31 @@ function stamp(pen: CanvasRenderingContext2D, song: number, x: number, y: number
   pen.save(); pen.translate(x, y); pen.scale(size / 48, size / 48); if (shape !== 'note') { pen.translate(24, 24); pen.rotate(tilt * Math.PI / 180); pen.translate(-24, -24); } pen.lineJoin = 'round';
   pen.fillStyle = pen.strokeStyle = color; pen.lineWidth = 3;
   for (const [far, tone, times] of [[size * 0.3, deep, 1], [size * 0.2, color, 2], [size * 0.07, pale, 1]] as const) { pen.shadowBlur = far; pen.shadowColor = tone; for (let i = 0; i < times; i++) pen.fill(path, 'evenodd'); }
-  pen.shadowBlur = 0; pen.stroke(path); const g = pen.createLinearGradient(0, 4, 0, 44); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, pale); g.addColorStop(1, color); pen.fillStyle = g; pen.fill(path, 'evenodd'); pen.restore();
+  pen.shadowBlur = 0; const g = pen.createLinearGradient(0, 4, 0, 44); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, pale); g.addColorStop(1, color);
+  // A sign has to be read. A note is more like mist with light in it: what was filled for its glow is taken out again, and only part of it comes back, a little less toward the bottom.
+  if (shape === 'note') { pen.globalCompositeOperation = 'destination-out'; pen.globalAlpha = 0.7; pen.fillStyle = '#000'; pen.fill(path, 'evenodd'); pen.globalCompositeOperation = 'source-over'; const mist = pen.createLinearGradient(0, 2, 0, 46); mist.addColorStop(0, '#ffffffff'); mist.addColorStop(0.5, `${pale}e0`); mist.addColorStop(1, `${pale}b0`); pen.globalAlpha = 1; pen.shadowBlur = size * 0.05; pen.shadowColor = pale; pen.fillStyle = mist; pen.fill(path, 'evenodd'); }
+  else { pen.stroke(path); pen.fillStyle = g; pen.fill(path, 'evenodd'); }
+  pen.restore();
 }
 const noteMap = (song: number) => canvasOf(192, 192, pen => stamp(pen, song, 48, 48, 96));
 /** What the song does to whoever it comes to, see `sign` and `broken` in client/songs.ts. */
 const worksMap = (song: number, broken: boolean) => canvasOf(192, 192, pen => stamp(pen, song, 48, 48, 96, broken ? 'broken' : 'sign'));
-/** What the song does and what it is called, over whoever changes to it. */
+/** What the song does and what it is called, over you as you change to it. Over a friend it shows without the name: with two or three harps those words lay over the fight all the time. */
 const signMap = (song: number) => canvasOf(420, 210, pen => {
   stamp(pen, song, 150, 6, 116, 'sign'); pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round'; pen.font = `700 48px Fredoka, ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
   pen.shadowColor = SONG_LOOKS[song]!.deep; pen.shadowBlur = 16; pen.lineWidth = 5; pen.strokeStyle = SONG_LOOKS[song]!.deep; for (let i = 0; i < 3; i++) pen.strokeText(SONGS[song]!.name, 210, 168); pen.shadowBlur = 0; pen.fillStyle = '#fff'; pen.fillText(SONGS[song]!.name, 210, 168);
 });
 
 type V = THREE.Vector3;
-interface Fly { by: number; song: number; ribbon: Ribbon; sprite: THREE.Sprite; from: V; to: V; who: number | null; foe: number | null; at: number; ms: number; side: number; was: { at: number; p: V }[]; ended: number; sizes: number }
-/** A small one that hops off where a note bounces, on along its way. */
-interface Chip { sprite: THREE.Sprite; from: V; way: number; speed: number; up: number; turn: number; at: number; by: number }
+interface Fly { by: number; song: number; ribbon: Ribbon; sprite: THREE.Sprite; from: V; to: V; who: number | null; foe: number | null; at: number; ms: number; side: number; was: { at: number; p: V }[]; ended: number; sizes: number; /** When the strings let go of it. */ left: number }
+/** The light in a harp: its strings, and its wood, which glows wider and fainter. Each runs through a few places on it, as in gear/harp.ts: to the side and along. */
+interface Shine { song: number; lines: Ribbon[] }
+const STRINGS: readonly (readonly [side: number, along: number])[][] = [[[0.08, 0.44], [0.08, 1.11]], [[0.16, 0.54], [0.16, 1.09]], [[0.24, 0.65], [0.24, 1]], [[0.32, 0.77], [0.32, 0.96]]];
+const FRAME: readonly (readonly [side: number, along: number])[][] = [[[0, 0.1], [-0.045, 0.6], [-0.03, 0.95], [0.02, 1.12], [0.13, 1.14], [0.24, 1.02], [0.36, 0.97], [0.49, 1.06]], [[-0.01, 0.3], [0.16, 0.5], [0.33, 0.76], [0.49, 1.06]]];
+/** After a note has left, the light goes out of the harp again in so many milliseconds. */
+const FADES = 320;
+/** A plucked string of light that goes after a note as it leaves, bowed forward in the middle. */
+interface Pluck { ribbon: Ribbon; from: V; way: number; wide: number; far: number; at: number; by: number }
 /** What the song does, as it jumps out of somebody it came to: up from a friend, and broken and down again from an enemy. */
 interface Works { sprite: THREE.Sprite; who: number | null; foe: number | null; x: number; z: number; side: number; big: boolean; at: number; by: number }
 /** Lines of music that swirl out from somebody, with notes on them: three arms of light with open ends, never a closed ring. */
@@ -84,14 +97,40 @@ function live(game: Game): Scene {
   /** Those around people, taken again for each picture. */
   const small: THREE.Sprite[] = [];
   /** The light around each harp that somebody holds, in the color of their song. */
-  const halos = new Map<number, THREE.Sprite>();
+  const halos = new Map<number, THREE.Sprite>(), shines = new Map<number, Shine>();
   let halo: THREE.Texture | null = null;
-  let signs: { sprite: THREE.Sprite; at: number; who: number }[] = [], swirls: Swirl[] = [], chips: Chip[] = [], works: Works[] = [];
+  let signs: { sprite: THREE.Sprite; at: number; who: number; named: boolean }[] = [], swirls: Swirl[] = [], plucks: Pluck[] = [], works: Works[] = [];
   /** What each played last. */
   const last = new Map<number, number>();
   const spriteOf = (map: THREE.Texture, order: number) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); s.renderOrder = order; group.add(s); return s; };
   const away = (s: THREE.Sprite) => { group.remove(s); s.material.dispose(); };
   const drop = (id: number, f: Fly) => { group.remove(f.ribbon.mesh); f.ribbon.dispose(); away(f.sprite); flies.delete(id); };
+  const gone = (r: Ribbon) => { group.remove(r.mesh); r.dispose(); };
+  /** How much light is in somebody's harp, from 0 to 1, and how long ago the strings let go, in milliseconds. It gathers until a hand crosses them. */
+  const builds = (who: number, now: number) => {
+    const s = fight.swings.get(who); if (!s || s.weapon !== 'moonwood_lantern') return { light: 0, since: Infinity, big: false };
+    const ms = msOf(s, now), { contact } = moveIn(s.weapon, s.move), big = s.move > 1, top = big ? 1 : 0.8;
+    return ms < contact ? { light: top * smooth(clamp(ms / contact)) ** 1.4, since: Infinity, big } : { light: top * (1 - smooth(clamp((ms - contact) / FADES))), since: ms - contact, big };
+  };
+  const ORIGIN = new THREE.Vector3(), UP = new THREE.Vector3(), SIDE = new THREE.Vector3();
+  const shine = (p: { id: number; shown: { x: number; z: number; facing: number }; pose: Pose }, song: number, now: number, ready: boolean) => {
+    const { light, since, big } = builds(p.id, now), much = Math.max(light, ready ? 0.45 + 0.1 * Math.sin(now / 160) : 0) * LOOKS.shine;
+    let own = shines.get(p.id); if (own && own.song !== song) { for (const r of own.lines) gone(r); own = undefined; }
+    if (!own) { const { color, pale } = SONG_LOOKS[song]!; own = { song, lines: [...STRINGS, ...FRAME].map((_, i) => { const r = new Ribbon(i < STRINGS.length ? [color, pale, '#ffffff'] : [color, color, pale], 9, 14); group.add(r.mesh); return r; }) }; shines.set(p.id, own); }
+    onBlade(p.shown, p.pose, 0, ORIGIN); onBlade(p.shown, p.pose, 1, UP).sub(ORIGIN); onBlade(p.shown, p.pose, 0, SIDE, 1).sub(ORIGIN);
+    // The strings swing after the hand has crossed them, one after the other.
+    for (const [i, way] of [...STRINGS, ...FRAME].entries()) {
+      const r = own.lines[i]!, string = i < STRINGS.length, last = way.length - 1, late = since - i * 18, swings = string && late > 0 && late < FADES * 1.4 ? (big ? 0.085 : 0.06) * (1 - late / (FADES * 1.4)) * Math.sin(late / 13) : 0;
+      if (much < 0.02) { r.mesh.visible = false; continue; }
+      r.show(t => { const k = Math.min(last - 1e-6, t * last), n = Math.floor(k), a = way[n]!, b = way[n + 1]!, f = k - n; return ORIGIN.clone().addScaledVector(SIDE, a[0] + (b[0] - a[0]) * f + swings * Math.sin(Math.PI * t)).addScaledVector(UP, a[1] + (b[1] - a[1]) * f); }, 0, 1, t => string ? 0.018 + 0.03 * much : (0.05 + 0.07 * much) * (0.55 + 0.45 * Math.sin(Math.PI * t)), EYE);
+      r.mesh.material.opacity = share() * clamp(string ? 0.25 + much : much * 0.5);
+    }
+  };
+  /** The strings let go of a note: one bowed line of light goes after it, wider for the big one. Only one, so that nobody takes them for more notes. */
+  const pluck = (song: number, from: V, way: number, big: boolean, by: number) => {
+    const { color, pale } = SONG_LOOKS[song]!;
+    const ribbon = new Ribbon([color, pale, '#ffffff'], 9, 16); ribbon.mesh.visible = false; group.add(ribbon.mesh); plucks.push({ ribbon, from: from.clone(), way, wide: big ? 0.66 : 0.46, far: big ? 1.5 : 1.05, at: performance.now(), by });
+  };
   const flat = new THREE.PlaneGeometry(2, 2);
   const swirl = (song: number, x: number, z: number, far: number, ms: number, many: number, by: number) => {
     const mesh = new THREE.Mesh(flat, swirlPaint(song)); mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, STAFF.high, z); mesh.renderOrder = 7; mesh.frustumCulled = false; group.add(mesh);
@@ -123,7 +162,7 @@ function live(game: Game): Scene {
   const bounce = (f: Fly, now: number) => { const ms = now - f.at, q = clamp(ms / f.ms); return 0.9 + 0.13 * Math.sin(Math.PI * Math.min(1, 0.12 + q)) + 0.05 * Math.max(0, 1 - ms / 60); };
   return {
     group,
-    welcome() { for (const s of halos.values()) away(s); halos.clear(); for (const [id, f] of [...flies]) drop(id, f); for (const s of signs) away(s.sprite); for (const w of works) away(w.sprite); works = []; jumped.clear(); for (const c of chips) away(c.sprite); for (const w of swirls) endSwirl(w); for (const s of small.splice(0)) away(s); signs = []; swirls = []; chips = []; last.clear(); },
+    welcome() { for (const s of halos.values()) away(s); halos.clear(); for (const s of shines.values()) s.lines.forEach(gone); shines.clear(); for (const [id, f] of [...flies]) drop(id, f); for (const s of signs) away(s.sprite); for (const w of works) away(w.sprite); works = []; jumped.clear(); for (const c of plucks) gone(c.ribbon); for (const w of swirls) endSwirl(w); for (const s of small.splice(0)) away(s); signs = []; swirls = []; plucks = []; last.clear(); },
     news(news) {
       const m = news as HarpNews, now = performance.now();
       if (m.t === 'hops') {
@@ -131,15 +170,15 @@ function live(game: Game): Scene {
         let f = flies.get(m.id);
         if (!f) {
           const ribbon = new Ribbon(tailOf(song, m.element)), sprite = spriteOf(mapOf(song), 10), from = harp(m.by, m.x, m.z);
-          ribbon.mesh.visible = false; ribbon.mesh.material.opacity = 0.6; group.add(ribbon.mesh);
-          flies.set(m.id, f = { by: m.by, song, ribbon, sprite, from, to: new THREE.Vector3(m.x, 0.65, m.z), who: null, foe: null, at: now, ms: m.ms, side: 1, was: [], ended: 0, sizes: m.nth === 2 ? 1.3 : 1 });
+          ribbon.mesh.visible = false; ribbon.mesh.material.opacity = 0.42; group.add(ribbon.mesh);
+          flies.set(m.id, f = { by: m.by, song, ribbon, sprite, from, to: new THREE.Vector3(m.x, 0.65, m.z), who: null, foe: null, at: now, ms: m.ms, side: 1, was: [], ended: 0, sizes: m.nth === 2 ? 1.3 : 1, left: now });
+          pluck(song, from, Math.atan2(m.x - from.x, m.z - from.z), m.nth === 2, m.by);
         } else {
           f.from = place(f, now);
           if (f.who !== null || f.foe !== null) jumps(f.song, f.who, f.foe, f.by);
           // Only the big note of the third stroke sends out lines of music. With something for each, there was always a circle under everybody's feet.
-          const big = f.sizes > 1, many = Math.round(LOOKS.chips * (big ? 1.7 : 1)), way = Math.atan2(m.x - f.from.x, m.z - f.from.z);
+          const big = f.sizes > 1;
           if (big) swirl(f.song, f.from.x, f.from.z, 1.15, 380, 0, f.by);
-          for (let i = 0; i < many; i++) chips.push({ sprite: spriteOf(mapOf(f.song), 9), from: f.from.clone(), way: way + ((i + 0.5) / many - 0.5) * 2.6 + (Math.random() - 0.5) * 0.4, speed: 1.9 + Math.random() * 1.1, up: 2.6 + Math.random() * 1.2, turn: (Math.random() - 0.5) * 1.6, at: now, by: m.by });
         }
         Object.assign(f, { who: m.who, foe: m.foe, at: now, ms: m.ms, side: m.hop % 2 ? -1 : 1 }); f.to.set(m.x, 0.65, m.z);
         fight.note({ t: 'hop', by: m.by, x: f.from.x, z: f.from.z, song: f.song, n: m.nth, hop: m.hop });
@@ -152,7 +191,7 @@ function live(game: Game): Scene {
         const had = last.get(m.who), at = game.people.get(m.who)?.shown; last.set(m.who, m.song);
         if ((had ?? 0) === m.song || (had === undefined && m.who !== game.you) || !at) return;
         for (const s of signs) if (s.who === m.who) s.at = -Infinity;
-        const sprite = spriteOf(names[m.song] ??= signMap(m.song), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who });
+        const named = m.who === game.you || !legible.you, sprite = named ? spriteOf(names[m.song] ??= signMap(m.song), 40) : spriteOf(worksOf(m.song, false), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who, named });
         swirl(m.song, at.x, at.z, 1.7, 560, 0, m.who);
         fight.note({ t: 'song', by: m.who, x: at.x, z: at.z, song: m.song, n: 0 });
       } else if (m.t === 'chorus') {
@@ -164,12 +203,13 @@ function live(game: Game): Scene {
       // In a fight notes don't cover you: those in front of you are faint, and a friend's gets so as it comes to you.
       const clear = legible.you && inFight();
       DREAM_TIME.value = now / 1000 % 1000;
-      for (const [who, s] of [...halos]) if (game.people.get(who)?.holds !== 'moonwood_lantern') { away(s); halos.delete(who); }
+      for (const [who, s] of [...halos]) if (game.people.get(who)?.holds !== 'moonwood_lantern') { away(s); halos.delete(who); shines.get(who)?.lines.forEach(gone); shines.delete(who); }
       for (const p of game.people.values()) {
         if (p.holds !== 'moonwood_lantern' || !p.pose) continue;
         let s = halos.get(p.id); if (!s) { s = spriteOf(halo ??= canvasOf(64, 64, pen => { const g = pen.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(0.4, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); pen.fillStyle = g; pen.fillRect(0, 0, 64, 64); }), 8); s.material.blending = THREE.AdditiveBlending; halos.set(p.id, s); }
         hush(p.id !== game.you);
-        const { ready, song } = playsNow(game, p.id); s.position.copy(harp(p.id, p.shown.x, p.shown.z)); s.material.color.set(SONG_LOOKS[song]!.color); s.scale.setScalar(LOOKS.halo * (ready ? 1.35 : 1) * (1 + 0.07 * Math.sin(now / 420))); s.material.opacity = share() * (ready ? 0.75 : 0.42);
+        const { ready, song } = playsNow(game, p.id); s.position.copy(harp(p.id, p.shown.x, p.shown.z)); s.material.color.set(SONG_LOOKS[song]!.color); const { light } = builds(p.id, now); s.scale.setScalar(LOOKS.halo * ((ready ? 1.35 : 1) + 0.55 * light) * (1 + 0.07 * Math.sin(now / 420))); s.material.opacity = share() * Math.min(1, (ready ? 0.75 : 0.36) + 0.6 * light);
+        shine({ id: p.id, shown: p.shown, pose: p.pose }, song, now, ready);
       }
       hush(false);
       for (const [id, f] of [...flies]) {
@@ -177,14 +217,17 @@ function live(game: Game): Scene {
         if (gone >= 1) { drop(id, f); continue; }
         hush(f.by !== game.you && f.who !== game.you);
         const p = place(f, now); f.was.push({ at: now, p }); while (f.was.length > 2 && now - f.was[1]!.at > LOOKS.tail) f.was.shift();
-        const { was } = f, end = was.length - 1, tall = bounce(f, now), size = ROOM * LOOKS.size * f.sizes * (1 - gone) * (1 + 0.06 * Math.sin(now / 45 + id));
+        const { was } = f, end = was.length - 1, tall = bounce(f, now), born = clamp((now - f.left) / 110), size = ROOM * LOOKS.size * f.sizes * (0.45 + 0.55 * born + 0.35 * Math.sin(Math.PI * born)) * (1 + 0.35 * gone) * (1 + 0.05 * Math.sin(now / 170 + id));
         if (end > 0) f.ribbon.show(t => { const k = t * end, i = Math.min(end - 1, Math.floor(k)); return was[i]!.p.clone().lerp(was[i + 1]!.p, k - i); }, 0, 1, t => LOOKS.wide * f.sizes * t ** 0.8 * (1 - gone), EYE); else f.ribbon.mesh.visible = false;
-        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share() * (clear && f.who === game.you && f.by !== game.you ? 1 - (1 - YOU.notes) * smooth(clamp((now - f.at) / f.ms * 2 - 1)) : 1);
+        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share() * (clear && f.who === game.you && f.by !== game.you ? 1 - (1 - YOU.notes) * smooth(clamp((now - f.at) / f.ms * 2 - 1)) : 1) * (1 - smooth(gone)) * (0.9 + 0.1 * Math.sin(now / 110 + id));
       }
-      chips = chips.filter(c => {
-        const t = (now - c.at) / 1000, q = t / 0.42; if (q >= 1) { away(c.sprite); return false; }
+      plucks = plucks.filter(c => {
+        const q = (now - c.at) / 240; if (q >= 1) { gone(c.ribbon); return false; }
+        if (q <= 0) return true;
         hush(c.by !== game.you);
-        c.sprite.position.set(c.from.x + Math.sin(c.way) * c.speed * t, c.from.y + c.up * t - 5.5 * t * t, c.from.z + Math.cos(c.way) * c.speed * t); c.sprite.scale.setScalar(ROOM * 0.32 * (1 - smooth(clamp((q - 0.55) / 0.45)))); c.sprite.material.rotation = c.turn * q; c.sprite.material.opacity = share(); return true;
+        const out = c.far * (1 - (1 - q) ** 2.2), wide = c.wide * (0.55 + 0.45 * q), bow = 0.3 * wide + 0.12, sin = Math.sin(c.way), cos = Math.cos(c.way);
+        c.ribbon.show(t => { const a = t * 2 - 1, ahead = out + bow * (1 - a * a) - bow * 0.5; return new THREE.Vector3(c.from.x + sin * ahead + cos * a * wide, c.from.y - 0.05, c.from.z + cos * ahead - sin * a * wide); }, 0, 1, t => 0.045 * Math.sin(Math.PI * t) * (1 - 0.5 * q), EYE);
+        c.ribbon.mesh.material.opacity = share() * (1 - q ** 2); return true;
       });
       hush(false);
       works = works.filter(w => {
@@ -202,8 +245,8 @@ function live(game: Game): Scene {
         const at = game.people.get(who)?.shown, felt = at ? feelsNow(game, who, now) : [];
         if (!at || !felt.length || !LOOKS.around) continue;
         hush(who !== game.you);
-        // Two of each song go around them, and five larger ones while it is strong.
-        for (const [k, { song, strong, left }] of felt.entries()) for (let i = 0, many = strong ? 5 : 2; i < many; i++) {
+        // Two go around them, or one of each song when they hear more, and five larger ones while it is strong.
+        for (const [k, { song, strong, left }] of felt.entries()) for (let i = 0, many = strong ? 5 : felt.length > 1 ? 1 : 2; i < many; i++) {
           const s = small[used] ??= spriteOf(mapOf(song), 9), way = now / (strong ? 420 : 900) + (i / many + k / felt.length / many) * TAU, beat = Math.abs(Math.sin(now / (strong ? 150 : 260) + i * 1.7));
           used++; s.visible = true; if (s.material.map !== mapOf(song)) s.material.map = mapOf(song);
           s.position.set(at.x + Math.sin(way) * 0.62, 0.5 + 0.1 * beat, at.z + Math.cos(way) * 0.62); s.scale.setScalar(ROOM * LOOKS.around * (strong ? 1.45 : 1)); s.material.opacity = share() * (clear && who === game.you ? 1 - (1 - YOU.notes) * smooth(clamp(0.5 - (Math.sin(way) * EYE.x + Math.cos(way) * EYE.z) * 1.4)) : 1) * clamp(left / 500) * (strong ? 1 : 0.62 + 0.28 * Math.sin(now / 380 + i * 3 + k));
@@ -226,7 +269,7 @@ function live(game: Game): Scene {
       signs = signs.filter(s => {
         const ms = now - s.at, at = game.people.get(s.who)?.shown; if (ms > 1300 || !at) { away(s.sprite); return false; }
         const pops = clamp(ms / 120), size = (s.who === game.you ? 1.3 : 0.95) * (0.5 + 0.5 * pops + 0.3 * Math.sin(Math.PI * clamp(ms / 240)));
-        s.sprite.position.set(at.x, 3 + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * 2, size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
+        s.sprite.position.set(at.x, (s.who === game.you ? 3.7 : 3) + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * (s.named ? 2 : 1), size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
       });
     },
   };

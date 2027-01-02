@@ -7,7 +7,7 @@ import { fightOf } from '../../fight';
 import { hands } from '../../hands';
 import { moments } from '../moments';
 import { picture } from '../pictures';
-import { WHOLE } from './map-whole';
+import { WHOLE } from '../../played';
 import { hasSpirit, SPIRIT_NAME } from '../../../rules/stump-spirit';
 import type { StartScreen } from './screen';
 import './homeward.css';

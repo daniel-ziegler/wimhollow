@@ -1,5 +1,7 @@
 // What people can point at with the mouse, where it is, and what the card at the top says about it.
 // To add something new, give it a line in FOES or THINGS_SAY, or a target of its own in `targets`.
+import type { GameIsle } from '../../rules/isles-land';
+import { campOf, CAMPS } from '../../rules/features/camp-grounds';
 import { REMADE } from '../../rules/features/kinds/remade';
 import { trickOf } from '../leads';
 import { trickNow } from '../patch-teacher';
@@ -32,11 +34,12 @@ import { COOK } from '../view/mushroom-cook';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
+import { MOST_LEVEL } from '../../rules/features/levels';
 import type { Shape } from './line';
 import { hands } from '../hands';
 
 export type Side = 'foe' | 'friend' | 'folk' | 'item';
-export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as its bar does. */ rank?: number }
+export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as its bar does. */ rank?: number; /** How hard this camp is stands on the card. */ camp?: GameIsle }
 export interface Target {
   key: string; side: Side; id: number; x: number; z: number;
   /** In tiles: how high it stands, how far it reaches to each side, and how high its lowest point floats. */
@@ -85,7 +88,6 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
-  glow_light: { tall: 1.6, wide: 0.5, text: 'It seems to know where glow caps grow.' },
   spirit_lamp: { tall: 2.3, wide: 0.42, text: 'Enemies do not spawn where its light falls.' },
   recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
@@ -126,6 +128,8 @@ export class Around {
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
     if (boss && toad && near(boss)) out.push({ key: 'foe boss', side: 'foe', id: 0, boss: true, x: boss.x, z: boss.z, tall: 2.6, wide: Math.max(1, boss.radius), low: 0, shape: { figure: toad.group }, tell: () => ({ name: BOSSES[boss.name], what: 'Boss', text: 'A big fight. Better bring friends.', health: null, item: null, has: null }) });
+    const { roams } = fight, old = roams && links.sceneOf('bosses');
+    if (roams && old && near(roams)) out.push({ key: 'folk brightbeard', side: 'folk', id: 0, x: roams.x, z: roams.z, tall: 2.6, wide: 0.8, low: 0, shape: { figure: old.group }, tell: () => ({ name: 'Brightbeard', what: 'Spirit', text: `Looks for somebody strong enough to fight: level ${MOST_LEVEL}, with the Tollstorm beaten.`, health: null, item: null, has: null }) });
     for (const person of game.people.values()) {
       if (person.id === game.you || !near(person.shown)) continue;
       const { x, z } = person.shown;
@@ -154,6 +158,12 @@ export class Around {
         const item = state.item;
         if (!isItemId(item)) continue;
         out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 0.35, wide: 0.3, low: 0, shape: { thing: id }, tell: () => ({ name: itemInfo(item).name, what: Number(state.count) > 1 ? `× ${state.count}` : '', text: ITEMS_SAY[item] ?? shortOf(item), health: null, item, has: null }) });
+        continue;
+      }
+      const camp = kind === 'landmark' && state.look === 'callhorn' ? campOf(state.camp) : null;
+      if (camp) {
+        const { name, people } = CAMPS[camp];
+        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 2.3, wide: 1, low: 0, shape: { thing: id }, tell: () => ({ name, what: '', text: `For ${people.charAt(0).toLowerCase()}${people.slice(1)}. Blow the horn to call your friends.`, health: null, item: null, has: null, camp }) });
         continue;
       }
       const say = THINGS_SAY[kind];

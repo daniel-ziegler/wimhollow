@@ -1,7 +1,7 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
 import { switchOff } from '../over-windows';
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
-import { USE_REACH, USE_SLACK } from '../../../rules/config';
+import { LEAVE_REACH } from '../../../rules/config';
 import { farToUse } from '../../../rules/things';
 import { spelled } from '../spelled';
 import { givesFor, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, wearOf, type ItemId, type Recipe, type RecipeId } from '../../../rules/items';
@@ -14,6 +14,7 @@ import { toolRow } from '../tool-row';
 import '../lacking.css';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
+import { isStep, runsOff } from '../walks';
 import { canSew } from '../../sewing';
 import { soundFiles } from '../../sound-files';
 import { isPatch } from '../kinds';
@@ -225,7 +226,7 @@ export const crafting: StartScreen = app => {
   });
   rail.addEventListener('pointermove', e => { if (dragging === e.pointerId) slide(e); });
   for (const type of ['pointerup', 'pointercancel'] as const) rail.addEventListener(type, e => { if (dragging === e.pointerId) dragging = null; });
-  // While this is open, no key reaches the world behind it.
+  // While this is open, no key reaches the world behind it, except those to walk.
   addEventListener('keydown', e => {
     if (at !== null && e.target === search) {
       e.stopImmediatePropagation();
@@ -237,6 +238,8 @@ export const crafting: StartScreen = app => {
     if (at === null || e.ctrlKey || e.metaKey || e.altKey) return;
     // A number takes that slot in hand, as it does anywhere, and leaves the workbench for it.
     if (/^Digit[0-9]$/.test(e.code) && !e.repeat) { show(null); return; }
+    if (isStep(e)) return;
+    if (runsOff(e)) { e.preventDefault(); show(null); return; }
     e.stopImmediatePropagation();
     const on = document.activeElement;
     if (e.code === 'KeyP' && ready && !e.repeat) place();
@@ -273,8 +276,9 @@ export const crafting: StartScreen = app => {
       if (at === null) return;
       // Someone took the table away, or something carried you off.
       const table = game.land.things.get(at), { x, z } = game.position;
-      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, table)) show(null);
+      if (!table || farToUse(table, { x, z }) > LEAVE_REACH || !game.land.reaches(game.position, table)) show(null);
     },
-    still: () => at !== null,
+    still: () => at !== null && (windowed() ? 'near' : true),
+    strays() { const table = at === null ? undefined : game.land.things.get(at); return table ? farToUse(table, game.position) : null; },
   };
 };

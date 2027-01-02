@@ -15,6 +15,7 @@ import { knowsCooking } from './cook-stage';
 import { bookOf, skillOf } from './cooking';
 import { isFree, waitsAt } from './crow';
 import type { Feature } from './feature';
+import { needsHealing } from './food';
 import { furnishedBy } from './furnishing';
 import { ownStep } from './guide-steps';
 import { canLevelUp, levelOf } from './levels';
@@ -61,6 +62,8 @@ function puzzleAt(a: Adventure, p: Player): 'free' | 'other' | null {
 const ridesPath = (a: Adventure, p: Player) => { const ride = rides.get(p); return ride !== undefined && (everyone.get(p)?.told === 'paths' || (a.land.map.wild?.path(ride.x, ride.z) ?? 99) < ON_PATH); };
 const DUE: readonly (readonly [id: TipId, after: number, when: (a: Adventure, p: Player) => boolean])[] = [
   ['paths', 3000, ridesPath],
+  // Right after the first hard fight, usually the one with the Seamantis. As a message it came while people still looked at their victory.
+  ['heal', 1000, needsHealing],
   ['hideaway', 3000, (a, p) => a.thingsOf('hideaway').some(t => !t.state.open && far(t, p) < NEAR)],
   ['chest', 5000, (a, p) => a.hasLearned(p, 'storage_chest') && !a.bag(p).storage_chest && !hasPut(a, p, 'storage_chest') && slotsLeft(a, p) <= ALMOST],
   ['shrine', 1.5 * MINUTE, (a, p) => levelOf(a, p) === 1 && canLevelUp(a, p)],

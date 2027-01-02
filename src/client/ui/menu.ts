@@ -1,9 +1,10 @@
-// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
+// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, names over friends, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
 // In a world of one's own also how hard fights are, and in the alpha whether play is recorded. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
 import { KEY } from '../keys';
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
+import { nameTags } from '../name-tags';
 import { sizable } from './sizable';
 import type { Difficulty } from '../../rules/features/difficulty';
 import type { Pick } from '../quality';
@@ -11,6 +12,7 @@ import { music } from '../music';
 import { halt } from '../pace';
 import { note as sing, wake } from '../view/slicing/sounds';
 import { musicVolume, soundVolume, USUAL } from '../volume';
+import { guidePage, type Guide } from './chip-tip';
 import type { FriendsMenu } from './friends-menu';
 import './menu.css';
 
@@ -22,7 +24,7 @@ interface Ways {
   pauses: boolean;
   /** Out of this world. save: null where nothing is ever saved, and otherwise it says why it didn't work, or null once all is saved. go: saved is false for whoever leaves all the same. */
   leaves: { label: string; note?: string; save: (() => Promise<string | null>) | null; go(saved: boolean): void } | null;
-  /** Whether they let us record how they play, in the alpha (client/consent.ts). */
+  /** Whether they let us record how they play, where that runs (client/consent.ts). */
   records: { on: boolean } | null;
 }
 /** The size of everything that lies over the world, in percent. public/still.js sets it before the page shows. */
@@ -103,6 +105,7 @@ export class Menu {
     this.loudness(card, 'Music', music, musicVolume);
     this.steps(card, 'Interface size', () => `${sizeNow()}%`, ['Smaller', 'Larger'], way => resize(sizeNow() + way * SIZE.step));
     if (quality) this.row(card, 'Picture', ([['Low', 'low'], ['Normal', 'normal'], ['Auto', 'auto']] as const).map(([text, pick]) => [text, () => { quality.pick = pick; }, () => quality.pick === pick]));
+    this.row(card, 'Names over friends', [['Off', () => { nameTags.on = false; }, () => !nameTags.on], ['On', () => { nameTags.on = true; }, () => nameTags.on]]);
     if (document.fullscreenEnabled) {
       const full = () => document.fullscreenElement !== null;
       this.row(card, 'Full screen', [['Off', () => { if (full()) void fullScreen(false); }, () => !full()], ['On', () => { if (!full()) void fullScreen(true); }, full]]);
@@ -167,6 +170,17 @@ export class Menu {
     title.after(row, page.box, back);
   }
 
+  /** A row with how to let the game use a better graphics chip, only where that may be possible. Returns what opens the guide right away. */
+  addChip(guide: Guide): () => void {
+    const { card } = this, page = guidePage(guide), back = Object.assign(document.createElement('button'), { type: 'button', className: 'back from-chip', textContent: 'Back' });
+    const open = () => { card.classList.add('with-chip'); card.scrollTop = 0; };
+    back.addEventListener('click', () => card.classList.remove('with-chip'));
+    const row = this.row(card, guide.title, [['How', open, null, `${guide.title}: show how`]]).parentElement!;
+    (card.querySelector('.row[aria-label="Picture"]') ?? card.querySelector('h2')!).after(row);
+    card.querySelector('h2')!.after(page, back);
+    return () => { this.show(true); open(); };
+  }
+
   /** The row for how hard fights are, once there is a world of one's own. */
   addCombat(world: { difficulty: Difficulty }) {
     const row = this.row(this.card, 'Combat', ([['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']] as const).map(([text, id]) => [text, () => { world.difficulty = id; }, () => world.difficulty === id])).parentElement!;
@@ -179,7 +193,7 @@ export class Menu {
     this.box.hidden = !open;
     document.body.classList.toggle('in-menu', open);
     if (this.ways.pauses) halt(open, this.box);
-    this.card.classList.remove('lists', 'with-friends');
+    this.card.classList.remove('lists', 'with-friends', 'with-chip');
     if (open) { this.rested(); this.draw(); }
   }
   /** A window such as the bag opened or closed. Only an interface above 100% has to know. */

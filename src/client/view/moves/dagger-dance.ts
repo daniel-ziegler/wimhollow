@@ -71,7 +71,7 @@ const KEYS: readonly (readonly Key[])[] = [
   // The figure goes out of them: both blades crossed before the chest, and both arms flung open after it.
   [[34, { twist: 0, lean: 0.05, bend: 0.25, drop: 4.8, z: -1.6, armYaw: 0.5, armElev: -0.05, far: 0.95, yaw: 0.9, elev: 0.5, freeYaw: -0.5, freeElev: -0.05, freeFar: 0.95, oYaw: -0.9, oElev: 0.5 }], [80, { twist: 0, lean: 0.34, bend: 0.1, drop: 5, z: 3.4, headLean: -0.3, armYaw: -0.75, armElev: 0, far: 1.65, yaw: -0.9, elev: 0.05, freeYaw: 0.75, freeElev: 0, freeFar: 1.65, oYaw: 0.9, oElev: 0.05, lz: -4, rz: 4.6 }], [170, { lean: 0.28, z: 3, armYaw: -1, far: 1.5, yaw: -1.3, freeYaw: 1, freeFar: 1.5, oYaw: 1.3 }]],
   // Out of the dark, twice around the other way, in one go.
-  [[115, { ...LOW, twist: 1, spin: 0.75, z: -1, drop: 6.6, far: 1.4, freeFar: 1.4 }], [165, { ...LOW, spin: -0.1 }], [215, { ...LOW, spin: -1.25, lean: 0.36, z: 2.6, headYaw: 0, lz: 4, rz: -3.4 }], [290, { ...LOW, drop: 4, hop: 1, spin: -4.6 }]],
+  [[55, { ...LOW, twist: 1, spin: 0.75, z: -1, drop: 6.6, far: 1.4, freeFar: 1.4 }], [90, { ...LOW, spin: -0.1 }], [130, { ...LOW, spin: -1.25, lean: 0.36, z: 2.6, headYaw: 0, lz: 4, rz: -3.4 }], [205, { ...LOW, drop: 4, hop: 1, spin: -4.6 }]],
   [[35, { ...RISING, hop: 2.2, spin: -6.1 }], [75, { ...RISING, spin: -7.5, headYaw: 0 }], [135, { ...RISING, hop: 1.6, spin: -10.4 }], [205, { ...LOW, drop: 5, spin: -TURN * 2, twist: -0.2, armYaw: -0.3, freeYaw: 1.1, armElev: -0.25, freeElev: -0.25, elev: 0.1, oElev: 0.1, far: 1.3, freeFar: 1.3, headYaw: 0 }], [330, { drop: 4, armYaw: -1, armElev: -0.25, far: 1.2, yaw: -0.9, elev: 0.15, freeYaw: 1, freeElev: -0.2, freeFar: 1.2, oYaw: 1.6, oElev: 0.08, lz: -3, rz: 3 }]],
 ];
 /** How much sooner than the blades the rest goes, in milliseconds: first hips and feet, then the arms. */
@@ -105,9 +105,18 @@ interface Round {
   carries: number;
 }
 /** How it goes. Moves are counted as in dagger-rounds.ts: the combo, the figure, and the two turns. */
-export const DANCE: Round = { keys: KEYS, trails: ['first', 'other', 'first', 'other', 'both', 'both', null, null, null, 'both', 'both'], cuts: [[58, 114], [58, 114], [58, 114], [58, 114], [150, 300], [0, 155], [270, 314], [0, 20], [40, 80], [150, 290], [0, 145]], rests: [340, 150, 150, 260, 320, 235, 345, 390, 260, 300, 340], holds: [0, 0, 0, 0, 0, 0, 0, 70, 20, 0, 50], oomph: [1.1, 1.05, 1.05, 1.15, 1.8, 2.2, 1.3, 2, 1.1, 1.35, 1.6], digs: [4, 5], calm: 0.6, carries: 0.06 };
+export const DANCE: Round = { keys: KEYS, trails: ['first', 'other', 'first', 'other', 'both', 'both', null, null, null, 'both', 'both'], cuts: [[58, 114], [58, 114], [58, 114], [58, 114], [150, 300], [0, 155], [270, 314], [0, 20], [40, 80], [80, 205], [0, 145]], rests: [340, 150, 150, 260, 320, 235, 345, 390, 260, 215, 340], holds: [0, 0, 0, 0, 0, 0, 0, 70, 20, 0, 50], oomph: [1.1, 1.05, 1.05, 1.15, 1.8, 2.2, 1.3, 2, 1.1, 1.35, 1.6], digs: [4, 5], calm: 0.6, carries: 0.06 };
 /** How they wait between two swings. */
 export const DAGGERS_READY = made(GUARD);
+/** Only for the figure of the right click, while it strikes nobody: upright, its weight on one foot and both blades hanging beside it. */
+const EASED: Both = { ...still(), twist: -0.12, lean: 0.03, drop: 0.8, headLean: 0.04, headYaw: 0.06, lz: 0.7, rz: -0.7, lx: -0.5, rx: 0.5, lturn: -0.2, rturn: 0.25, yaw: -0.4, elev: -0.43, far: 1, armYaw: -1.3, armElev: -1.2, freeYaw: 1.3, freeElev: -1.2, freeFar: 1, free: 1, oYaw: 0.4, oElev: -0.43, oRoll: 0, spin: 0 };
+/** One breath takes so long, in milliseconds. */
+const BREATH = 3200;
+/** How it waits there, at this moment: its chest rises and sinks, and its arms and its head come along a little later. */
+export function daggersEased(now: number): Moment {
+  const at = (late: number) => Math.sin((now - late) / BREATH * Math.PI * 2), chest = at(0), arms = at(260), head = at(380), sways = Math.sin(now / BREATH * Math.PI * 0.62);
+  return made({ ...EASED, drop: EASED.drop - 0.8 * chest, lean: EASED.lean - 0.03 * chest, give: -0.02 * chest, side: 0.014 * sways, x: 0.25 * sways, twist: EASED.twist + 0.02 * sways, headLean: EASED.headLean + 0.035 * head, headYaw: EASED.headYaw + 0.05 * sways, armElev: EASED.armElev + 0.075 * arms, freeElev: EASED.freeElev + 0.075 * arms, elev: EASED.elev + 0.03 * arms, oElev: EASED.oElev + 0.03 * arms });
+}
 /** One move, from how they stood and as fast as each part went. */
 export function daggerMoves(move: number, was: Moment, before: { moves: (ms: number) => Moment; ms: number } | null): (ms: number) => Moment {
   const { keys: all, calm, carries } = DANCE, keys = all[move]!, from = flat(was), parts = {} as Record<Part, (ms: number) => number>, end = keys.at(-1)![0];

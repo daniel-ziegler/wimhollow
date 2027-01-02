@@ -10,13 +10,13 @@ import type { Rarity } from '../../rules/chopping';
 import { hands } from '../hands';
 import { RARITY_WORDS } from '../../rules/rare';
 import { TRINKETS } from '../../rules/planters';
-import { BOUNTY } from '../../rules/food';
+import { BOUNTY, SAVES_AGAIN } from '../../rules/food';
 import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 
 /** What sets an effect off. nth: every so many hits of the weapon (WORDS.weapon_hit), or as often as something triggers the patch. healed: every so much health that you healed. */
 export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[]; /** The last of them is the Finisher. */ readonly last?: true } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number; /** For so many milliseconds. */ readonly ms: number };
 export const WHENS = {
-  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', /** Phones have a round button for it. */ get right() { return hands.touch ? 'Weapon Ability' : 'Right Click'; }, kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
+  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', /** Phones have a round button for it. */ get right() { return hands.touch ? 'Weapon Ability' : 'Right Click'; }, kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', calm: 'Out of Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
   no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', sung: 'After Shift', song_run: 'Running Song', song_dance: 'Dancing Song', song_guard: 'Guarding Song', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night', again: 'Pressed again', marked: 'Next hit on a marked enemy',
 } as const;
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
@@ -35,7 +35,7 @@ export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'F
 /** Numbers that something adds to. */
 export type Stat = keyof typeof STATS;
 export const STATS = {
-  both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
+  both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', regen: 'health regeneration', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
   chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
   window: 'time for it', growth: 'growth speed', starlit: 'chance of a Starlit Fruit', giant: `chance that a harvest counts ×${TRINKETS.giant_melon.more}`, stays: 'chance that the plant stays', seed: 'chance of an extra seed', crops: 'yield per plant', imbued: 'strength of its elements',
   energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed', dash: 'dash cooldown', right: 'right click cooldown', shift: 'Shift cooldown', press: 'cooldown of its dash, right click or Shift',
@@ -168,23 +168,23 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'pull': return `pulls ${who} together in front of you`;
     case 'mark': return `marks ${who}`;
     case 'figure': return `sends out a figure of you that copies your attacks with ${pct(does.part)} damage`;
-    case 'switches': return 'switches places with it';
+    case 'switches': return 'switches places with it, both with a double spin';
     case 'move': return does.after ? 'dashes to it, also while it still flies' : does.back ? `moves you ${tiles(round(does.far))} back` : does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
     case 'triggers': return `triggers ${does.at === 'each' ? 'each' : 'the'} patch it points at`;
-    case 'uses': return 'triggers every patch that this gear triggers';
+    case 'uses': return 'also triggers every patch that this gear triggers';
     case 'again': return `works twice, the second time with ${pct(does.part)} strength`;
     case 'extra': return `${signed(does.many, true)} extra Finisher with ${signed(does.by)} damage and healing`;
     case 'simmers': return `${pct(1 + does.part)} of its damage and healing over ${time(does.ms)} instead of at once`;
     case 'runs': return `a run for ${time(does.ms)} instead of a dash, ${signed(does.part)} ${STATS.walk}`;
     case 'first': return 'the first hit after a dash is a Finisher';
     case 'ghost': return `a ghost repeats each hit for ${pct(does.part)} of its damage`;
-    case 'repeat': return `repeats your last hit for ${pct(does.part)} of its damage`;
+    case 'repeat': return `a ghost of you repeats your last Weapon Hit for ${pct(does.part)} of its damage`;
     case 'sooner': return `${n(`${does.ms < 0 ? '+' : '−'}${round(Math.abs(does.ms) / 1000)} s`)} ${does.of === 'right' ? 'right click ' : does.of === 'dash' ? 'dash ' : does.of === 'shift' ? 'Shift ' : does.of === 'both' ? 'dash and right click ' : ''}cooldown`;
     case 'gain': return `gives you ${n(round(does.much))} Energy`;
     case 'turns': return `gains ${ELEMENTALS[does.into].name}`;
     case 'elements': return `can have ${n(does.many)} elements`;
     case 'room': return `can have ${signed(does.many, true)} ${does.many === 1 ? 'patch' : 'patches'}`;
-    case 'chain': return `${signed(does.by)} Efficacy for the rest of the chain`;
+    case 'chain': return `${signed(does.by)} strength for every patch after it`;
     case 'only': return does.with === 'light' ? 'only works while nothing lies directly above it' : 'only works while no patch lies in that line';
     case 'stops': return many ? 'stop working' : 'stops working';
     case 'passes': return `copies the patch that points at its stem to ${n(does.many)} pieces of gear, and carries elements on`;
@@ -216,9 +216,9 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'replaces': return `${ELEMENTALS[does.state].stack} loses its usual effect`;
     case 'by': return does.of.map(([slot, what]) => `${deed(what, who, per)} (${WHATS[slot].toLowerCase()})`).join(', ');
     case 'sets': return `${does.by === 'finisher' && !does.alone ? `${WHENS.finisher} or ${WHENS.right} ` : does.by ? `${WHENS[does.by]} ` : ''}triggers this patch`;
-    case 'spell': return does.many ? `triggers ${n(does.many)} ${ITEMS[does.item].name} at ${who} that ${deed(does.does, '').replace(/^deals/, 'deal')} each` : `triggers a ${ITEMS[does.item].name} that ${deed(does.does, who)}`;
+    case 'spell': return does.many ? `${n(does.many)} ${ITEMS[does.item].name} ${deed(does.does, '').replace(/^deals/, 'deal').trim()} each to ${who}` : `a ${ITEMS[does.item].name} ${deed(does.does, who)}`;
     case 'splash': return `${n(round(does.much))} damage to ${does.more ? `${n(does.more)} more enemies` : 'others'} within ${tiles(round(does.within))}${does.state ? `, ${n(does.many ?? 1)} ${ELEMENTALS[does.state].stack} to all` : ''}`;
-    case 'heard': return 'triggers this patch whenever it does something';
+    case 'heard': return 'triggers this whenever it does something';
     case 'no_special': return 'does not trigger patches';
     case 'area': return `hits ${SHAPES[does.shape]}${does.far === undefined ? '' : `, up to ${tiles(round(does.far))}`}`;
     case 'blows': return told ? `${does.heals ? 'heals' : 'hits'} ${who || 'you'}` : `${does.heals ? `heals ${who || 'you'} for` : 'deals'} ${does.each.map(much => n(round(much))).join('\u00a0· ')} ${does.heals ? 'health' : `damage${to}`}`;
@@ -255,7 +255,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'leads': return `a light leads you to ${n(does.many)} place${does.many === 1 ? '' : 's'} you haven’t found yet`;
     case 'lights': return `you glow in the dark, ${tiles(round(does.far))} far`;
     case 'hides': return `small enemies don’t notice you until you attack or touch them${does.longer ? ' twice' : ''}`;
-    case 'saves': return `the next hit that would knock you out leaves you with ${pct(does.part)} health`;
+    case 'saves': return `the next hit that would knock you out leaves you with ${pct(does.part)} health, at most once every ${SAVES_AGAIN / 60_000} minutes`;
     case 'stars': return `${n(does.many)} little stars circle you, and each deals ${n(does.damage)} damage to an enemy nearby every ${time(does.back)}`;
     case 'bounty': return `the next ${does.many === 1 ? 'wild plant, rock or tree gives' : `${n(does.many)} wild plants, rocks or trees give`} ${n(BOUNTY)} times as much`;
     case 'bee': return `what grows in each planter you pass gets ${pct(does.part)} riper, once a day, from a bee that follows you`;
@@ -291,6 +291,8 @@ function ownLabel({ does, when, at, what, items, place, of = 'gear' }: Effect): 
   if (when) return typeof when === 'string' ? WHENS[when] : 'nth' in when ? `Every ${nth(when.nth)} ${when.of === 'trigger' ? 'Trigger' : 'Weapon Hit'}` : 'hits' in when ? hitsOf(when) : 'held' in when ? `Held ${plainOf(time(when.held))}` : 'alone' in when ? `No friend within ${when.alone} tiles for ${round(when.ms / 1000)} s` : 'stacks' in when ? `At ${when.stacks} stacks` : `Every ${when.healed} health healed`;
   if (does.k === 'source') return 'Source';
   if (does.k === 'target') return 'Target';
+  if (does.k === 'heard') return 'Patch behind it';
+  if (at && what === 'any' && does.k === 'sooner') return 'What it points at';
   if (at) return whatOf({ what, items });
   if (place) return `${of === 'gear' ? 'Gear' : of === 'patch' ? 'Patches' : of === 'any' ? 'Gear and patches' : `${KINDS[of]}s`} ${placeOf(place)}`;
   return '';
@@ -386,7 +388,7 @@ export const bullet = (html: string) => `<p class="fx"><i class="dot"></i><span>
 /** What a patch can lack where it lies. */
 const LACKS = {
   gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your weapon', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'gear, a spell or another patch that can have an element', lesser: 'a lesser element patch', worn: 'your weapon, off-hand or boots', holder: 'your weapon or your boots',
-  energy: 'a pendant with Energy', connected: `your pendant, a connected ${ITEMS.glass_bead.name} or a connected patch of a chain`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', acting: 'a patch that does something at one moment, such as a critical hit or a burst,', waits: 'gear or a patch with a cooldown', triggered: 'a patch that can be triggered', other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
+  energy: 'a pendant with Energy', connected: `your pendant, a connected ${ITEMS.glass_bead.name} or a connected patch of a chain`, draws: 'a patch that uses Energy', trigger: 'gear behind it, or a patch that points at it, to trigger it', acting: 'a patch that does something at one moment, such as a critical hit or a burst,', waits: 'gear or a patch with a cooldown', triggered: `a patch to trigger, such as a ${ITEMS.firecracker.name}`, other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
 } as const;
 export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }
 /** Why a patch does nothing where it lies. item: the piece at its arrow, or the patch that stops it. */
@@ -414,6 +416,12 @@ function reason(why: Why): string {
 }
 /** "No effect: must point at gear." Without HTML. */
 export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`${upper(USES.nothing())}: ${reason(why)}.${fix ? ` ${fix}.` : ''}`); };
+/** "No effect on the Woven Boots: Fire is already there." For one connection of a patch that works somewhere else. */
+export const partText = (why: Why) => {
+  if (why.k === 'needs') return whyText(why);
+  const because = why.k === 'has' ? `${[...new Set(why.elements)].map(e => ELEMENTALS[e].name).join(' and ')} is already there` : why.k === 'full' ? 'no room for more patches' : why.k === 'lacks' ? `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} there` : 'nothing to improve there';
+  return plainOf(`${upper(USES.nothing())} on the ${ITEMS[why.item].name}: ${because}.`);
+};
 /** What to do so that it works. Null where the reason says that already. */
 function remedy(why: Why): string | null {
   switch (why.k) {

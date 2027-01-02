@@ -1,5 +1,6 @@
 // The banks around the Mushroom Hollow and down to the Birch Grove: slopes of grass that people walk up and down anywhere (`bank` in rules/divided-land.ts).
 // Everyone walks on flat ground there, so it is only painted: `turf` in forest/paint.ts makes the grass darker where it goes down, and with it every tuft that grows there.
+import { finished } from '../ahead';
 import * as THREE from 'three';
 import type { Drop } from '../../../rules/divided-land';
 import type { Wild } from '../../../rules/forest';
@@ -17,7 +18,9 @@ const ABOVE = 1.4, BELOW = 3.4, RIGHT = { x: 0.743, z: -0.669 };
 export const unseen = (front: number) => ss(0.6, 0.3, front);
 
 /** How far down the bank each place near it lies (from -0.5 above its rim to 1.5 past its foot), and how clearly it shows. Along the rock faces it is how many tiles each place lies past the rim instead, how clearly that shows, and how far to the right the face looks. The last number tells the two apart. */
-export function bankMap({ drops, coast }: Wild): { map: THREE.Texture; box: THREE.Vector4 } {
+export const bankMap = (wild: Wild): { map: THREE.Texture; box: THREE.Vector4 } => finished(bankSlowly(wild));
+/** The same in small parts. */
+export function* bankSlowly({ drops, coast }: Wild): Generator<void, { map: THREE.Texture; box: THREE.Vector4 }> {
   const all = (drops ?? []).flatMap(d => d.rim);
   if (!all.length) { const map = new THREE.DataTexture(new Uint8Array(4), 1, 1); map.needsUpdate = true; return { map, box: new THREE.Vector4(0, 0, 1, 1) }; }
   const west = Math.floor(Math.min(...all.map(p => p[0]))) - ROUND, north = Math.floor(Math.min(...all.map(p => p[1]))) - ROUND, wide = (Math.ceil(Math.max(...all.map(p => p[0]))) + ROUND - west) * DOTS, tall = (Math.ceil(Math.max(...all.map(p => p[1]))) + ROUND - north) * DOTS;
@@ -26,6 +29,7 @@ export function bankMap({ drops, coast }: Wild): { map: THREE.Texture; box: THRE
   for (const drop of drops!) {
     const rims = rimsOf(drop);
     for (const [n, r] of rims.entries()) {
+      if (n % 16 === 0) yield;
       const front = r.nx * DOWN.x + r.nz * DOWN.z, u = (r.x - west) * DOTS, v = (r.z - north) * DOTS, far = REACH * DOTS;
       // It is lost toward its ends and the sea, and makes room for its stairs.
       const end = Math.min(n, rims.length - 1 - n), shown = shownBy(drop, r, drop.bank ? ss(0, 24, end) : ss(0, 6, end) * unseen(front)), side = (r.nx * RIGHT.x + r.nz * RIGHT.z + 1) * 127.5;

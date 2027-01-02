@@ -1,4 +1,5 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
+import { TIP } from '../rules/features/boots';
 import { CHECKS_SPEED, PUZZLE, query, STAGE, TEST, TRY } from './address';
 import { BEGINS } from './intro';
 import { drainPlayer, growHealth } from '../rules/features/combat';
@@ -14,7 +15,7 @@ import { layProps } from '../rules/features/props-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel, type SewnId } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
-import { startTrails } from '../rules/features/glow-trail';
+import { dressFriend, ladderOf, prepareLadders } from '../rules/features/ladders';
 import { prepareLeads } from '../rules/features/leads-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
@@ -49,7 +50,7 @@ import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
-import { Situation } from '../rules/features/situation';
+import { Situation, trainAs } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from './market-place';
@@ -64,7 +65,9 @@ import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { respot } from '../rules/features/patchwork';
+import { replace, respot } from '../rules/features/patchwork';
+import { useTouch } from '../rules/patch-touch';
+import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
 import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/features/toad';
@@ -95,6 +98,10 @@ const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */
 const NIGHT = TRY.includes('show=night');
 /** Which stage of the game it begins at, for ?stages. null: the game as it is. */
+/** The three paths through the first patches, on trial (rules/patch-ladders.ts). */
+const LADDERS = TEST !== null && query.has('ladders');
+/** Patches help everything they touch, on trial (rules/patch-touch.ts). */
+if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
 const CAMPS = TRY.includes('show=camps'), FIRST_CAMP = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!;
@@ -127,6 +134,8 @@ export class Alone {
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
   constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
+    // The rules run in this page, so what they say is here at once.
+    if (!LAG) TIP.ahead = 1;
     if (LAG) {
       const { tell: at } = this, go = this.send.bind(this);
       this.tell = message => { window.setTimeout(() => at(message), LAG / 2); };
@@ -175,6 +184,7 @@ export class Alone {
     if (CAMPS && this.helpers && this.adventure) { const { adventure } = this; this.helpers.camps = true; this.helpers.hunts = friend => { adventure.joined(friend); dressForCamps(adventure, friend, this.helpers!.count); }; }
     this.situation = TEST !== null && this.adventure ? new Situation(this.adventure, this.you, query, isLone(name)) : null;
     this.situation?.prepare();
+    if (LADDERS && this.adventure && this.helpers) { const { adventure } = this; prepareLadders(adventure, ladderOf(query.get('ladders'))); this.helpers.hunts = friend => dressFriend(adventure, friend); }
     if (YARD && this.adventure) prepareYard(this.adventure, this.you);
     if (FEEL && this.adventure) prepareFeel(this.adventure, this.you);
     if (OFFHANDS && this.adventure) prepareOffhands(this.adventure, this.you);
@@ -184,6 +194,7 @@ export class Alone {
       this.behind = 3000;
       beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } }, PUZZLE);
       if (at) adventure.moveTo(this.you, at.x, at.z);
+      trainAs(adventure, this.you, query);
       // With friends from the computer everyone has the gear of the lab in place of what the stage gave them (ui/features/stage-allies.ts). It is all there before the page shows, and nothing of it is announced.
       const group = STAGE === null ? null : groupOf(query.get('party'));
       if (group) {
@@ -194,7 +205,7 @@ export class Alone {
       }
       this.behind = 0;
     }
-    if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
+    if (__TRY__) Object.assign(globalThis, { whereAmI: () => ({ x: this.you.x, z: this.you.z }), goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
@@ -213,7 +224,6 @@ export class Alone {
     if (this.adventure && TRY.includes('show=maps')) tryMaps(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
-    if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) startBuilds(this.adventure, this.you, { stall: query.has('stall'), choice: query.has('choice') });
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); this.kitted(FIRST_CAMP); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);
@@ -405,6 +415,7 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isPlacesOn(m.ask.places)) { if (this.adventure) replace(this.adventure, you, m.ask.places); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isSpotsOn(m.ask.spots)) { if (this.adventure) respot(this.adventure, you, m.ask.spots); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }

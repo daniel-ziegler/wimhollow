@@ -4,6 +4,7 @@
 // view/features/companion.ts draws it, ui/features/companion.ts shows what it says, and ui/features/map.ts shows where it is.
 import { standingOf } from './levels';
 import type { Scenery } from '../rules/map';
+import { deckAt } from '../rules/decks';
 import { isHidden, trunksOver } from '../rules/features/views';
 import { hasWim, type WimSays } from '../rules/features/wim';
 import type { WimLineId } from '../rules/wim-lines';
@@ -119,6 +120,8 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 /** What it says before the next step when you ask, which comes once. */
 const ONCE: ReadonlySet<WimLineId> = new Set(['shrine', 'shrine.map', 'shrine.look']);
 
+/** Goals of the story with no fight at the end, see client/goals.ts. And how near its way you are when it counts as leading you, in tiles. */
+const PEACEFUL: ReadonlySet<string> = new Set(['river', 'trader', 'soup', 'soup-pot', 'soup-friend']), ON_ITS_WAY = 10;
 export class Companion {
   /** Where it is, and how high. */
   readonly at = { x: 0, y: 1.2, z: 0 };
@@ -345,13 +348,19 @@ export class Companion {
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
     this.met.add(entered.place); this.entered = null;
-    if (this.sends(entered.place)) return;
+    if (this.sends(entered.place, me)) return;
     let line: WimLineId = HARD[entered.place].line;
     if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
     this.warnedWith = line; this.murmur(wimText(line)); this.urgent = true;
   }
-  /** It leads you in there itself, to the Mender, so it doesn't warn you of that place. */
-  private sends(place: HardId) { const { stage } = menderOf(this.game); return HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked'); }
+  /** It leads you in there itself, to the Mender or along its way to somewhere peaceful, so it doesn't warn you of that place. Where a fight waits at the end it still does. */
+  private sends(place: HardId, me: Spot) {
+    const { stage } = menderOf(this.game);
+    if (HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked')) return true;
+    if (!this.leading || !(this.toMarket || PEACEFUL.has(this.next.id ?? ''))) return false;
+    const { land } = this.game, { to, stop } = this.next, isIn = (s: Spot) => hardAt(land, s.x, s.z) === place || hardGround(land, s.x, s.z) === place, end = to ?? stop;
+    return (end !== null && isIn(end)) || (this.route?.steps.some(s => apart(s, me) < ON_ITS_WAY && isIn(s)) ?? false);
+  }
   private urgent = false;
   /** It is warning you at the old stones right now. That shows beside a small card too, because it would come too late after it. */
   get isWarning() { return this.words !== null && this.urgent; }
@@ -366,7 +375,7 @@ export class Companion {
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place, me) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;
@@ -410,6 +419,8 @@ export class Companion {
   telling = false;
   /** It flies here and waits for you, however far you go. See ui/features/memory.ts. */
   awaits: { x: number; y: number; z: number } | null = null;
+  /** You ride, so it flies there faster than your mount runs. */
+  hurries = false;
   /** You are on ground of its own, the ruined market or the mountain. Tobias wants nobody to talk to it there until they are back: it stays with you, leads you and says what belongs to the story there, and keeps the rest for later. Only its memory of the market still waits for you to talk to it. */
   get keepsQuiet() { const { land, position: { x, z } } = this.game; return land.beyond(x, z) && !waitsToRemember(this.game); }
   /** Whether you can see it. */
@@ -444,7 +455,7 @@ export class Companion {
     this.swingsOn(quiet ? 0 : dt, stays);
     const { awaits } = this;
     if (awaits) {
-      const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(PACE.awaits, 1 + off * 2) * dt) / off;
+      const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(this.hurries ? PACE.fastest : PACE.awaits, 1 + off * (this.hurries ? 4 : 2)) * dt) / off;
       this.at.x += dx * step; this.at.z += dz * step; this.at.y += (awaits.y + 0.09 * Math.sin(now * 0.0023) - this.at.y) * (1 - Math.exp(-dt * 7));
       this.going.x = this.going.z = 0; this.last = { x: me.x, z: me.z }; this.leads = true;
       this.beckons(me, ms, stays || hides);
@@ -457,7 +468,9 @@ export class Companion {
     this.beckons(me, ms, stays || hides || (this.next.id === TRADER && !this.strayed));
     const time = now / 1000, { holds } = this;
     if (holds) { const share = 1 - Math.exp(-dt * 5); this.at.x += (holds.x - this.at.x) * share; this.at.z += (holds.z - this.at.z) * share; this.at.y += (holds.y - this.at.y) * share; this.going.x = this.going.z = 0; return; }
-    this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * (this.telling ? PACE.calm : 7)));
+    // Over a bridge, or just beside one, it flies as high over the floor as over the ground. Otherwise it would sink into the bridge.
+    const floor = deckAt(this.game.land.map.wild?.decks, this.at.x, this.at.z, 1);
+    this.at.y += (floor + 1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * (this.telling ? PACE.calm : 7)));
   }
 
   /** You have left Ondalo's beach without the first talk. */

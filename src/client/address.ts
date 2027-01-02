@@ -89,7 +89,7 @@ export const START = AS_ALPHA && !ALPHA ? `/?alpha${SKIPS ? '&skip' : ''}` : '/'
 export const MAIN_MENU = ALPHA ? '/' : '/?alpha';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
-  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', STAGE.startsWith('camp-') ? 'camped' : HOME); all.set('alone', ''); return all; }
+  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', STAGE.startsWith('camp-') ? 'camped' : STAGE.startsWith('country-') ? 'country' : HOME); all.set('alone', ''); return all; }
   if (CHECKS_SPEED) return new URLSearchParams({ world: given.get('world') ?? HOME, time: 'day', alone: '', speedtest: given.get('speedtest') ?? '' });
   if (TEST === null) return given;
   // Whatever the address says itself goes before what the link stands for.
@@ -103,6 +103,8 @@ export const query = whole();
 /** The sound lab (client/ui/sounds/): every sound of a fight one by one. It has a panel of its own in place of what the feel lab shows. */
 export const SOUND_LAB = TEST === 'sound';
 const asked = query.get('world');
+/** Pretends that the game runs on such a chip, 'built-in' or 'software', to see what people are told then: ?alone&chip=built-in. */
+export const TRIES_CHIP = AS_ALPHA ? null : query.get('chip');
 /** The world that this page opens. */
 export const WORLD: WorldName = KEEPS ? HOME : isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME;
 const shows = query.get('show');

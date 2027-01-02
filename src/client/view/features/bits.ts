@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Ground } from '../forest/forest';
 import { PIECES, type Piece, type PieceSort, type Range } from '../../makings/matter';
 import { fewer, small } from '../../others';
+import { WINE } from './midnight';
 
 type Sort = Omit<Piece, 'many' | 'fast'>;
 export type BitSort = PieceSort;
@@ -19,7 +20,7 @@ const INSTEAD: { readonly [G in Ground]?: { sort: PieceSort; share: number; colo
 /** Dust that begins higher than this comes off something that stands there, not off the ground. */
 const LOW = 0.25;
 /** Says what lies on the ground. The land that is drawn sets it (combat.ts). */
-export const under: { at: ((x: number, z: number) => Ground) | null; /** Throws up what grows there instead (`mow` in forest.ts), and says whether anything does. */ mow: ((x: number, z: number, many: number, dir: number, spread: number, speed: number, wide?: number, soil?: readonly number[]) => boolean) | null } = { at: null, mow: null };
+export const under: { at: ((x: number, z: number) => Ground) | null; /** Throws up what grows there instead (`mow` in forest.ts), and says whether anything does. */ mow: ((x: number, z: number, many: number, dir: number, spread: number, speed: number, wide?: number, soil?: readonly number[]) => boolean) | null; /** Lets leaves burst out of something (`bursts` in forest.ts). */ bursts: ((x: number, z: number, leaves: number, colors: readonly number[], ground: number, speed: number, wide: number) => void) | null } = { at: null, mow: null, bursts: null };
 /** So many pieces of plants for each piece of dust. */
 const MOWN = 0.75;
 /** They are lighter than earth and fly further. */
@@ -34,7 +35,7 @@ const SCATTERS = {
   dust: { sort: 'dust', colors: [0xe6d9ba, 0xf0e6cc, 0xc9bda6], large: 1.35 }, ember: { sort: 'spore', colors: [0xffc94f, 0xffe28a], large: 1 }, fire: { sort: 'spore', colors: [0xf0634a, 0xff9a4d, 0xffd06a], large: 1.1 },
   wool: { sort: 'wool', colors: [0xf0e6f5, 0xcbb0d8, 0xb593c6], large: 1.5 }, silk: { sort: 'wool', colors: [0xfff8ee, 0xf8e6d6], large: 1.1 }, petal: { sort: 'petal', colors: [0xf2adc4, 0xf8d3da, 0xe898b6], large: 1.2 },
   // What flies off the Midnight Seamantis: scraps of Shadow, in the colors of a player's own.
-  gloom: { sort: 'wool', colors: [0x1f0f38, 0x5b2a8c, 0x7a2bb4, 0xf0a6f2], large: 1.25 },
+  gloom: { sort: 'wool', colors: [WINE.night, WINE.dark, WINE.main, WINE.rose], large: 1.25 },
 } satisfies Record<string, { sort: PieceSort; colors: readonly number[]; large: number }>;
 
 export class Bits {

@@ -6,6 +6,8 @@ export type Tool = ObjectKind | 'remove' | 'chop' | null;
 const get = (id: string) => document.getElementById(id)!;
 /** How long a message stays for each letter, in milliseconds, so that long ones can be read. */
 const READS = 60;
+/** In milliseconds: how long a message shows. */
+export const staysFor = (text: string) => Math.max(2600, text.length * READS);
 
 /** The buttons and messages on top of the world. */
 export class Hud {
@@ -70,6 +72,6 @@ export class Hud {
     get('notice').hidden = !text;
     // On a phone it goes below the goals, however long they are, but never down to your face.
     if (text && innerWidth <= 640) get('notice').style.setProperty('--under', `${Math.round(Math.min((document.getElementById('tracks')?.getBoundingClientRect().bottom ?? 0) + 6, innerHeight * .41 - get('notice').offsetHeight))}px`);
-    if (text && !stay) this.timer = window.setTimeout(() => { get('notice').hidden = true; }, Math.max(2600, text.length * READS));
+    if (text && !stay) this.timer = window.setTimeout(() => { get('notice').hidden = true; }, staysFor(text));
   }
 }

@@ -80,6 +80,9 @@ const ON_PATH = 1.8;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number; /** What is left of it, and of how many. */ strands: number; of: number; foes: Foe[]; /** When each person's last hit on it counted. */ hits: Map<number, number> }
 export interface Shade extends Spot { id: number; of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe; /** For the clones of the last fight, see clones.ts: how much health it began with, the weapon and which blow of its combo, for how many steps it still rests, dashes and can't dash again. */ full: number; weapon?: WeaponName; move?: number; rests?: number; dash?: number; dashed?: number }
 
+/** Worlds where somebody brought her back to try her again, so that she is there for everyone. */
+export const calledBack = new WeakSet<object>();
+
 export class Seamantis extends Boss {
   readonly kind = 'seamantis'; readonly name: string = 'The Seamantis'; /** Whether this is somebody's first boss. */
   protected gentle = isIntro(this.adventure);
@@ -119,7 +122,9 @@ export class Seamantis extends Boss {
   protected override counts(p: Player) { return !isOnOwn(this.adventure, p) || hasOwnReached(this.adventure, p, 'mantis'); }
   /** Closer than for others, so that nobody wakes her from the path. */
   protected override readonly wakesWithin = 4.5;
-  /** And she sleeps until everyone who still goes along it has come that far, and is with her. Whoever has beaten her before can wake her any time. */
+  /** And she sleeps until everyone who still goes along it has come that far, and is with her.*/
+  /** She is only there for whoever hasn't beaten her yet, as Tobias wants it. They see her again when a friend who still has to beat her wakes her. */
+  protected override thereFor(p: Player) { return !canSew(this.adventure, p) || calledBack.has(this.adventure); }
   protected override canWake(p: Player) { return this.counts(p) && waitsFor(this.adventure, p) === null; }
   /** She is gentle to whoever meets her for the first time, also when the others have beaten her long ago. */
   protected override wakes() { this.others = 0; this.bigs = []; this.gentle = LARGE.first || isIntro(this.adventure) || [...this.adventure.players.values()].some(p => isOnOwn(this.adventure, p) && this.counts(p) && far(p, this) < BOSS.sees); }

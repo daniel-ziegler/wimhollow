@@ -171,7 +171,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'nightglass_daggers': return [{ does: { k: 'figure', part: COPIES.part }, lasts: FIGURE.stays }, { when: 'again', does: { k: 'switches' }, times: SWITCHES }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }];
     case 'nightglass_halberd': return [{ does: { k: 'hooks' }, to: 'first', within: HOOK_IN.reach * bigger }, { does: { k: 'blows', each: [HOOK_IN.catches, HOOK_IN.lands].map(part => special!.damage * part * power) }, to: 'first' }, { does: { k: 'stun' }, to: 'first', lasts: HOOK_IN.dizzy * efficacy }, { does: hit, to: 'others', within: reach }, { does: { k: 'pull' }, to: 'others' }];
-    case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
+    case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning(many).for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
     case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: damage(special!.damage * SLAM.part * power), to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
@@ -289,7 +289,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], rain_chain: () => [use('catches'), use('mornings', { many: RAIN_CHAIN.mornings })], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], spirit_lamp: () => [use('wards'), use('kept')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
-  starlit_fruit: () => [use('ripens')], pilfered_sausage: () => [use('dish', { many: 2, names: ['star berries'] })],
+  starlit_fruit: () => [use('ripens'), use('dish', { many: 1, names: ['sausage and a star berry'] })], pilfered_sausage: () => [use('dish', { many: 2, names: ['heartbeets or dewberries'] })],
   grumble_honey: () => [use('honeyed', { percent: FIXED.longer })], edelweiss: () => [use('bold', { percent: FIXED.stronger })],
   spirit_salt: () => [use('salts', { many: SALT.most }), use('salty')],
   recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], spirit_whistle: () => [use('calls'), use('kept')], flax_backpack: () => [use('spaces', { many: DEEPER })], amber_backpack: () => [use('spaces', { many: DEEPER * 2 })], golden_backpack: () => [use('spaces', { many: DEEPER * 3 })], deeper_backpack: () => [use('spaces', { many: DEEPER })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
@@ -300,6 +300,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
 export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[] {
   const does = (): Effect[] => {
     switch (id) {
+      case 'rests': return [{ when: 'calm', does: stat('regen', power) }];
       case 'mends': return [{ does: stat('mended', power) }];
       case 'shows': return [{ does: { k: 'shows', far: power, rare: power >= BUFFS.shows.strong } }];
       case 'armor': return [{ does: stat('armor', power, true) }];

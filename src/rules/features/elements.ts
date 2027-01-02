@@ -57,6 +57,8 @@ export type Mark = readonly [id: number, x: number, z: number];
 export type ElementNews =
   /** What someone's weapon is made of now. */
   | { t: 'edge'; who: number; elements: readonly Element[]; /** The blade is only light. */ ethereal?: true }
+  /** Only for whoever it is about: every element that anything of theirs puts on enemies, from their weapon, their other gear or a patch. */
+  | { t: 'yours'; elements: readonly Element[] }
   /** Lightning goes from the first to each of the others in turn. With a blow it begins when that one lands. */
   | { t: 'jump'; by: number; path: Mark[]; /** It isn't from a blow, so it begins at once. */ soon?: true }
   /** It comes down on `at`. */
@@ -80,13 +82,15 @@ interface World {
   blows: Map<Player, Struck[]>;
   later: { at: number; run: () => void }[];
   edges: Map<number, { elements: readonly Element[]; ethereal: boolean }>;
+  /** What each person was told last of all their elements. */
+  yours: WeakMap<Player, string>;
   /** Who gets health back bit by bit, how often still, and when next. */
   growing: Map<Player, { left: number; next: number }>;
   /** How much life each person could steal at that moment. It fills up again within a second. */
   stolen: Map<Player, { room: number; at: number }>;
 }
 const worlds = new WeakMap<Adventure, World>();
-const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { blows: new Map(), later: [], edges: new Map(), growing: new Map(), stolen: new Map() }).get(adventure)!;
+const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { blows: new Map(), later: [], edges: new Map(), yours: new WeakMap(), growing: new Map(), stolen: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: ElementNews, player?: Player) => { adventure.news('elements', news as unknown as Note, player); };
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const markOf = (who: Enemy): Mark => ['kind' in who ? who.id : 0, round(who.x), round(who.z)];
@@ -306,9 +310,15 @@ export function castFree(adventure: Adventure, player: Player, dir: number, { it
 }
 Object.assign(ABILITIES, { lightning_pendant: lightningPendant, life_pendant: lifePendant });
 
+/** Every element that something of theirs puts on enemies. */
+function allOf(adventure: Adventure, player: Player): Element[] {
+  const { slots, chains } = buildOf(adventure, player);
+  return [...new Set([...Object.values(slots).flatMap(piece => [...(piece?.elements ?? []), ...(piece?.embers ?? [])]), ...chains.flatMap(link => link.elements)])];
+}
+
 export const elements: Feature = {
   gear: true,
-  joined(adventure, player) { for (const [who, { elements, ethereal }] of worldOf(adventure).edges) if (elements.length) tell(adventure, { t: 'edge', who, elements, ...(ethereal && { ethereal }) }, player); },
+  joined(adventure, player) { worldOf(adventure).yours.delete(player); for (const [who, { elements, ethereal }] of worldOf(adventure).edges) if (elements.length) tell(adventure, { t: 'edge', who, elements, ...(ethereal && { ethereal }) }, player); },
   left(adventure, player) { const world = worldOf(adventure); world.edges.delete(player.id); world.blows.delete(player); world.growing.delete(player); world.stolen.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, due = world.later.filter(o => o.at <= now);
@@ -317,6 +327,8 @@ export const elements: Feature = {
     world.blows.clear();
     for (const [who, o] of world.growing) if (now >= o.next) { heal(adventure, who, 1); o.next += LIFE.every; if (--o.left <= 0 || isDown(adventure, who)) world.growing.delete(who); }
     for (const player of adventure.players.values()) {
+      const own = allOf(adventure, player), said = own.join();
+      if (said !== (world.yours.get(player) ?? '')) { world.yours.set(player, said); tell(adventure, { t: 'yours', elements: own }, player); }
       const elements = elementsIn(adventure, player), ethereal = !!buildOf(adventure, player).slots.weapon?.ethereal, had = world.edges.get(player.id);
       if (elements.join() === (had?.elements ?? NONE).join() && ethereal === !!had?.ethereal) continue;
       world.edges.set(player.id, { elements, ethereal });

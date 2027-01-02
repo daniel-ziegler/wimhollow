@@ -1,5 +1,6 @@
 // What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
+import { TOUCH } from '../../rules/patch-touch';
 import { SPOTS } from '../../rules/patch-spots';
 import { spotsAt } from '../../rules/patchwork';
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
@@ -14,7 +15,7 @@ import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit'
 import { ELEMENTALS } from '../../rules/elementals';
 import { DAISY, isDry, cellsOf, elementOf, type Element, isElemental, levelPower, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
-import { inOne, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
+import { inOne, lower, partText, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, kindledEffect, pricksEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -78,7 +79,7 @@ export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, dashes: 'Dashes in a row', range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
   pricks: upper(STATS.hits), burn: upper(STATS.burn), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
-  plates: 'Off one hit per plate', dares: `${STATS.armor} after a ${lower(WHENS.dash_hit)}`, clings: `${STATS.armor} per enemy close by`,
+  plates: 'Off one hit per plate', dares: `${STATS.armor} after a ${lower(WHENS.dash_hit)}`, clings: `${STATS.armor} per enemy close by`, knits: `${STATS.health} a second in a fight`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was && f.sort !== 'wait' ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
@@ -107,6 +108,27 @@ export function levelsOf(id: number, does: Working): string[] {
   const link = does.chains.find(l => l.from === id), given = new Set(does.currents.filter(c => c.to === id && !c.gear).map(c => c.element)), level = does.levels.get(id);
   return link && level ? [...new Set([...link.elements, ...given])].filter(e => link.elements.includes(e) || level > 1).map(e => { const [name, does] = levelText(e, level).split(': '); return row('gains', name!, does!); }) : [];
 }
+/** A connection that does nothing, of a patch that isn't stopped as a whole: where it is, and why. */
+export interface Dud { from: number; to: number; x: number; y: number; way: number; why: Why }
+/** Every connection that touches gear, or a patch that could have taken its element, for nothing. */
+export function dudsOn({ pieces }: Board, does: Working): Dud[] {
+  const reached = new Set(does.currents.flatMap(c => c.by)), works = new Set(does.arrows.filter(a => a.state === 'on').map(a => a.from));
+  const elements = does.lost.filter(l => reached.has(l.by) && !does.off.has(l.by)).map(({ by, from: _, to, x, y, way, element, has }): Dud => {
+    const { item } = pieces[to]!, heals = pieceOf(item)!.chain?.spell === 'heals' && element !== 'life';
+    return { from: by, to, x, y, way, why: heals ? { k: 'useless', item } : { k: 'has', item, elements: has } };
+  });
+  const arrows = does.arrows.flatMap(({ from, to, x, y, way, state, back }): Dud[] => {
+    if (back || to === null || state === 'on' || does.off.has(from)) return [];
+    const { item } = pieces[to]!, patch = pieces[from]!.item, { chain, passes } = pieceOf(patch)!;
+    if (state === 'full') return [{ from, to, x, y, way, why: { k: 'full', item } }];
+    // Where no arrow works, the text of the whole patch says why.
+    if (!works.has(from) || !wornIn(item) || chain || passes) return [];
+    return [{ from, to, x, y, way, why: patch === 'hourglass' ? { k: 'lacks', item, stats: ['cooldown'] } : does.cores.boots?.placed === to && !does.cores.boots.element ? { k: 'lacks', item, stats: ['damage', 'healing', 'range'] } : { k: 'useless', item } }];
+  });
+  return [...elements, ...arrows];
+}
+/** The same in words, for one patch that works somewhere else. */
+export const dudLines = (board: Board, id: number, does: Working = work(board)): string[] => (whyNot(board, id, does) ? [] : [...new Set(dudsOn(board, does).filter(d => d.from === id).map(d => partText(d.why)))]);
 /** What a patch gives Efficacy to or turns into an element, other than gear, a line for each kind of patch. */
 export const shinesOn = (board: Board, from: number, does: Working): string[] => {
   const to = new Map<string, number>();
@@ -129,14 +151,6 @@ function together(names: readonly string[]): string {
   const all = [...new Set(names)].map(name => { const n = names.filter(o => o === name).length; return n > 1 ? `${n} ${name}s` : name; });
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '';
 }
-/** Where a patch in a chain goes on from here, or null if this is its end. */
-export function chainOn(board: Board, from: number, does: Working): string | null {
-  const link = does.chains.find(l => l.from === from), nameOf = (id: number) => ITEMS[board.pieces[id]!.item].name;
-  if (!link) return null;
-  const next = link.does === 'uses' ? [...does.chains, ...does.moments].filter(o => o.back && link.fronts.includes(o.back) && o.from !== from).map(o => o.from) : link.next, uses = link.fronts.map(slot => does.cores[slot]!.item);
-  const said = [...uses.map(item => `${ITEMS[item].name}${link.much > 1 ? ` at ${part(link.much)} strength` : ''}`), ...(next.length ? [together(next.map(nameOf))] : [])];
-  return said.length ? row('gains', 'Here', said.join(', then ')) : null;
-}
 /** What a patch has from the Efficacy that others give it: who gives it, and what it would do without. */
 export function shoneOn(board: Board, id: number, does: Working): string | null {
   const much = does.much.get(id), from = does.shines.filter(s => s.to === id), placed = board.pieces[id]!;
@@ -154,7 +168,7 @@ function copiedBy(board: Board, drop: Placed, seen: readonly Placed[] = []): Sew
 /** What a patch that uses energy says about it where it lies, or null if it is not one of them. */
 export function drawsOn({ pieces }: Board, id: number, does: Working): string | null {
   const flow = does.flows.find(f => f.to === id), pendant = does.cores.pendant;
-  return !flow || !pendant || !flow.draws && !pieceOf(pieces[id]!.item)!.conducts ? null : flow.draws ? `Connected: ${flow.draws} ${STATS.energy} each time.` : `Connected to your ${ITEMS[pendant.item].name}.`;
+  return !flow || !pendant || !flow.draws && !pieceOf(pieces[id]!.item)!.conducts ? null : flow.draws ? `Costs ${flow.draws} ${STATS.energy} each time.` : `Connected to your ${ITEMS[pendant.item].name}.`;
 }
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null { const why = whyOf(board, id, does); return why && whyText(why); }
@@ -174,7 +188,7 @@ export function stoppedBy(board: Board, id: number, does: Working = work(board))
 /** The patches that give an element to something. */
 const elementsAt = (board: Board, to: number, does: Working) => [...new Set(does.currents.filter(c => c.to === to && isElemental(board.pieces[c.by[0]!]!.item)).flatMap(c => c.by))];
 /** Whether one patch stops the other by touching it: a Hot Coal or a Bramble Thorn, or a Loner of the same kind. */
-const stops = (board: Board, by: number, id: number) => { const a = board.pieces[by]!, b = board.pieces[id]!, sewn = pieceOf(a.item)!.sewn, near = within(b, 1).some(c => cellsOf(a).some(o => o[0] === c[0] && o[1] === c[1])); return near && (a.item === b.item ? !!pieceOf(a.item)!.loner : !!sewn && ('push' in sewn || 'area' in sewn && !!sewn.smothers)); };
+const stops = (board: Board, by: number, id: number) => { const a = board.pieces[by]!, b = board.pieces[id]!, sewn = pieceOf(a.item)!.sewn, near = within(b, 1).some(c => cellsOf(a).some(o => o[0] === c[0] && o[1] === c[1])); return near && !!pieceOf(a.item)!.chokes || near && (a.item === b.item ? !!pieceOf(a.item)!.loner : !!sewn && ('push' in sewn || 'area' in sewn && !!sewn.smothers)); };
 function whyOf(board: Board, id: number, does: Working): Why | null {
   const why = reasonFor(board, id, does);
   if (why?.k !== 'needs' || SPOTS.on === 'off') return why;
@@ -190,7 +204,9 @@ function reasonFor(board: Board, id: number, does: Working): Why | null {
   if (isDry(does, id)) return dry;
   if (info.conducts) return !SPIRIT.on ? needs({ what: 'energy' }) : !does.flows.some(f => f.to === id) ? dry : does.flows.some(f => f.from === id) ? null : needs({ what: 'draws', place: 'touching' });
   const by = does.off.get(id);
-  if (by !== undefined) { const item = itemAt(by), { sewn } = pieceOf(item)!, lacks = !stops(board, by, id) && info.needs; return { k: lacks ? lacks === 'light' ? 'dark' : 'calm' : item === placed.item ? 'another' : sewn && 'area' in sewn ? 'touches' : 'pointed', item }; }
+  if (TOUCH.on && by === undefined && info.gifts) return mine.length ? null : needs({ what: 'gear', place: 'touching' });
+  if (TOUCH.on && by === undefined && info.chain) return does.chains.some(l => l.from === id) ? null : needs({ what: info.chain.starts ? 'triggered' : 'gear', place: 'touching' });
+  if (by !== undefined) { const item = itemAt(by), { sewn } = pieceOf(item)!, lacks = !stops(board, by, id) && info.needs; return { k: lacks ? lacks === 'light' ? 'dark' : 'calm' : pieceOf(item)!.chokes ? 'touches' : item === placed.item ? 'another' : sewn && 'area' in sewn ? 'touches' : 'pointed', item }; }
   // An element patch works once it reaches something. Where other elements were stronger everywhere, it says which.
   if (isElemental(placed.item)) {
     if (does.currents.some(c => c.by.includes(id))) return null;
@@ -248,10 +264,11 @@ function reasonFor(board: Board, id: number, does: Working): Why | null {
 export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }
 /** The numbers of everything on a board. */
 export function sumOf(board: Board): Sum {
-  const { slots, health, pricks, guards, clings } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
+  const { slots, health, knits, pricks, guards, clings } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
   if (health) whole.push(factOf('health', more('health', health, true)));
+  if (knits) whole.push({ sort: 'knits', value: `+${tenth(knits)}`, word: NAMES.knits, changed: true, worse: false, was: '' });
   if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: STATS.hits, changed: true, worse: true });
-  if (guards) whole.push(factOf('guards', { ...more('taken', -Math.min(SHELTER.most, guards)), to: 'group', within: SHELTER.reach }));
+  if (guards) whole.push(factOf('guards', more('taken', -Math.min(SHELTER.most, guards))));
   if (clings) whole.push({ sort: 'clings', value: `+${tenth(clings)}`, word: `${STATS.armor} per enemy close by`, changed: true, worse: false, was: '' });
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
 }

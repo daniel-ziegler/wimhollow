@@ -31,7 +31,8 @@ export type ClientMessage =
   | { t: 'ask'; feature: FeatureName; ask: Record<string, unknown> }
   | { t: 'here' }
   /** They are going to the main menu. The answer is `safe`, once all of theirs is saved. */
-  | { t: 'leave' };
+  /** back: only for a while, because this browser can't draw the world right now. */
+  | { t: 'leave'; back?: true };
 
 export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number; story?: number }
 
@@ -41,7 +42,8 @@ export type Moved = [id: number, x: number, z: number, facing: number, story?: n
 export type ServerMessage =
   | { t: 'welcome'; you: number; tick: number; players: PlayerInfo[]; objects: PlacedObject[]; wild?: Changes & { land: LandName }; adventure?: { things: Thing[]; bag: Items; recipes: RecipeId[] } }
   | { t: 'joined'; player: PlayerInfo }
-  | { t: 'left'; id: number }
+  /** away: they are coming back, see `leave`. */
+  | { t: 'left'; id: number; away?: true }
   /** moved: who moved since the last message. ack: the last of your own steps the server has taken. */
   | { t: 'tick'; tick: number; moved: Moved[]; ack?: number }
   | { t: 'placed'; object: PlacedObject }
@@ -121,8 +123,10 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
     case 'ask':
       return isFeatureName(m.feature) && typeof m.ask === 'object' && m.ask !== null && !Array.isArray(m.ask)
         ? { t: 'ask', feature: m.feature, ask: m.ask as Record<string, unknown> } : null;
-    case 'here': case 'leave':
-      return { t: m.t };
+    case 'here':
+      return { t: 'here' };
+    case 'leave':
+      return m.back === true ? { t: 'leave', back: true } : { t: 'leave' };
     default:
       return null;
   }

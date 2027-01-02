@@ -1,4 +1,4 @@
-// The Nightglass Shield, the endgame weapon of tanks. Every hit that its owner takes cracks it, and light shines out of each crack. The last blow of its combo lets all of that light out at once, over everyone around.
+// The Nightglass Shield, the endgame weapon of tanks. Every hit that its owner takes cracks it, and light shines out of each crack. The huge bash at the end of its combo lets all of that light out at once, over everyone around.
 // Its right click sends a ghost of it to wherever somebody points, through everyone on the way, and marks them. Pressed again, it takes its owner to the ghost, wherever that is just then. Their next hit on somebody marked does more, and makes them go for its owner.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';

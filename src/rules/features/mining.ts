@@ -2,7 +2,7 @@
 // Whoever helped gets everything that a rock gives, and has their own chance of a rare find.
 import type { Adventure } from '../adventure';
 import type { Items } from '../items';
-import { bestPick, BLOW, breaks, PICKS, DONE, FINDS, givesOf, isGood, isOre, judge, LUCKY, oddsOf, ORES, ROCK_REACH, roll, WHOLE, workOf, type Ore, type PickId, type Quality, type Rarity } from '../mining';
+import { bestPick, BLOW, breaks, PICKS, DONE, FINDS, givesOf, isGood, isOre, rowAfter, judge, LUCKY, oddsOf, ORES, ROCK_REACH, roll, WHOLE, workOf, type Ore, type PickId, type Quality, type Rarity } from '../mining';
 import { countsFrom } from '../late';
 import { far } from '../numbers';
 import { KNACK, ROCK_TEACHES, WELL_TEACHES } from '../professions';
@@ -41,7 +41,7 @@ export const helpedFrom = (people: number): number => Math.min(HELPED, 0.5 / Mat
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
 /** Saved with a world, as the note `mining:rocks`: which round of the rocks' places it has. */
-const LAID = 5;
+const LAID = 7;
 /** How much rarer a find is in one of the small boulders that lie everywhere (boulders.ts), so that they are mostly for stone. */
 const LOOSE_HIDES = 1 / 3;
 /** In a group, rocks with amber, silver, rose quartz or nightglass are back sooner, because Becca wants more of those for more people: with each further person who plays, this much more of them comes back in the same time. Up to `most` people count. Plain rocks take as long as ever, because she found too many stones in a group. */
@@ -66,7 +66,7 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   if (!isOre(ore) || !pick || !breaks(pick, ore) || isDown(adventure, player) || far(player, thing) > ROCK_REACH + SLACK || !adventure.land.reaches(player, thing)) return;
   const last = people.get(player.id);
   if (last && now - last.from < BLOW.apart) return;
-  const before = last && now - last.at < BLOW.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), { blow: quality, saved, wave } = struck(adventure, player, judge(off, ore, pick, wideOf(adventure, player))), streak = isGood(quality) ? before + 1 : 0;
+  const before = last && now - last.at < BLOW.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), { blow: quality, saved, wave } = struck(adventure, player, judge(off, ore, pick, wideOf(adventure, player))), streak = rowAfter(before, isGood(quality));
   people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, BLOW.apart, now) : now });
   chip(adventure, player, thing, ore, pick, quality, workOf(off, before, ore, pick, quality) * armsOf(adventure, player), { streak, ...(saved && { saved }) });
   if (wave) shock(adventure, player, thing);
@@ -122,11 +122,14 @@ export const mining: Feature = {
     if (laid === LAID) return;
     // Amber moved further out once. A world from before that keeps its other rocks where they are.
     if (laid && Number(laid) < 2) for (const rock of adventure.thingsOf('ore_rock')) if (rock.state.ore === 'amber') adventure.remove(rock);
-    const kept = [...adventure.thingsOf('ore_rock').map(({ x, z }) => ({ x, z, radius: 6 })), ...builtOn(adventure).map(({ x, z }) => ({ x, z, radius: HOME }))];
+    // Since then each region has its own ore. Only rocks close to what people built stay, and so do plain ones and those on the mountain. Older land than the divided one keeps its places.
+    const anew = !laid || Number(laid) < 7 && !!adventure.land.map.wild?.start, homes = builtOn(adventure);
+    if (laid && anew) for (const rock of [...adventure.thingsOf('ore_rock')]) if (rock.state.ore !== 'stone' && rock.x >= 0 && rock.z >= 0 && homes.every(t => far(t, rock) > HOME)) adventure.remove(rock);
+    const kept = [...adventure.thingsOf('ore_rock').map(({ x, z }) => ({ x, z, radius: 6 })), ...homes.map(({ x, z }) => ({ x, z, radius: HOME }))];
     const { early, ...all } = rockSpots(adventure.land, [...closedWithGear(adventure), ...kept], hides);
     // A world from before the silver rocks on the way to the mountain gets those, and keeps the ones up there.
     if (laid) all.dawnsilver = early;
-    for (const [ore, spots] of Object.entries(all)) if (!laid || ore === 'dawnsilver' || ore === 'amber' && Number(laid) < 2 || Number(laid) < 3 && (ore === 'rose_quartz' || ore === 'nightglass')) spots.forEach(({ x, z }, i) => {
+    for (const [ore, spots] of Object.entries(all)) if (!laid || (anew ? ore !== 'stone' : ore === 'dawnsilver' && Number(laid) < 5) || ore === 'amber' && Number(laid) < 2 || Number(laid) < 3 && (ore === 'rose_quartz' || ore === 'nightglass')) spots.forEach(({ x, z }, i) => {
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz);
       adventure.add('ore_rock', x, z, { ore, shape: i % 3 });
     });

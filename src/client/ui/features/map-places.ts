@@ -21,7 +21,7 @@ import { cookIn, cookStageOf } from '../../cook';
 import { findsNear } from '../../finds-near';
 import { spiritIn, spiritStageOf } from '../../stump-spirit';
 import { hasSpirit, SPIRIT_NAME } from '../../../rules/stump-spirit';
-import { farmMarks, trackedGoals } from '../../goals';
+import { farmMarks, mantisWaits, trackedGoals } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
@@ -35,7 +35,7 @@ import { WEAPON_MAPS } from '../../../rules/weapon-maps';
 import { BOSS_MAPS, mapGoal, markedOn } from '../../weapon-maps';
 import { itemInfo, type ItemId } from '../../../rules/items';
 import type { IconName } from './map-icons';
-import { WHOLE } from './map-whole';
+import { WHOLE } from '../../played';
 
 export interface MapPlace {
   x: number; z: number;
@@ -44,6 +44,8 @@ export interface MapPlace {
   name: string;
   /** One short sentence under the name, for flavor. Leave it out when the name says enough, and never give away a puzzle or what wakes a boss. */
   line?: string;
+  /** An enemy camp, whose marks for how hard it is stand under its name. */
+  camp?: GameIsle;
   /** A bigger icon. */
   boss?: true;
   /** A smaller icon, for what there is a lot of. It never shows at the edge. */
@@ -112,7 +114,8 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     x, z, icon: 'garden' as const, name: all.map(one => itemInfo(one).name).join(' and '), unseen: true as const, wanted: step === 'own' && follows.has(mapGoal(id)), ...(step === 'own' && { track: mapGoal(id) }), shows: { item: id, how: step === 'made' ? 'made' as const : step === 'known' ? 'known' as const : 'waits' as const },
     line: step === 'made' ? 'You have made it.' : step === 'known' ? 'You know the recipe. Craft it at a workbench.' : WEAPON_MAPS[id].boss ? BOSS_MAPS[WEAPON_MAPS[id].boss].task : 'Solve this puzzle to learn the recipe.',
   })); },
-  ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
+  // Gone once you have beaten her, because she doesn't wake for you again until she is the Midnight Seamantis.
+  game => { const { gear, land: { map: { mantis } } } = game; return gear && mantis && mantisWaits(game) ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []; },
   ({ gear, land: { map } }) => (gear ? ([['knightshift', 'Brightbeard', 'He is old, and he would love a fight.'], ['snufferer', 'The Pandragon', 'It was asleep. Now it isn’t.']] as const).flatMap(([kind, name, line]) => { const at = lateHome(map, kind); return at ? [{ ...at, icon: kind, name, line, boss: true as const }] : []; }) : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
@@ -137,7 +140,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Enemy camps with land of their own, and whoever calls people to one.
   ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
     const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
-    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
+    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, camp: site.id, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
   }) : []),
   // The areas of the wide land.
   game => {
@@ -154,7 +157,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Last, so that they hide nothing.
   game => stones(game, false),
   // What a good gatherer knows is there.
-  game => findsNear(game).map(({ x, z, name, icon }): MapPlace => ({ x, z, name, icon, unseen: true, small: true })),
+  game => findsNear(game).map(({ x, z, name, icon, prized }): MapPlace => ({ x, z, name, icon, unseen: true, ...(!prized && { small: true }) })),
   // Rare trees, once you have been near one. Never one that got away: nothing shows where it went.
   ({ land }) => rareTreesOf(land).flatMap(t => (isAway(land, t.id) ? [] : [{ x: t.x, z: t.z, icon: TREE_ICONS[t.wood as RareWood], name: nameOf(t), line: 'Everyone who stands by gets its wood.' }])),
 ];

@@ -13,8 +13,8 @@ export const isDishId = (value: unknown): value is DishId => typeof value === 's
 
 /** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. The sausage goes into three special dishes, and the honey is a spice. */
 export const FROM_ENEMIES = ['pilfered_sausage', 'grumble_honey'] as const;
-/** What people cook with: nine plants, each for one use, and the sausage. Honey and edelweiss are only spices, see spices.ts. */
-export const INGREDIENTS: readonly Ingredient[] = ['starberry', 'heartbeet', 'acorn_squash', 'bellsquash', 'dewberry', 'cloudberry', 'unicorn_carrot', 'glowcap', 'bilberry', 'pilfered_sausage'];
+/** What people cook with: nine plants, each for one use, the sausage, and the rare Starlit Fruit for the Stubborn Stew. Honey and edelweiss are only spices, see spices.ts. */
+export const INGREDIENTS: readonly Ingredient[] = ['starberry', 'heartbeet', 'acorn_squash', 'bellsquash', 'dewberry', 'cloudberry', 'unicorn_carrot', 'glowcap', 'bilberry', 'pilfered_sausage', 'starlit_fruit'];
 /** What is or was in any dish. Old dishes and pots that were saved still have the others. */
 const EVER = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bilberry', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
 export type Ingredient = (typeof EVER)[number];
@@ -73,7 +73,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   // One plant twice, so that its buff is the stronger one.
   cloud_jam: { mix: ['dewberry', 'dewberry', 'cloudberry'], how: 'pot' },
   midnight_jam: { mix: ['elderberry', 'elderberry', 'bilberry'], how: 'pot' },
-  stubborn_stew: { mix: ['pilfered_sausage', 'starberry', 'starberry'], how: 'pot', page: 'seamantis', special: { saves: 0.5 } },
+  // A second life, so it takes a rare fruit, and its page comes from the last boss before the market. Tobias found it too easy to get.
+  stubborn_stew: { mix: ['pilfered_sausage', 'starlit_fruit', 'starberry'], how: 'pot', page: 'bellwether', special: { saves: 0.5 } },
   wayfinder_soup: { mix: ['glowcap', 'glowcap', 'bilberry'], how: 'pot', page: 'wartlock', special: { leads: 2 } },
   foragers_hash: { mix: ['unicorn_carrot', 'unicorn_carrot', 'moonmorel'], how: 'pan' },
   squash_roast: { mix: ['acorn_squash', 'acorn_squash', 'bellsquash'], how: 'pan' },
@@ -88,8 +89,9 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
   // With something from an enemy, and two of a plant.
   honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
-  picnic_skillet: { mix: ['pilfered_sausage', 'dewberry', 'dewberry'], how: 'pan', special: { lures: 1 }, shares: true },
-  whirly_omelet: { mix: ['pilfered_sausage', 'heartbeet', 'heartbeet'], how: 'pan', special: { whirls: 1 } },
+  // Whoever draws the enemies lives on the healing of friends in the fight.
+  picnic_skillet: { mix: ['pilfered_sausage', 'dewberry', 'dewberry'], how: 'pan', also: { mends: 0.2 }, special: { lures: 1 }, shares: true },
+  whirly_omelet: { mix: ['pilfered_sausage', 'heartbeet', 'heartbeet'], how: 'pan', page: 'seamantis', special: { whirls: 1 } },
   cloud_fondue: { mix: ['grumble_honey', 'heartbeet', 'heartbeet'], how: 'pot', special: { softens: 1 } },
 };
 

@@ -1,5 +1,8 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
+import { touchLines } from './touch-text';
+import { TOUCH } from '../../rules/patch-touch';
+import { likeLine } from './like-text';
 import { hands } from '../hands';
 import type { Cell } from '../../rules/patchwork';
 import { picks } from './features/patchwork-cloth';
@@ -21,7 +24,7 @@ import { rightKnown } from './right-known';
 import { picture } from './pictures';
 import { pieceNow, sews, statTable, stripOf, thanOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type WordId } from './words';
-import { briefCard, briefOf, isWhole, moreLine, onWhole } from './brief';
+import { abilityLine, briefCard, briefOf, isWhole, moreLine, onWhole } from './brief';
 import { rareMark, rareWords } from './rare-look';
 import './tip.css';
 
@@ -30,13 +33,13 @@ const coarse = () => hands.touch;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && !TOUCH.on && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button || wear === 'weapon' || wear === 'pendant' && energyIn(item) ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** The same for a card: how rare it is stands on a label in its color (rare-look.ts). */
 export const kindHtml = (item: ItemId): string => { const word = rareWords(item); return word ? `<span class="rare-word"${rareMark(item)}>${mark(item)}${word}</span>` : kindLine(item); };
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
-export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${energy ? priceLine({ energy, each: 'trigger' }) : ''}${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}`; };
+export const patchLines = (item: ItemId): string => { const touching = touchLines(item); if (touching) return touching; const energy = SPIRIT.on && drawOf(item); return `${energy ? priceLine({ energy, each: 'trigger' }) : ''}${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}${abilityLine(item)}${likeLine(item)}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
 const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? buttonPart(name, effects, price) : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
@@ -391,6 +394,9 @@ export class Tip {
     const from = beside ? { x: list ? Math.min(own.right, list.right) : own.right, y: along(s => s.right > own.right - 2, 'top', 'bottom') } : { x: along(s => s.bottom > own.bottom - 2, 'left', 'right'), y: list ? Math.min(own.bottom, list.bottom) : own.bottom };
     // What is half scrolled away has its thread where it still shows.
     if (list) { if (beside) from.y = within(from.y, list.top + 6, list.bottom - 6); else from.x = within(from.x, list.left + 6, list.right - 6); }
+    // A small cross on a connection that does nothing stays free.
+    const svg = (on as Partial<SVGElement>).ownerSVGElement, duds = svg ? [...svg.querySelectorAll<SVGGElement>(`.dud[data-dud="${on.dataset.piece}"]`)] : [], square = field.getBoundingClientRect().width / (FIELD * SQUARE + 12) * SQUARE;
+    if (duds.some(d => { const r = d.lastElementChild!.getBoundingClientRect(); return Math.hypot(mid(r.left, r.right) - from.x, mid(r.top, r.bottom) - from.y) < square * 0.3; })) { if (beside) from.y += square * 0.3; else from.x += square * 0.3; }
     const to = beside ? { x: card.left, y: within(from.y, card.top + 26, card.bottom - 26) } : { x: within(from.x, card.left + 26, card.right - 26), y: card.top };
     // Its color begins in the middle of the ring around what it is about, and its dark edge outside of that, so that both are one line. In a list the ring is an outline in pixels, on the board it is a drawing (patchwork.css, picks).
     const one = field.getBoundingClientRect().width / (FIELD * SQUARE + 12), [color, dark] = list ? this.pin ? [2, 5] : [1, 3] : this.pin ? [6 * one, 8.5 * one] : [-3 * one, 0.5 * one];
@@ -399,13 +405,15 @@ export class Tip {
     this.thread.setAttribute('class', `thread${this.pin ? ' stays' : ''}`); this.thread.setAttribute('aria-hidden', 'true');
     this.thread.innerHTML = `<path class="under" d="M${curve}"/><path class="front" d="M${at(begins + color, a)}L${curve}"/>`;
     if (this.thread.parentElement !== field) field.querySelector('.cloths')!.after(this.thread);
-    const edge = on.querySelector('.halo path')?.getAttribute('d'), svg = (on as Partial<SVGElement>).ownerSVGElement;
+    const edge = on.querySelector('.halo path')?.getAttribute('d');
     if (!edge || !svg) { this.ring.remove(); return; }
     this.ring.setAttribute('class', `ring${this.pin ? ' stays' : ''}`); this.ring.setAttribute('aria-hidden', 'true'); this.ring.setAttribute('viewBox', svg.getAttribute('viewBox')!);
     // After a click it is picked, and looks like everything that is.
     const cells = this.pin ? on.dataset.cells?.split(' ').map(c => c.split(',').map(Number) as unknown as Cell) : undefined;
     const html = cells ? picks(cells) : ['glow', 'under', 'front'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
-    if (this.ringed !== html) this.ring.innerHTML = this.ringed = html;
+    // It would lie below the ring, so it is drawn once more above it.
+    const all = html + duds.map(d => d.outerHTML).join('');
+    if (this.ringed !== all) this.ring.innerHTML = this.ringed = all;
     if (this.ring.parentElement !== field) field.append(this.ring);
   }
   /** The words that it can explain. */

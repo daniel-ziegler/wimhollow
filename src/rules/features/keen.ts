@@ -19,7 +19,7 @@ const blowsIn = (adventure: Adventure) => blows.get(adventure) ?? blows.set(adve
 const leftOf = (adventure: Adventure, who: Imp | Foe) => ('kind' in who ? who.hp / fullHealth(kindOf(who), who, adventure.gear) : who.left ?? 1);
 
 STRUCK.push((adventure, struck) => {
-  const { steals, crits, finishes } = buildOf(adventure, struck.player).slots.weapon ?? {};
+  const { crits, finishes, steals } = buildOf(adventure, struck.player).slots.weapon ?? {};
   if (!steals && !crits && !finishes) return;
   const all = blowsIn(adventure), mine = all.get(struck.player);
   if (mine) mine.push(struck); else all.set(struck.player, [struck]);

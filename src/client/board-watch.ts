@@ -2,6 +2,7 @@
 // It only reads what the server says anyway, and the window while that is open. Nothing runs for each picture or movement of the mouse.
 import { MOST_BOARD, MOST_BOARD_LETTERS, type BoardCode, type BoardEntry, type Plain } from '../rules/plays';
 import type { Packed } from '../rules/patchwork';
+import { isFor } from './keys';
 
 type Piece = (string | number)[];
 /** Milliseconds: how long the mouse rests on a patch on offer until that counts as looking at it, and how far apart in pixels a press and its end are for a drag. */
@@ -27,7 +28,7 @@ export class BoardWatch {
   constructor(private readonly now: () => number, private readonly safely: (work: () => void) => void, private readonly full: () => void) {
     const after = (by: string) => { this.by = by; this.byAt = performance.now(); for (const ms of [0, 300]) setTimeout(() => this.safely(() => this.look()), ms); };
     // Only these keys, and only what a button is called in the code.
-    addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyP' || e.code === 'Escape')) after(e.code); }, true);
+    addEventListener('keydown', e => { if (!e.repeat && (isFor(e.code, 'patchwork') || e.code === 'Escape')) after(e.code); }, true);
     addEventListener('click', e => this.safely(() => {
       const at = e.target as Element, button = at.closest?.<HTMLElement>('button, [data-at], [role=button]');
       if (!button) return;
@@ -62,14 +63,14 @@ export class BoardWatch {
     const on = boardElement(), shows = on?.checkVisibility() ?? false, practises = document.getElementById('patch-practice') !== null;
     if (practises !== this.practises) { this.practises = practises; this.add('practice', practises ? 'starts' : 'ends'); }
     if (on && shows && !this.open) {
-      this.open = { on, at: this.now(), offered: '' };
+      this.open = { on, at: performance.now(), offered: '' };
       this.add('open', performance.now() - this.byAt < 2500 ? this.by : '', this.board as unknown as Plain, this.numbers(on));
       if (this.heard !== on) { this.heard = on; this.follow(on); }
     } else if (!shows && this.open) {
       this.rested();
       const { at, on: was } = this.open;
       this.open = null;
-      this.add('close', Math.round(this.now() - at), this.board as unknown as Plain, this.numbers(was));
+      this.add('close', Math.round((performance.now() - at) / 1000), this.board as unknown as Plain, this.numbers(was));
     }
     if (!this.open) return;
     const offered = [...this.open.on.querySelectorAll<HTMLElement>('.picks [data-pick]')].filter(e => !e.classList.contains('waits')).map(e => e.dataset.pick!), all = offered.join();

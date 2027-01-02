@@ -4,6 +4,7 @@ import type { MenderNews } from '../../../rules/features/mender';
 import { FAVOR, MENDER_NAME, YARN_AT } from '../../../rules/mender';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
+import { steed } from '../../steed/ride';
 import { hands } from '../../hands';
 import { favorOf, hearMender, menderIn, menderOf, seeksStatue, setTalking, statueIn, yarnLeft } from '../../mender';
 import { teacherNews } from '../../patch-teacher';
@@ -22,8 +23,8 @@ import './mender.css';
 const REACH = 5.2, LEAVES = 8.5, PICKS = 2.2, HEARS = 15;
 /** With an angry enemy this close, a click fights. */
 const ANGRY = 5;
-/** In the market, in milliseconds: how long Wim is silent after its memory before it wanders off, and how long it looks around at each stop. In tiles: from how close it speaks about the statue, how close it counts as there, and how far ahead of you it goes at most. */
-const WANDERS = { first: 7000, looks: 2600, hears: 4.5, there: 0.5, ahead: 9 } as const;
+/** In the market, in milliseconds: how long Wim is silent after its memory before it wanders off, and how long it looks around at each stop. In tiles: from how close it speaks about the statue, how close it counts as there, how far ahead of you it goes at most, and how close to the statue you are there before it has looked around. */
+const WANDERS = { first: 7000, looks: 2600, hears: 4.5, there: 0.5, ahead: 9, found: 5 } as const;
 /** Where it looks first, from the statue: across the screen and down it. */
 const LOOKS = [{ right: -7, down: -6 }, { right: -4.5, down: 3 }] as const, RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 const readFor = (line: string) => 1500 + line.length * 42;
@@ -80,14 +81,20 @@ export const mender: StartScreen = app => {
   /** Wim looks around in the market, sees the statue, and remembers her a little. */
   function wanders(elapsedMs: number) {
     if (!seeksStatue(game) || !game.land.inMarket(game.position.x, game.position.z)) { if (waiting) { waiting = false; wim.awaits = null; } free = stop = stood = 0; speaks = null; return; }
+    wim.hurries = steed.rides;
+    const at = statueIn(game);
     if (speaks) {
+      // Whoever rides on takes it along, and hears the rest on the way.
+      if (steed.rides && to(at) > WANDERS.found) { waiting = false; wim.awaits = null; }
       if (wim.words || isCovered()) return;
       if (speaks === 'swirl') { speaks = 'hums'; wim.remarks({ text: wimText('mender.hums'), needs: [] }); return; }
       speaks = null; app.ask('mender', { statue: true }); return;
     }
     if (!wim.words && !isCovered()) free += Math.min(elapsedMs, 100);
     if (free < WANDERS.first) return;
-    const at = statueIn(game), by = LOOKS[stop], goal = by ? { x: at.x + by.right * RIGHT.x + by.down * DOWN.x, z: at.z + by.right * RIGHT.z + by.down * DOWN.z } : { x: at.x + 1.5 * DOWN.x, z: at.z + 1.5 * DOWN.z };
+    // A mount is past each stop before Wim has looked around there, and whoever stands at the statue already has found it.
+    if (steed.rides || to(at) < WANDERS.found) stop = LOOKS.length;
+    const by = LOOKS[stop], goal = by ? { x: at.x + by.right * RIGHT.x + by.down * DOWN.x, z: at.z + by.right * RIGHT.z + by.down * DOWN.z } : { x: at.x + 1.5 * DOWN.x, z: at.z + 1.5 * DOWN.z };
     // It stays in your sight, and goes on when you follow.
     const off = to(goal), near = Math.min(1, WANDERS.ahead / off), spot = { x: game.position.x + (goal.x - game.position.x) * near, z: game.position.z + (goal.z - game.position.z) * near };
     waiting = true; wim.awaits = { ...spot, y: aboveYou(spot.x, spot.z) + 1.15 };

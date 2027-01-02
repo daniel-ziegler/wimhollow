@@ -12,7 +12,7 @@ import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
 import { eat as eatNow } from '../src/rules/features/food';
-import { FOODS, type FoodId } from '../src/rules/food';
+import { FOODS, SAVES_AGAIN, type FoodId } from '../src/rules/food';
 import { COMBAT, inCombat } from '../src/rules/features/in-combat';
 import { lightAt, snapsTo, WAVES_OF_LIGHT } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -586,7 +586,7 @@ describe('food', () => {
     expect(Object.keys(fedOf(ada)).sort()).toEqual(['armor', 'hearts', 'quick']);
     // The first one ends the soonest, so it makes room.
     eat('dewberry');
-    expect([Object.keys(fedOf(ada)).sort(), healthOf(m.adventure, ada).most]).toEqual([['armor', 'mends', 'quick'], most]);
+    expect([Object.keys(fedOf(ada)).sort(), healthOf(m.adventure, ada).most]).toEqual([['armor', 'quick', 'rests'], most]);
     m.run(5 * 60_000);
     expect(fedOf(ada)).toEqual({});
   });
@@ -595,7 +595,7 @@ describe('food', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'stuffed_squash', 'roasted_squash', 'lantern_soup', 'dewberry'), eat = (food: FoodId) => { eatNow(m.adventure, ada, food); m.run(60_000); }, hearts = () => fedOf(ada).hearts;
     eat('roasted_squash'); const strong = hearts();
     eat('stuffed_squash'); eat('lantern_soup');
-    expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'mends']);
+    expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'rests']);
     expect(hearts()).toBe(strong);
     // The pie, whose hearts are as many as those of the squash, ends before a soup that is eaten late.
     m.run(8.5 * 60_000); m.adventure.give(ada, { lantern_soup: 1 }); eat('lantern_soup');
@@ -627,7 +627,12 @@ describe('food', () => {
     eatNow(m.adventure, ada, 'stubborn_stew'); m.run(100);
     drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(false);
-    drainPlayer(m.adventure, ada, 9999);
+    // Nor does a better one right after it, and it stays in the bag.
+    m.adventure.give(ada, { delicious_stubborn_stew: 1 });
+    expect([eatNow(m.adventure, ada, 'delicious_stubborn_stew'), m.adventure.bag(ada).delicious_stubborn_stew]).toEqual([false, 1]);
+    m.run(SAVES_AGAIN); expect(eatNow(m.adventure, ada, 'delicious_stubborn_stew')).toBe(true); m.run(100);
+    drainPlayer(m.adventure, ada, 9999); expect(isDown(m.adventure, ada)).toBe(false);
+    m.run(3000); drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(true);
   });
 
@@ -643,9 +648,10 @@ describe('food', () => {
     expect(lost[3]).toBeCloseTo(lost[0]! / 2);
   });
 
-  it('gives more health back out of a fight too with a dewberry', () => {
-    const back = (...food: ItemId[]) => { const m = meadow(), ada = m.join('Ada', X, Z, ...food); for (const eat of food) eatNow(m.adventure, ada, eat as FoodId); m.run(100); hurtPlayer(m.adventure, ada, 80, 0, 0); const was = healthOf(m.adventure, ada).health; m.run(12_000); return healthOf(m.adventure, ada).health - was; };
-    expect(back('dewberry') / back()).toBeCloseTo(1.15);
+  it('gives health back faster out of a fight with a dewberry, and much faster with a bowl of them', () => {
+    const back = (...food: ItemId[]) => { const m = meadow(), ada = m.join('Ada', X, Z, ...food); for (const eat of food) eatNow(m.adventure, ada, eat as FoodId); m.run(100); hurtPlayer(m.adventure, ada, 80, 0, 0); m.run(4500); const was = healthOf(m.adventure, ada).health; m.run(5000); return healthOf(m.adventure, ada).health - was; };
+    const plain = back();
+    expect([back('dewberry') / plain, back('dewberry_compote') / plain].map(Math.round)).toEqual([2, 5]);
   });
 
   it('gives one more of every fifth plant with a Nutty dish, from the ground and for each plant that a sickle reaps', () => {

@@ -6,7 +6,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { FOUND_MS, FRESH, MADE_MS, type Packed } from '../src/rules/features/bag';
+import type { Adventure } from '../src/rules/adventure';
 import { needsFor } from '../src/rules/features/crafting';
+import { endCombat, threaten } from '../src/rules/features/in-combat';
 import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId, type Items, type Recipe, type RecipeId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -178,6 +180,21 @@ describe('crafting', () => {
     expect(ada.news().every(n => (n as { made: unknown }).made === null)).toBe(true);
     ada.craft('thorn_sword', 1);
     expect(ada.bag()).toEqual({ thorn_sword: 1 });
+  });
+  it('makes patches anywhere for whoever has the needle, but never in a fight, and nothing else', () => {
+    world = 'gear'; sqlite = new DatabaseSync(':memory:'); start(); putBench(); start();
+    const ada = join('Ada'), made = () => (ada.news().at(-1) as { made: unknown }).made, { adventure } = room as unknown as { adventure: Adventure };
+    for (const learn of ['ladybird', 'planter']) ada.tool({ learn });
+    ada.give(needsFor('ladybird', 1)); ada.give(needsFor('planter', 1));
+    ada.craft('ladybird', 1); expect([made(), ada.bag().ladybird]).toEqual([null, undefined]);
+    ada.tool({ give: 'needle' });
+    const player = [...adventure.players.values()][0]!; threaten(adventure, player);
+    ada.craft('ladybird', 1); expect([made(), ada.bag().ladybird]).toEqual([null, undefined]);
+    endCombat(adventure, player);
+    ada.craft('planter', 1); expect([made(), ada.bag().planter]).toEqual([null, undefined]);
+    ada.craft('ladybird', 1); expect([made(), ada.bag().ladybird]).toEqual(['ladybird', 1]);
+    // Paid once: a second one is short.
+    ada.craft('ladybird', 1); expect([made(), ada.bag().ladybird]).toEqual([null, 1]);
   });
   it('ignores amounts and recipes that make no sense', () => {
     const ada = join('Ada'), all = needsFor('thorn_sword', 2);

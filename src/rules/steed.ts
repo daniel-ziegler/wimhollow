@@ -1,5 +1,5 @@
 // Where the Spirit Mount can go: over ponds and low stones too, which people walk around. The browser asks it for every picture, and the rules (features/steed.ts) for every place that a rider says they are at.
-import { isOnBridge } from './brook';
+import { isOnBridge, type Rail } from './brook';
 import { PLAYER_RADIUS } from './config';
 import { GATE, HEAPS, ruinOf, toRuin, WALLS } from './features/ruin';
 import type { Items } from './items';
@@ -41,9 +41,9 @@ export function around(land: Land, x: number, z: number, reach = 0.3) {
   const cx = Math.floor(x), cz = Math.floor(z), side = onBridge(land, x, z) ? 0.5 : 1.5, low: Low[] = [], beds: Low[] = [], rocks = new Map<number, number>(); let stops = false;
   for (let tz = cz - 3; tz <= cz + 3; tz++) for (let tx = cx - 3; tx <= cx + 3; tx++) for (const s of land.standing(tx, tz)) if ((s.kind === 'rock' || s.kind === 'boulder') && s.size <= LOW) rocks.set(s.id, s.size * 0.7);
   for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
-    for (const s of land.roundOn(tx, tz) as readonly { x: number; z: number; radius: number; id?: number; of?: number; rail?: object }[]) {
+    for (const s of land.roundOn(tx, tz) as readonly { x: number; z: number; radius: number; id?: number; of?: number; rail?: Rail }[]) {
       const far = hypot(s.x - x, s.z - z), high = rocks.get(s.of ?? s.id ?? -1);
-      if (high !== undefined) { if (far < s.radius + reach) low.push({ x: s.x, z: s.z, radius: s.radius, high }); } else if (far < (s.rail ? side : s.radius + 0.3)) stops = true;
+      if (high !== undefined) { if (far < s.radius + reach) low.push({ x: s.x, z: s.z, radius: s.radius, high }); } else if (far < (s.rail && s.rail.radius === undefined ? side : s.radius + 0.3)) stops = true;
     }
     for (const thing of land.thingsOn(tx, tz)) {
       const wide = solidRadius(thing); if (wide <= 0) continue;
@@ -97,10 +97,17 @@ export const overPond = (land: Land, x: number, z: number) => pondAt(land.map, x
 export const stands = (land: Land, x: number, z: number) => land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z));
 /** Whether it can have come from one place to the other in a moment: straight there, or around what is in between, with no more than AROUND tiles of a detour. */
 const AROUND = 1.4, FINE = 0.15;
+/** Whether nothing is in the way straight from one place to the other. */
+export function straight(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
+  const n = Math.ceil(hypot(to.x - from.x, to.z - from.z) / FINE);
+  for (let i = 1; i < n; i++) if (!passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n)) return false;
+  return true;
+}
+/** At how many places at most a rider says with one message that they turned (`by` in features/steed.ts). */
+export const CORNERS = 6;
 export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
-  const far = hypot(to.x - from.x, to.z - from.z), n = Math.ceil(far / FINE); let straight = true;
-  for (let i = 1; i < n && straight; i++) straight = passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n);
-  if (straight) return true;
+  if (straight(land, from, to)) return true;
+  const far = hypot(to.x - from.x, to.z - from.z);
   // From spot to spot, all of them so close together that no wall fits in between.
   const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
   for (const [a, b] of open) {

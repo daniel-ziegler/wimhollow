@@ -37,6 +37,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; ove
 .ally-bar.low svg { display: block; animation: ally-low 1.1s ease-in-out infinite; }
 @keyframes ally-low { 50% { transform: scale(.82); } }
 @media (prefers-reduced-motion: reduce) { .ally-bar.low svg { animation: none; } }
+/* A friend's name, see name-tags.ts: letters with an ink edge, in cream with a little of their cloak's color, and a bit of its thread under them. No box, so that it covers as little as it can. */
+#labels .name-tag { position: absolute; left: 0; top: 0; padding: 0 .25rem .5rem; font: 600 1rem/1.1 Fredoka, sans-serif; white-space: nowrap; color: color-mix(in srgb, var(--cloak) 22%, #fff8e4); -webkit-text-stroke: 3.5px #1d1830; paint-order: stroke fill; transition: opacity .25s; will-change: transform; }
+#labels .name-tag.in-fight { opacity: .65; }
+/* Right on their health, where the thread would only be one line more. */
+#labels .name-tag.on-bar { padding-bottom: .1rem; }
+.name-tag.on-bar svg { display: none; }
+#labels .name-tag.gives-way { opacity: 0; }
+.name-tag svg { position: absolute; left: 50%; bottom: 0; width: 2.5rem; translate: -50% 0; fill: none; stroke: #1d1830; stroke-width: 5; stroke-linecap: round; overflow: visible; }
+.name-tag path + path { stroke: var(--cloak); stroke-width: 2.2; }
 #labels > .low:not(.ally-bar) { position: absolute; left: 0; top: 0; width: 1.35rem; }
 #labels > .low:not(.ally-bar) svg { display: block; width: 100%; overflow: visible; animation: low 1.1s ease-in-out infinite; }
 @keyframes low { 50% { transform: scale(.86); } }
@@ -51,6 +60,13 @@ input { width: 100%; background: #fff8e4; color: #1d1830; }
 button { background: var(--button); color: #1d1830; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid #8ff5df; outline-offset: 2px; }
+#door .agree { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .55rem; font-size: .9rem; line-height: 1.4; }
+#door .agree input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; padding: 0; accent-color: #2f7f83; cursor: pointer; }
+#door .agree span { flex: 1; }
+#door .agree label { display: inline; font: inherit; cursor: pointer; }
+#door .agree button { min-height: 0; padding: 0; border: 0; background: none; color: #8ff5df; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
+#door .agree div { flex: 1 0 100%; max-height: 30vh; overflow: auto; }
+#door .agree p { margin: 0; }
 #door-note { margin: 0; min-height: 1.4em; font-size: .92rem; color: #ffdf86; }
 #door-note:empty { min-height: 0; }
 

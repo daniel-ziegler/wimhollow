@@ -9,6 +9,7 @@ import { stand } from './cook';
 import type { Feature } from './feature';
 import { marketStage, sawMemory } from './market';
 import { capsOfFriends, hasFreshCaps } from './mender-caps';
+import { isRider } from './riding';
 import { power } from './waystones';
 import { giveLight, hasLight, isMistCleared, type MistNews } from './mist';
 
@@ -54,7 +55,7 @@ export const mender: Feature = {
     if (!hasMender(map) || isDown(adventure, player)) return;
     const stage = menderStage(adventure, player), isBy = (at: { x: number; z: number }, reach: number) => far(at, player) <= reach;
     if (statue === true) {
-      if (stage !== null || marketStage(adventure, player) !== 'seen' || !sawMemory(adventure, player) || !isBy(statueSpot(map), MENDER_REACH.statue)) return;
+      if (stage !== null || marketStage(adventure, player) !== 'seen' || !sawMemory(adventure, player) || !(isBy(statueSpot(map), MENDER_REACH.statue) || (isRider(player) && adventure.land.inMarket(player.x, player.z)))) return;
       setMenderStage(adventure, player, 'sent'); tell(adventure, player);
     } else if (met === true) {
       if (!isBy(MENDER_AT, MENDER_REACH.talk) || (hasMet(adventure, player) && stage !== 'sent')) return;

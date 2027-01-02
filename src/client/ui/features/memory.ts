@@ -6,6 +6,7 @@ import { companionOf } from '../../companion';
 import { followsNone } from '../../goals';
 import { hearMemory, remembersSoon, speaksOfMemory, waitsToRemember, waitWithMemory } from '../../memory';
 import { music } from '../../music';
+import { steed } from '../../steed/ride';
 import { aboveYou } from '../../view/mountain/ground';
 import { holdRain } from '../../view/sky';
 import { wimRows, wimText } from '../../wim-lines';
@@ -63,6 +64,8 @@ export function memoryScene(app: App) {
   /** Wim says that he remembers, and a moment later it opens. */
   const remembers = () => {
     if (runs || opens < Infinity) return;
+    // On a mount they would ride on through it.
+    steed.getOff();
     prepares(); opens = performance.now() + SAYS; wim.telling = true;
     wim.remarks({ text: wimText('memory.begins'), needs: [] });
   };

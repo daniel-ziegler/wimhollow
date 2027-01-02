@@ -1,6 +1,7 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
 // Both zoom with + and −, the scroll wheel and two fingers. The big one can be dragged, and zooms out until all of the land is on it, also where nobody has been: there it shows only its shape (map-share.ts).
 // On a computer the big one is a window: its edges and corners change its size, and the sign at its top moves it.
+import { hardMarks } from '../hard-marks';
 import { isFor } from '../../keys';
 import { floorParts, outlineOf, withBelow } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
@@ -35,7 +36,8 @@ import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
 import { explorableOn, shareOf, type Explorable } from './map-share';
-import { foundSquares, hintsOf, squaresOf, WHOLE } from './map-whole';
+import { foundSquares, hintsOf, squaresOf } from './map-whole';
+import { WHOLE } from '../../played';
 import './map.css';
 import { sizeOf } from '../size';
 import { Pane } from '../pane';
@@ -252,7 +254,7 @@ export const map: StartScreen = app => {
   });
   for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, e => { fingers.delete(e.pointerId); });
 
-  /** Nothing is on the map before you have seen where it is, except your friends. On the prototype all of it is. */
+  /** Nothing is on the map before you have seen where it is, except your friends. Where the team looks things over all of it is (client/played.ts). */
   const isSeen = (at: Spot) => WHOLE || isExplored(game, at);
   function look() {
     stale = false;
@@ -277,7 +279,7 @@ export const map: StartScreen = app => {
     shown.forEach(({ place, x, y, wide }, i) => {
       const spot = (names.children[i] ?? names.appendChild(document.createElement('i'))) as HTMLElement, at = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       const tip = `place: ${place.name} ${place.line ?? ''}`;
-      if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.line ? `<p>${place.line}</p>` : ''}</div>`);
+      if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.camp ? hardMarks(place.camp) : ''}${place.line ? `<p>${place.line}</p>` : ''}</div>`);
       if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
       if (spot.dataset.go !== place.go) { if (place.go) spot.dataset.go = place.go; else delete spot.dataset.go; }
       if (spot.dataset.track !== place.track) { if (place.track) spot.dataset.track = place.track; else delete spot.dataset.track; }

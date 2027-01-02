@@ -23,6 +23,11 @@ export class Dash {
   /** When the last one began and when it is over, as you see it. */
   began = -1e9; ends = -1e9;
 
+  /** When the dashes end whose tip the server hasn't told yet. */
+  private tips: number[] = [];
+  /** The server says what your oldest dash set off at its tip: when you are there, as you see it. */
+  tip(now: number): number { this.tips = this.tips.filter(at => at > now - 1000); return this.tips.shift() ?? now; }
+
   /** What the board makes of the boots, in worlds with gear, from the server. */
   given: Dashing | null = null;
   /** Whether you ever dashed, from the server. Null until it has said so. */
@@ -37,11 +42,15 @@ export class Dash {
   get active() { return this.next > 0; }
   /** You asked for one, and it begins with your next step. */
   comes(now: number) { return !this.next && this.boots !== null && !this.boots.runs && now - this.wish <= EARLY && this.can; }
+  /** You pressed for a dash or a run, and your boots can. */
+  wanted(now: number) { return !this.next && this.boots !== null && now - this.wish <= EARLY && this.can; }
   private get can() { return this.charge >= 1 - 1e-6; }
   flit(now: number, many: number, ms: number) { const has = Math.min(this.boots?.charges ?? 0, this.charge); this.flies = many; this.flits = now + ms; this.charge = Math.min(this.boots?.charges ?? 0, has + many); }
   endFlit() { this.flies = 0; }
-  welcome() { this.endFlit(); this.charge = Infinity; this.given = null; this.known = null; this.next = this.runs = 0; this.wish = -1e9; }
+  welcome() { this.endFlit(); this.charge = Infinity; this.given = null; this.known = null; this.next = this.runs = 0; this.wish = -1e9; this.tips = []; }
   want(now: number) { this.wish = now; }
+  /** No dash and no run from here on, such as on the Spirit Mount. */
+  rest() { this.next = this.runs = 0; this.fresh = false; this.wish = -1e9; }
   frame(elapsedMs: number, now = performance.now()) { if (this.flies && now > this.flits) this.endFlit(); const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
   /** Starts the dash you asked for, if you can, or the run in its place. Without a move it goes where you face. */
@@ -52,7 +61,7 @@ export class Dash {
     this.wish = -1e9; this.began = now; this.flew = this.flies > 0;
     this.charge = Math.min(boots.charges, this.charge) - 1;
     if (boots.runs) { this.runs = RUN.steps; this.fresh = true; this.ends = now + RUN.steps * STEP_MS; return true; }
-    this.next = 1; this.ends = now + DASH.steps.length * STEP_MS;
+    this.next = 1; this.ends = now + DASH.steps.length * STEP_MS; this.tips.push(this.ends);
     const dir = move && Math.hypot(move.dx, move.dz) > 0.01 ? Math.atan2(move.dx, move.dz) : facing;
     this.way = { dx: Math.round(Math.sin(dir) * 1000) / 1000, dz: Math.round(Math.cos(dir) * 1000) / 1000 };
     return true;

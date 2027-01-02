@@ -1,7 +1,10 @@
 // What stands in the camps that are tried in the lab (/?test=camps): an imp village, horns, lamps, a bell, and what is left once a gate or a tent has fallen. See rules/features/isles/.
 import * as THREE from 'three';
 import type { LandmarkLook } from '../../../rules/things';
+import { HARDNESS, MARKS } from '../../../rules/features/camp-grounds/hardness';
+import type { GameIsle } from '../../../rules/isles-land';
 import { COLORS } from '../palette';
+import { flatsOf } from './rank-badges';
 import { bare, block, crystal, leaf, boulder, fine, part, put } from '../shapes';
 
 const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals, ice, mist } = COLORS;
@@ -360,6 +363,34 @@ const deadWood = (): Shape[] => {
     ...[-0.5, 0.1].flatMap(x => [0, 1, 2].map(i => bare(put(part(block(0.04, 0.36, 0.02, 0.01), woods[1]), [x + i * 0.11, 0.42, 0.33], [-0.2, 0, 0.4])))), part(ball(0.26, 0.3), leaves[1], -0.75, 0.62, 0.02),
   ];
 };
+/** A dead trunk, taller than a person, that cubs sharpen their claws on: bark in strips, and three pale gashes on the side toward the camera. */
+const clawTree = (): Shape[] => {
+  const wide = (y: number) => 0.44 - 0.1 * y / 2.3, lean = (y: number) => 0.06 * y, all: Shape[] = [
+    part(new THREE.LatheGeometry([[0, 0], [0.62, 0], [0.5, 0.18], [0.43, 0.5], [0.38, 1.3], [0.34, 2.1], [0.26, 2.18], [0, 2.02]].map(([x, y]) => new THREE.Vector2(x, y)), 14), woods[1]),
+    // Strips of bark, darker and lighter in turn.
+    ...Array.from({ length: 11 }, (_, k) => { const a = 1.25 + k * 0.42, low = 0.35 + 0.5 * ((k * 5) % 7) / 7, long = 0.6 + 0.55 * ((k * 3) % 5) / 5, at = (y: number) => V(Math.sin(a + y * 0.06) * (wide(y) - 0.01), y, Math.cos(a + y * 0.06) * (wide(y) - 0.01)); return bare(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(low), at(low + long / 2), at(Math.min(2.05, low + long))]), 6, 0.05, 5), k % 2 ? woods[0] : woods[2])); }),
+    // Broken off, in splinters of its light wood.
+    ...[0, 1, 2, 3, 4, 5, 6].map(k => { const a = k * 0.9, tall = 0.3 + 0.24 * ((k * 3) % 4) / 3; return put(part(new THREE.ConeGeometry(0.11, tall, 5), k % 2 ? woods[2] : woods[3]), [Math.sin(a) * 0.23, 2.12 + tall / 2, Math.cos(a) * 0.23], [0.1 * Math.cos(a), 0, -0.1 * Math.sin(a)]); }),
+    pole(V(0.3, 1.5, 0), V(0.82, 1.95, 0.08), 0.085, woods[1]), pole(V(0.78, 1.9, 0.08), V(1.02, 2.3, 0.02), 0.05, woods[1]),
+    ...[0.9, 2.5, 4.1, 5.5].map((a, k) => put(part(new THREE.ConeGeometry(0.17, 0.8, 7).rotateX(Math.PI / 2), woods[1]), [Math.sin(a) * 0.62, 0.08, Math.cos(a) * 0.62], [0.12, a, 0], [1, 0.7 + 0.1 * k, 1])),
+  ];
+  // Two sets of claws, one higher than the other. Each gash is light wood with a darker one below it, as a cut has.
+  for (const [low, a0, long] of [[1.02, 0.05, 0.86], [0.42, 0.62, 0.56]] as const) for (const k of [-1, 0, 1]) {
+    const a = a0 + k * 0.3, at = (y: number, out: number) => { const b = a + (y - low) * 0.2; return V(Math.sin(b) * (wide(y) + out), y, Math.cos(b) * (wide(y) + out)); };
+    for (const [out, thick, color] of [[-0.02, 0.07, woods[0]], [0.005, 0.045, golds[2]]] as const) { const way = new THREE.CatmullRomCurve3([at(low - Math.abs(k) * 0.06, out - 0.03), at(low + long * 0.3, out), at(low + long * 0.7, out), at(low + long, out - 0.03)]); all.push(bare(part(new THREE.TubeGeometry(way, 8, thick, 5), color))); }
+  }
+  for (const g of all) { const p = g.getAttribute('position'); for (let n = 0; n < p.count; n++) p.setX(n, p.getX(n) + lean(p.getY(n))); g.scale(1.15, 1.15, 1.15); }
+  return all;
+};
+/** Where a few cubs sleep: a low mound with a dark hole toward the camera, trodden earth in front of it, and dry grass on top. */
+const burrow = (): Shape[] => [
+  put(part(ball(1.15, 0.72), 0x9a8259), [0, 0.02, -0.25]), put(part(ball(0.98, 0.72), golds[0]), [0.05, 0.17, -0.42]),
+  bare(put(part(new THREE.CircleGeometry(0.5, 24).scale(1.1, 0.88, 1), plums[0]), [0, 0.34, 0.88], [-0.5, 0, 0])), bare(part(new THREE.CircleGeometry(0.85, 24).rotateX(-Math.PI / 2).scale(1, 1, 0.6), 0x8a7350, 0, 0.03, 1.25)),
+  ...[[-0.78, 0.2, 0.72, 0.26, 2], [0.8, 0.18, 0.7, 0.3, 5], [-0.46, 0.74, 0.56, 0.2, 3], [0.5, 0.72, 0.56, 0.23, 7], [0.02, 0.86, 0.48, 0.26, 4]].map(([x, y, z, r, seed]) => part(boulder(r!, seed!), stones[2 + seed! % 2]!, x, y, z)),
+  ...Array.from({ length: 16 }, (_, k) => { const a = k * 2.4, r = 0.75 * Math.sqrt(k / 16); return put(part(leaf(0.55 + 0.14 * (k % 3), 0.1, 0.2), [golds[1], golds[2], golds[0]][k % 3]!), [Math.sin(a) * r, 0.84 - r * 0.45, -0.5 + Math.cos(a) * r * 0.7], [0.2 + r * 0.6, a, 0]); }),
+];
+/** Two prints of a large cub, one a little ahead of the other, pressed into the earth. They lead toward +z. */
+const pawPrints = (): Shape[] => [[-0.24, -0.5], [0.24, 0.42]].flatMap(([x, z]) => [[0, 0, 0.17, 1.15, 0.9], [-0.17, 0.2, 0.07, 1, 1.25], [-0.06, 0.28, 0.075, 1, 1.25], [0.07, 0.28, 0.075, 1, 1.25], [0.18, 0.19, 0.07, 1, 1.25]].map(([a, b, r, wide, deep]) => bare(part(new THREE.CircleGeometry(r!, 14).rotateX(-Math.PI / 2).scale(wide!, 1, deep!), 0x6b4f38, x! + a!, 0.035, z! + b!))));
 /** Tall, dry grass that somebody could be lying in. */
 const dryGrass = (): Shape[] => Array.from({ length: 34 }, (_, i) => { const a = i * 2.4, r = 0.85 * Math.sqrt(i / 34), tall = 0.95 - 0.35 * (i % 4) / 3 - r * 0.2; return put(part(leaf(tall, 0.11, 0.16), [golds[2], golds[1], golds[3], leaves[3]][i % 4]!), [Math.sin(a) * r, 0, Math.cos(a) * r], [0.12 + r * 0.42, a, 0.08 * Math.sin(i * 1.3)]); });
 /** What animals carry home because it shines, in a hollow between stones. */
@@ -628,12 +659,30 @@ const bentBed = (): Shape[] => {
     ...Array.from({ length: 9 }, (_, i) => { const [x, z] = at((i + 0.6) / 9.2, i % 2 ? 0.2 : -0.18); return bloom(x, z, 0.14, 0.3 + 0.34 * Math.abs(Math.sin(i * 1.7)), i, 0.15 + 0.03 * (i % 3)); }).flat()];
 };
 
-/** The great horn of a camp, taller than a person, on two crossed trunks among stones, with a red pennant and golden bands. */
-const callHorn = (): Shape[] => [
+/** The board of a camp's horn, in tiles: how far up and out its middle is, how far it leans back, and where the symbol and the marks begin from its middle. */
+const BOARD = { y: 0.8, z: 0.52, lean: -0.12, wide: 2.9, tall: 0.74, sign: -1.02, size: 1.05, first: -0.56, step: 0.19, gap: 0.1, long: 0.44 } as const;
+/** What the board of this camp's horn shows, as one number: its marks (0 to 10) and the rank of its strongest enemy. */
+export const hornOf = (camp: GameIsle) => HARDNESS[camp].rank * 100 + HARDNESS[camp].marks;
+/** It hangs on two ropes in front of the horn's trunks: the symbol of the strongest enemy, as beside its health bar, and ten scratched tally marks. As many glow red as the camp is hard, and the rest stay gray. */
+function hardBoard(rank: number, marks: number): { solid: Shape[]; glow: Shape[] } {
+  const on = (shape: Shape, x: number, y: number, out: number) => put(shape, [x, BOARD.y + y * Math.cos(BOARD.lean) - out * Math.sin(BOARD.lean), BOARD.z + y * Math.sin(BOARD.lean) + out * Math.cos(BOARD.lean)], [BOARD.lean, 0, 0]);
+  const scratch = (i: number, color: number, thick: number, out: number) => on(bare(part(new THREE.ShapeGeometry(new THREE.Shape(([[0, 0.5], [0.6, 0.38], [1, 0], [0.7, -0.36], [0, -0.5], [-0.6, -0.38], [-1, 0], [-0.7, 0.4]] as const).map(([x, y]) => new THREE.Vector2(x * thick, y * (BOARD.long + thick))))).rotateZ([-0.16, 0.06, -0.1, -0.2, 0.02][i % 5]!), color)), BOARD.first + i * BOARD.step + (i < MARKS / 2 ? 0 : BOARD.gap), 0.015 * (i % 3 - 1), out);
+  const all = Array.from({ length: MARKS }, (_, i) => i);
+  return {
+    solid: [
+      ...[-0.9, 0.9].map(x => pole(V(x * 0.72, 1.5, 0.2), V(x, 1.1, 0.5), 0.03, golds[0])), on(part(block(BOARD.wide, BOARD.tall, 0.1, 0.05), woods[0]), 0, 0, 0),
+      ...flatsOf(rank).map(({ shape, color }, i) => on(bare(part(shape.scale(BOARD.size, BOARD.size, 1), color)), BOARD.sign, -0.05, 0.054 + i * 0.0006)),
+      ...all.map(i => scratch(i, i < marks ? corals[0] : stones[2], i < marks ? 0.08 : 0.036, 0.056)),
+    ],
+    glow: all.slice(0, marks).map(i => scratch(i, 0xff5a3c, 0.046, 0.062)),
+  };
+}
+/** The great horn of a camp, taller than a person, on two crossed trunks among stones, with golden bands. The board for how hard its camp is hangs from it, or else a red pennant. */
+const callHorn = (plain: boolean): Shape[] => [
   ...[-1, 1].map(s => pole(V(s * 0.62, 0, 0.12 * s), V(-s * 0.24, 1.75, 0), 0.1, woods[s > 0 ? 1 : 2])), pole(V(0, 0, -0.7), V(0, 1.3, -0.02), 0.085, woods[1]), part(torus(0.17, 0.06, 7, 16).rotateX(Math.PI / 2), corals[1], 0, 1.27),
   ...horn([V(-1.12, 1.98, 0.2), V(-0.74, 1.5, 0.12), V(0, 1.42, 0.06), V(0.78, 1.72, 0.2), V(1.26, 2.24, 0.5)], 0.085, 0.52),
   ...[[-0.72, 0.1, 0.27], [0.74, 0.06, 0.3], [-0.2, -0.62, 0.25], [0.32, -0.52, 0.2], [-0.4, 0.42, 0.18]].map(([x, z, r], i) => part(boulder(r!, i + 2), stones[2 + i % 3]!, x!, 0.07, z!)),
-  put(part(new THREE.ConeGeometry(0.2, 0.62, 3).scale(1, 1, 0.12), corals[2]), [0.02, 0.98, 0.16], [Math.PI, 0, 0]), part(ball(0.06), golds[2], 0.02, 1.22, 0.2),
+  ...(plain ? [put(part(new THREE.ConeGeometry(0.2, 0.62, 3).scale(1, 1, 0.12), corals[2]), [0.02, 0.98, 0.16], [Math.PI, 0, 0]), part(ball(0.06), golds[2], 0.02, 1.22, 0.2)] : []),
 ];
 /** A board with four little toadstools on it, for how many a feast is meant. */
 const capSign = (): Shape[] => [
@@ -698,9 +747,10 @@ export const ISLE_SHAPES = {
   boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), boatafloat: () => ({ solid: boatAfloat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),
   flowerbed: () => ({ solid: flowerBed() }), flowerarch: () => ({ solid: flowerArch() }), honeysign: () => ({ solid: honeySign() }), honeypress: () => ({ solid: honeyPress() }), honeytree: () => ({ solid: honeyTree() }),
+  clawtree: () => ({ solid: clawTree() }), burrow: () => ({ solid: burrow() }), pawprints: () => ({ solid: pawPrints() }),
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
   windring: () => ({ solid: windRing() }), pool0: () => ({ solid: pool(0) }), pool1: () => ({ solid: pool(1) }), pool2: () => ({ solid: pool(2) }), pool3: () => ({ solid: pool(3) }),
-  callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
+  callhorn: (shows = 0) => { const board = shows ? hardBoard(Math.floor(shows / 100), shows % 100) : null; return { solid: [...callHorn(!board), ...(board?.solid ?? [])], ...(board && { glow: board.glow }) }; }, capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   // Around a camp they stand between boulders, so the cap opens above those, or it would cut into them.
   ringcap: () => ({ solid: ringCap(1.25, 2.9, violets[2]) }), ringcapred: () => ({ solid: ringCap(1.1, 2.6, corals[2]) }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),

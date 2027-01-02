@@ -31,6 +31,8 @@ import { town } from './town';
 import { watch } from './watch';
 
 export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds, puffball, tower, drill, barracks, larder, frozen, band, flock, pass, quarry };
+/** The camp that a thing belongs to, by its `camp`. */
+export const campOf = (id: unknown): GameIsle | null => (typeof id === 'string' && Object.hasOwn(CAMPS, id) ? id as GameIsle : null);
 /** A camp is made ready when somebody comes this near to its middle, and taken down once everyone is this far away. Both are beyond what people see. */
 const COMES = 46, GOES = 60, /** The way into a large one begins that much further off. */ LARGER = 26;
 const largerBy = (id: GameIsle) => (CAMPS[id].size === 'large' ? LARGER : 0);

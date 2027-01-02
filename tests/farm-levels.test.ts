@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CROPS, cropOf, isRipe, isWet, PAILS, RIPE } from '../src/rules/crops';
 import { sow } from '../src/rules/features/farming';
-import { keepPicked, learnedOf, setLearned } from '../src/rules/features/skills';
+import { keepPicked, learnedOf, setLearned, showsAll, teach } from '../src/rules/features/skills';
 import { contents } from '../src/rules/features/storage';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
@@ -76,4 +76,13 @@ it('a Starlit Fruit makes a slow plant ripe at once, is used up only then, and n
   use(); expect([adventure.bag(ada).starlit_fruit, isRipe(state(one.id)), state(one.id).state.lit]).toEqual([2, true, 0]);
   use(); expect(adventure.bag(ada).starlit_fruit).toBe(2);
   adventure.receive(ada, { t: 'use', id: one.id }); expect(adventure.bag(ada).starlit_fruit).toBe(2);
+});
+
+it('whoever had learned something before the professions came one by one sees all of them, and someone new finds them', () => {
+  const { adventure, world } = start(), come = (name: string) => { const who = world.join(name, 0, { x: X, z: Z, facing: 0 }); return who; }, old = come('Old'), fresh = come('Fresh');
+  adventure.remember(`skill:farming:${adventure.key(old)}`, { learned: 3, kinds: [] });
+  for (let visits = 0; visits < 2; visits++) {
+    expect([showsAll(adventure, old), showsAll(adventure, fresh)]).toEqual([true, false]);
+    teach(adventure, fresh, 'gathering', 'birch', 1);
+  }
 });

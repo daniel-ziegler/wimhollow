@@ -84,8 +84,8 @@ export class Gait {
       // The heel comes up behind and the toes come up in front.
       foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22 + 0.6 * Math.min(1, hop / 5);
     });
-    // Between a strike and a dash, either way round, the body only leans and ducks as far as the further one of the two. Both together had it stand up and dive again within a tenth of a second, or pushed the hand into the ground.
-    const leans = Math.max(0, d('lean') * (PIVOT.on ? 1 - BACKWARD * Math.max(0, -ahead) : 1) - up.rotation.x * Math.max(0, ahead)), ducks = Math.max(0, d('drop') + Math.min(0, up.position.y));
+    // Between a strike and a dash, either way round, the body only leans and ducks as far as the further one of the two. Both together had it stand up and dive again within a tenth of a second, or pushed the hand into the ground. Only a strike that leans forward counts: one that leans back, such as the spin of the Silver Greatsword, would be tipped over by it.
+    const leans = Math.max(0, d('lean') * (PIVOT.on ? 1 - BACKWARD * Math.max(0, -ahead) : 1) - Math.max(0, up.rotation.x) * Math.max(0, ahead)), ducks = Math.max(0, d('drop') + Math.min(0, up.position.y));
     const over = lean * (1 - still) + leans, sinks = Math.sin(stride - 0.35) ** 2 * much, give = Math.max(-0.3, Math.min(0.3, press + d('give') + (sinks - 0.45 * much) * WALK.press * wobble));
     up.position.y += air - ducks + (1 - 2 * Math.abs(Math.sin(stride))) * 0.5 * WALK.up * wobble * much - Math.abs(swing) * 1.6;
     up.position.x += lift * WALK.sway * wobbles;

@@ -8,7 +8,7 @@ import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
-import { paved, SAYS, topOf, windings } from './ancient';
+import { paved, pavedSlowly, SAYS, tablet, topOf, windings } from './ancient';
 import { rises } from './rising';
 import type { Game } from '../../game';
 import { bare, join, part, put } from '../shapes';
@@ -328,6 +328,12 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
 
 /** Those of the other places are only made in a world that has them, and those on round stones once you come near. */
 let stone0: ReturnType<typeof paved> | null = null;
+/** What all of them share, and the tablets of every old puzzle, in parts before anybody is near one. */
+export function* cairnsEarly(map: Parameters<typeof oldCairns>[0]): Generator<void> {
+  for (const says of [SAYS.stones, SAYS.fence]) { tablet(says); yield; }
+  const [first] = oldCairns(map);
+  if (first) stone0 ??= yield* pavedSlowly(topOf(first));
+}
 function live(game: Game): Scene {
   const group = new THREE.Group(), made = new Map<CairnPlace, Scene>();
   return {

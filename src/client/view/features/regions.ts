@@ -20,8 +20,9 @@ import { petal, rings, soft, type Tones } from '../soft';
 import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
 import { isIsle, type IsleId } from '../../../rules/isles-land';
+import { campOf } from '../../../rules/features/camp-grounds';
 import { deck } from './decks';
-import { ISLE_SHAPES, hoard } from './isle-shapes';
+import { hornOf, ISLE_SHAPES, hoard } from './isle-shapes';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -225,7 +226,7 @@ function live(game: Game): Scene {
 
 export const regions = {
   shapes: {
-    landmark: { opens: look => look.startsWith('gatearch'), look: ({ look, deck: at, meets, dock, worn }) => (look === 'boards' && isIsle(at) ? `boards:${at}:${typeof meets === 'string' ? meets : ''}` : dock && look === 'stairhigh' ? `stairhigh:${Number(dock)}` : Object.hasOwn(DRAWN, String(look)) ? (worn ? `${String(look)}:${Number(worn)}` : String(look)) : null), draw: look => { if (look.startsWith('boards:')) { const [, id, meets] = look.split(':'), [r, u] = (meets ?? '').split(',').map(Number); return { solid: join(deck(id as IsleId, u === undefined ? undefined : [r!, u])) }; } const [name, worn] = look.split(':'), { solid, glow } = DRAWN[name as LandmarkLook](Number(worn ?? 0)); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
+    landmark: { opens: look => look.startsWith('gatearch'), look: ({ look, deck: at, meets, dock, worn, camp }) => (look === 'callhorn' && campOf(camp) ? `callhorn:${hornOf(campOf(camp)!)}` : look === 'boards' && isIsle(at) ? `boards:${at}:${typeof meets === 'string' ? meets : ''}` : dock && look === 'stairhigh' ? `stairhigh:${Number(dock)}` : Object.hasOwn(DRAWN, String(look)) ? (worn ? `${String(look)}:${Number(worn)}` : String(look)) : null), draw: look => { if (look.startsWith('boards:')) { const [, id, meets] = look.split(':'), [r, u] = (meets ?? '').split(',').map(Number); return { solid: join(deck(id as IsleId, u === undefined ? undefined : [r!, u])) }; } const [name, worn] = look.split(':'), { solid, glow } = DRAWN[name as LandmarkLook](Number(worn ?? 0)); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
     camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; return chestShape(look, true); } },
   },

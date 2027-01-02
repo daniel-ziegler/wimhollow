@@ -1,5 +1,6 @@
 // The moments between two pieces of gear: when someone uses the piece at the back of a patch, the one in front of it is stronger, ready sooner or heals the next time.
 // Which patches do that, and what the others do, is in work() in patchwork.ts. Only what people do themselves sets anything off, so nothing goes round in circles. What makes something stronger or heals does so once every MOMENT.every. What makes a cooldown shorter does it every time.
+import { TOUCH } from '../patch-touch';
 import type { Adventure, Note } from '../adventure';
 import { itemInfo, type ItemId, type WearSlot } from '../items';
 import { DAISY, TICK, type Daisy, type Moment } from '../patchwork';
@@ -60,7 +61,7 @@ function spend(adventure: Adventure, player: Player, slot: WearSlot) {
 }
 const keyOf = (moment: Moment) => `${moment.item}:${moment.back}:${moment.front}:${moment.from}`;
 /** Whatever strengthens or heals rests now. */
-function rest(adventure: Adventure, again: Map<string, number>, moment: Moment) { if (moment.gives !== 'sooner') again.set(keyOf(moment), adventure.now + MOMENT.every); }
+function rest(adventure: Adventure, again: Map<string, number>, moment: Moment) { if (moment.gives !== 'sooner') again.set(keyOf(moment), adventure.now + (TOUCH.on ? TOUCH.every : MOMENT.every)); }
 /** Another patch sets it off, with this much Efficacy more. Returns whether it was ready. */
 export function setOffBy(adventure: Adventure, player: Player, moment: Moment, boost: number): boolean {
   const { again } = of(player), key = keyOf(moment);

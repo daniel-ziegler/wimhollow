@@ -50,6 +50,8 @@
   /* The bar is short here, and three digits ran under the picture. */
   #hearts .life .number { left: .75rem; right: .3rem; font-size: .78rem; }
   #hearts #spirit .number small, #hearts.long .number small { display: none; }
+  /* Beside your XP (levels.css), not over it. */
+  #hearts > span { left: -1.6rem; font-size: 1.05rem; }
 }
 @media (prefers-reduced-motion: reduce) { #hearts[data-low] .life .sign { animation: none; } #hearts .you.full { animation: none; box-shadow: 0 0 0 3px #ffdf86; } }
 #punch { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem); width: 5rem; height: 5rem; padding: 0; border-radius: 50%; background: #f0634a; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -59,6 +61,10 @@
 #punch b { position: absolute; bottom: .25rem; width: auto; padding: 0 .5rem; border-radius: 1rem; background: #1d1830; color: #fff8e4; font-size: .7rem; line-height: 1.5; white-space: nowrap; }
 #punch:active { transform: scale(.94); }
 #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 6rem 1rem #c4524a; }
+/* Redder than your low health, and torn at its edge (own-edge.ts). */
+#own-edge, #own-edge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+#own-edge .deep { fill: #ff9d6e; }
+#own-edge .bright { fill: #d93a2b; }
 /* Rosier than the red circles where an enemy is about to hit, and only at the edge, so that those stay easy to see. */
 #low-health { --wide: min(8rem, 20vmin); position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 var(--wide) calc(var(--wide) / 5) rgb(217 65 104 / .8), inset 0 0 calc(var(--wide) / 3) rgb(217 65 104 / .8); transition: opacity .4s; }
 .pull label { display: grid; gap: .2rem; padding: .3rem 0; color: var(--ink); font-size: .85rem; }

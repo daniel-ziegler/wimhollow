@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Deck } from '../../rules/decks';
 import { gently } from './ahead';
 import { sendShown } from './copies';
+import { keepSmall } from './kept';
 import { spared } from './later';
 import type { Bare, Wanted } from './crop-worker';
 import { MORE } from './forest/answers';
@@ -36,14 +37,17 @@ export const INK_VALUES = {
   uKindle: { value: unlit as THREE.Texture }, uShines: { get value() { return MORE.shines; } },
   /** The bridges nearest to you: the middle, and the way each runs, shorter the longer it is. The sun reaches their floor, though the ground map has their own shade there, for the ground below. */
   uBridges: { value: [new THREE.Vector4(1e6, 1e6, 1, 0), new THREE.Vector4(1e6, 1e6, 1, 0)] },
+  /** And how high each is in its middle. */
+  uHumps: { value: new THREE.Vector2() },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
-const none = { x: 1e6, z: 1e6, cos: 1, sin: 0, long: 1 };
+const none = { x: 1e6, z: 1e6, cos: 1, sin: 0, long: 1, high: 0 };
 /** Call for each picture: which bridges are nearest to where you are. */
 export function bridgesNear(decks: readonly Deck[] | undefined, x: number, z: number) {
   const far = (d: { x: number; z: number }) => (d.x - x) ** 2 + (d.z - z) ** 2;
   let first: typeof none = none, second: typeof none = none;
   for (const d of decks ?? []) if (d.long > 0) { if (far(d) < far(first)) { second = first; first = d; } else if (far(d) < far(second)) second = d; }
+  INK_VALUES.uHumps.value.set(first.high, second.high);
   for (const [i, d] of [first, second].entries()) INK_VALUES.uBridges.value[i]!.set(d.x, d.z, d.cos / d.long, -d.sin / d.long);
 }
 /** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
@@ -68,6 +72,8 @@ export const TREE = 16;
 /** The soil heaped up around a trunk. Shadows leave it out: they lie flat and can't climb a trunk, so they would come out below it as a dark step. */
 export const HEAP = 128;
 const SHADED = 2;
+/** Where Brightbeard is: his body, and his hair of light, which hides people without having any depth. */
+export const MAN = 64;
 /** For what shows only where something hides it, but not on people and creatures. */
 export const BEHIND = { depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilWriteMask: 0, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc } as const;
 /** `forceSinglePass` belongs to every see-through paint in one color with two sides: without it Three.js draws each side by itself, and looks up its shader twice in every picture. */
@@ -348,23 +354,39 @@ void main() {
 };
 /** The mountain is painted, and the shade of its trees keeps this tone at any time of day. In the evening light the meadow's shade is a strong blue, which looked stuck onto the rosy snow. */
 const HILL_SHADE = 'vec3(.7, .76, .9)';
+/** On a bridge a shadow lies on its floor and bends over its hump. Without this it fell on the cliff or the water far below, beside the bridge, and looked like a dark spot that belongs to nobody.
+ * from: where the thing stands, by which it is on the bridge or beside it. What would reach past a side ends there. */
+const ON_BRIDGE = /* glsl */`uniform vec2 uHumps;
+bool layOnBridge(vec3 from, inout vec4 w) { for (int i = 0; i < 2; i++) { float hump = i == 0 ? uHumps.x : uHumps.y; vec2 way = uBridges[i].zw, d = from.xz - uBridges[i].xy; float apiece = length(way), t = dot(d, way), high = hump*(1. - t*t);
+    if (hump <= 0. || abs(t) >= 1. || abs(d.x*way.y - d.y*way.x)/apiece > 1.5 || from.y < high*.5) continue;
+    vec2 slant = uToSun.xz/uToSun.y, at = w.xz; float low = high;
+    for (int k = 0; k < 4; k++) { at = w.xz - slant*max(w.y - low, 0.); t = dot(at - uBridges[i].xy, way); low = hump*max(0., 1. - t*t); }
+    vec2 along = way/apiece, side = vec2(-along.y, along.x); d = at - uBridges[i].xy; at += side*(clamp(dot(d, side), -1., 1.) - dot(d, side)); w = vec4(at.x, low + .012, at.y, 1.); return true; }
+  return false; }`;
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt; flat out float vHill;
-void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vHill = onHill(place[3].xz) ? 1. : 0.; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.);
+export const pressed = (onto = SOLID, rises = false, spares = HEAP) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${ON_BRIDGE} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt; flat out float vHill;
+void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vHill = onHill(place[3].xz) ? 1. : 0.; vec4 w = place*vec4(position, 1.);
+  if (!layOnBridge(place[3].xyz, w)) { float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.);
 #ifdef RISES
   vUp = w.y - low;
 #endif
-  w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
+  w.y = low + .012; }
+#ifdef RISES
+  else vUp = 1.;
+#endif
+  vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`${rises ? 'in float vUp;' : ''} in vec2 vAt; flat in float vHill; void main() { ${rises ? 'if (vUp < 0.) discard;' : ''} vec3 k = pow(uShade/uSun, vec3(.4545));
   k = mix(k, vec3(dot(k, vec3(.3, .6, .1))), smoothstep(0., .5, uDark)*.6); // or it turns pale stone into blue glass in the evening
   if (vHill > .5) k = mix(vec3(1.), ${HILL_SHADE}, smoothstep(0., .25, 1. - k.r)); o = vec4(mix(vec3(1.), k, sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
+  stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | spares, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 export const shadow = pressed();
 /** The same for someone who stands on the rock by the waterfall: it lies on its top, and past its edge on the ground below. */
 export const shadowOnRock = pressed(PERSON);
 shadowOnRock.uniforms = { ...INK_VALUES, uHigh: { value: 0 } };
+/** And for someone on a bridge, whose painted floor is marked like the soil around trunks. */
+export const shadowOnBridge = pressed(SOLID, false, 0);
 /** The same for a Batch. Three.js looks up its shader again each time that one paint goes from a single shape to many copies or back, which takes longer than drawing it. */
 const shadows = pressed();
 /** And for one that comes out of the ground or goes down into it: what is still under the ground throws no shadow. */
@@ -411,7 +433,7 @@ class Lean {
   shadow() { const { shape } = this; return this.get<THREE.BufferGeometry>('shadow', () => ({ shade: bare(shape) }), g => g, () => coarse(shape)); }
 }
 const leans = new WeakMap<THREE.BufferGeometry, Lean>();
-const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); if (!lean) leans.set(shape, lean = new Lean(shape)); return lean; };
+const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); if (!lean) { leans.set(shape, lean = new Lean(shape)); keepSmall(shape); } return lean; };
 /** Goes up when another one is made. */
 let leaner = 0;
 

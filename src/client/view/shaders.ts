@@ -3,8 +3,10 @@
 // Whatever is drawn into a picture of its own, such as the backdrop, needs other programs than the same thing on the page (`can`).
 // So as much as possible is built and drawn once behind the loading screen (`rehearse`), what comes later is left out of the picture until it is ready (`wait`), and nothing built is thrown away.
 import * as THREE from 'three';
+import { INK_VALUES } from './ink';
+import { pieceMs } from '../calm';
 
-interface Program { usedTimes: number; isReady(): boolean }
+interface Program { usedTimes: number; isReady(): boolean; /** The first time, this asks the graphics chip for everything that the program knows, and waits for the answer. */ getUniforms(): unknown }
 type Drawn = THREE.Object3D & { material: THREE.Material; geometry: THREE.BufferGeometry };
 const drawn = (o: THREE.Object3D): o is Drawn => ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) && !Array.isArray((o as THREE.Mesh).material);
 /** After this long something shows even if the browser never says that it is ready, in milliseconds. */
@@ -27,6 +29,8 @@ export class Shaders {
   private readonly elsewhere = new Map<string, { ready: WeakSet<THREE.Material>; waiting: Map<THREE.Material, number> }>();
   /** For whoever measures: how many programs were first drawn in play, and how many things were left out of the last picture. */
   firsts = 0; late = 0;
+  /** The last paints that were new in play, newest last: when, and the names of their own values, which tell whose they are. For the report of a lost picture. */
+  readonly lately: { at: number; paint: string }[] = [];
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
     // Three.js throws a program away together with the last paint that uses it, and the next effect of that kind would have to wait for it again. So that last paint stays.
@@ -62,7 +66,14 @@ export class Shaders {
     }
     return late;
   }
-  private count(material: THREE.Material) { for (const p of this.programs(material)) if (!this.seen.has(p)) { this.seen.add(p); this.firsts++; } }
+  private count(material: THREE.Material) {
+    for (const p of this.programs(material)) if (!this.seen.has(p)) {
+      this.seen.add(p); this.firsts++;
+      const { uniforms } = material as THREE.ShaderMaterial, own = uniforms ? Object.keys(uniforms).filter(name => !(name in INK_VALUES)).slice(0, 5).join('+') : '';
+      this.lately.push({ at: performance.now(), paint: own || material.name || material.type });
+      if (this.lately.length > 6) this.lately.shift();
+    }
+  }
   /** Done once all of these can be drawn there. */
   async whenReady(place: string, things: readonly THREE.Object3D[], camera: THREE.Camera, scene: THREE.Scene, target: THREE.WebGLRenderTarget | null) {
     while (this.missing(place, things, camera, scene, target).size) await new Promise(done => setTimeout(done, 10));
@@ -102,6 +113,22 @@ export class Shaders {
     scene.traverse(o => { if (drawn(o) && !this.programs(o.material).length) fresh.push(o); inner.push(...within.get(o)?.() ?? []); });
     if (fresh.length) this.build(fresh, camera, scene, null);
     while (performance.now() < until && (inner.filter(w => this.missing('within', w.things, camera, w.scene, w.target).size).length || !fresh.every(o => this.programs(o.material).every(p => p.isReady())))) await new Promise(done => setTimeout(done, 10));
+  }
+  /** Asks for everything that each program in the scene knows, also of what is hidden. That takes a few milliseconds for each, and the first picture with all of them would stand still until the last one has answered. `pause` lets the loading screen go on in between. */
+  async meet(scene: THREE.Scene, pause: (share: number) => Promise<unknown>, until: number) {
+    const all = new Set<Program>(); let from = performance.now(), met = 0;
+    scene.traverse(o => { if (drawn(o)) for (const p of this.programs(o.material)) all.add(p); });
+    for (const p of all) { p.getUniforms(); met++; if (performance.now() > until) return; if (performance.now() - from > pieceMs()) { await pause(met / all.size); from = performance.now(); } }
+  }
+  /** Hands the graphics chip the pictures that the next drawing needs, one at a time. */
+  async lay(scene: THREE.Scene, camera: THREE.Camera, pause: () => Promise<unknown>, until: number) {
+    const all = new Set<THREE.Texture>(), eye = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let from = performance.now();
+    scene.traverseVisible(o => {
+      if (!drawn(o) || (o.frustumCulled && !(o as unknown as THREE.Sprite).isSprite && !eye.intersectsObject(o))) return;
+      const { uniforms, map } = o.material as THREE.ShaderMaterial & { map?: THREE.Texture | null };
+      for (const value of [map, ...Object.values(uniforms ?? {}).map(u => u?.value as unknown)]) { const t = value as THREE.Texture | null | undefined; if (t?.isTexture && !t.isRenderTargetTexture && t.version > 0) all.add(t); }
+    });
+    for (const t of all) { this.renderer.initTexture(t); if (performance.now() > until) return; if (performance.now() - from > pieceMs()) { await pause(); from = performance.now(); } }
   }
   /** Draws once with every program that anything in the scene has so far, also what is hidden, in a corner of the picture. Only for while something covers it. `pause` lets the loading screen go on. target: a small picture to draw into instead, for what isn't drawn right on the page. */
   async rehearse(scene: THREE.Scene, camera: THREE.Camera, pause: (share: number) => Promise<unknown>, until: number, target: THREE.WebGLRenderTarget | null = null) {

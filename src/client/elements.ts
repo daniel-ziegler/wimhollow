@@ -1,7 +1,7 @@
 // What this browser knows about elements, in worlds with gear: what each blade is made of, and what each enemy goes through.
 // view/features/elements.ts keeps it up to date. The fight and the enemies look things up here.
 import type { Blade, Game, More } from './game';
-import type { Element } from './pack/look';
+import type { Element, Stuff } from './pack/look';
 import type { Element as PatchElement } from '../rules/patchwork';
 import type { WeaponName } from '../rules/features/combat';
 import type { Effects } from './pack/fx';
@@ -12,11 +12,13 @@ import { carry, keeps } from './others';
 /** What an enemy goes through because of an element, by this browser's clock. A stun is a state of its own. */
 export interface Ail { /** A small shock, which stops nothing. */ twitch: number; /** It came from somebody else, so the body stays still under it. */ still?: boolean; burn: number; burnt: number }
 
-const lifes = () => keeps<(effects: Effects) => void>(carry), draws = () => keeps<{ element: Element; ms: number; draw: (effects: Effects) => void }>(d => ({ ...d, draw: carry(d.draw) }));
+const lifes = () => keeps<(effects: Effects) => void>(carry), draws = () => keeps<{ element: Stuff; ms: number; draw: (effects: Effects) => void }>(d => ({ ...d, draw: carry(d.draw) }));
 
 export class Elements {
   /** All that everyone's weapon is made of. Nobody without an element is in it. */
   readonly made = new Map<number, readonly Element[]>();
+  /** Every element that anything of yours puts on enemies: your weapon, your boots and the rest of your gear, and your patches. What shows on an enemy goes by these. */
+  yours: readonly PatchElement[] = [];
   /** The first of them, for what can show only one. */
   readonly edges = new Map<number, Element>();
   /** Whose blade is only light. */
@@ -46,7 +48,7 @@ export class Elements {
   turn(who: number, elements: readonly Element[]) { const [first] = elements; if (first) { this.made.set(who, elements); this.edges.set(who, first); } else { this.made.delete(who); this.edges.delete(who); } }
   /** One of all that their weapon is made of, in turns, for hits: what it breaks into shows one and the pieces that fly off the next, so that two of them are both there each time. */
   nth(who: number, n: number): Element | undefined { const all = this.made.get(who); return all?.[n % all.length]; }
-  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.wears.clear(); this.cuts = []; this.life = lifes(); this.drawn = draws(); }
+  clear() { this.yours = []; this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.wears.clear(); this.cuts = []; this.life = lifes(); this.drawn = draws(); }
 }
 
 const all = new WeakMap<Game, Elements>();

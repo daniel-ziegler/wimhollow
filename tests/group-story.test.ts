@@ -272,6 +272,9 @@ it('brings a beaten boss back for a friend who waits right where it lives, and s
   const isBack = () => bossesOf(adventure).some(b => b.kind === 'seamantis');
   for (let t = 0; t < 5 * 60_000 + 10_000 && !isBack(); t += 100) wait(100);
   expect([isBack(), told()]).toEqual([true, 1]);
+  // She is there only for Ben, because Ada has beaten her.
+  const sees = (f: Friend) => f.heard.slice(-40).some(m => JSON.stringify(m).includes('"act":"home"') && JSON.stringify(m).includes('"kind":"seamantis"'));
+  expect([sees(ada), sees(ben)]).toEqual([false, true]);
   // It isn't on top of him. Looked at right away, because a moment later she may pull him to her.
   wait(100);
   expect(Math.hypot(ben.me.x - map.mantis!.x, ben.me.z - map.mantis!.z)).toBeGreaterThan(1);

@@ -3,6 +3,7 @@
 // At a fence garden it marks one furrow of the answer for good, with small pegs. The free hint is the next move from where the fence is right so far, and each paid one lies far from all that is known (`nextClue`).
 // At the cairns it shows one next move from the stones as they lie. If they can't be won from there it shakes its head, takes back the moves since they still could, and shows the next one from there.
 // Taking back costs nothing, and neither does a hint that it has shown for those stones before. So an acorn always buys a new move.
+// At a fence garden, `again` starts the puzzle over and the hint comes in the same step, so nobody pays for one without the other. The browser asks people first.
 import { isEachOwn, isUp } from '../cave';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
@@ -19,7 +20,7 @@ import { changeGarden, changeStones, gardenFor, hasSolved, sharing, stonesFor } 
 import clues from './garden-clues.json';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
-import { GARDENS, lineBetween, reachOf, readFence, toLand, type Garden } from './puzzle-board';
+import { fenceText, GARDENS, lineBetween, reachOf, readFence, toLand, type Garden } from './puzzle-board';
 import { gardensOf, isCairnPlace, stepsAt, type CairnPlace } from './puzzle-places';
 import { far } from '../numbers';
 
@@ -115,20 +116,22 @@ const REACH = 5; // tiles from the edge of a garden
 const CAIRNS_REACH = 9, LONGEST = 80;
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
 
-function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clues: unknown) {
+function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clues: unknown, again: boolean) {
   const things = adventure.thingsOf('garden'), thing = things.find(t => t.state.board === garden.id);
   // Two people can feed it at once. The second one's acorn is not for the hint that both saw missing.
   const state = thing && gardenFor(adventure, player, thing);
   if (!thing || !state || !isUp(state) || clues !== state.clues || far(player, garden) > reachOf(garden) + REACH) return;
   if (!waitsAt(garden, id => hasSolved(adventure, player, id), adventure.intro)) return;
-  const line = nextClue(garden, state.clues, readFence(garden.board, state.fence));
+  // Also with `again` it goes by the fence that stood there, so that it marks where that went wrong, or a place that wasn't drawn.
+  const fence = readFence(garden.board, state.fence), line = nextClue(garden, state.clues, fence), clears = again && fence.length > 1;
   if (line === null) return;
   const free = isFree(state);
   if (!free && !adventure.take(player, { [FOOD.garden]: 1 })) return;
+  if (clears) adventure.attempts.now(player, 'fence', garden.id, []);
   // How people did without hints and with ten of them says different things about a puzzle, so each is written down.
   adventure.attempts.hint(player, 'fence', garden.id, { line, fence: true });
   for (const p of sharing(adventure, player)) adventure.news('crow', { at: garden.id, fed: player.id, free }, p);
-  changeGarden(adventure, player, thing, { clues: cluesText([...cluesIn(garden, state.clues), { line, fence: true }]) });
+  changeGarden(adventure, player, thing, { clues: cluesText([...cluesIn(garden, state.clues), { line, fence: true }]), ...(clears && { fence: fenceText([garden.board.start]) }) });
 }
 /** The browser looks for the way, because that takes too long for the server. `way` is every move until it's won, and playing it through is quick. `back`: how many moves stand, if the stones can't be won with all of them. */
 function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: unknown, way: unknown, back: unknown) {
@@ -157,12 +160,12 @@ function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: 
 
 export const crow: Feature = {
   joined(adventure, player) { adventure.news('crow', { met: metBy(adventure, player) }, player); },
-  /** { garden, clues }: ask it for a hint there, after these. { place, made, way, back }: at the cairns, after so many moves. { met }: it has told them what this food is for. */
-  ask(adventure, player, { garden: id, clues, place = 'cairns1', made, way, back, met }) {
+  /** { garden, clues, again }: ask it for a hint there, after these, and with `again` start that puzzle over first. { place, made, way, back }: at the cairns, after so many moves. { met }: it has told them what this food is for. */
+  ask(adventure, player, { garden: id, clues, place = 'cairns1', made, way, back, again, met }) {
     const food = Object.values(FOOD).find(item => item === met), before = food && metBy(adventure, player);
     if (food) { if (!before!.includes(food)) adventure.remember(metNote(adventure, player), [...before!, food]); return; }
     const garden = gardensOf(adventure.land.map, adventure.gear).find(g => g.id === id), thing = isCairnPlace(place) ? cairnsIn(adventure.thingsOf('cairns'), place) : undefined;
-    if (garden) feedAtGarden(adventure, player, garden, clues);
+    if (garden) feedAtGarden(adventure, player, garden, clues, again === true);
     else if (thing && way !== undefined) feedAtCairns(adventure, player, thing, made, way, back);
   },
 };

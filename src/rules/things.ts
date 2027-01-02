@@ -39,6 +39,8 @@ export const LANDMARK_RADIUS = {
   stakesdown: 0, callhorn: 0.5, capsign: 0.5, horn: 0.4, horndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, stonered: 0.55, stonegold: 0.55, stoneteal: 0.55, stoneout: 0.55, hoardred: 0.7, hoardgold: 0.7, hoardgreen: 0.7, hoardout: 0, wall: 0.5, wallface: 0.5, gatearch: 0, lookout: 0.95, cookpot: 0.75, logseat: 0.5, bedroll: 0, bunting: 0, chieftent: 1.75, throne: 1.2, loot: 0.75, crates: 0.65, hut: 1.2, hutpatched: 1.25, hutthistle: 1, hutdown: 0, laundry: 0.2, stairhigh: 0, ramp: 0, restfire: 0.6, deadwood: 0.6, drygrass: 0, hoist: 0.95, cliffcloth: 0, roperail: 0, totem: 0.5, boards: 0, bigcap: 0.5, bigcapred: 0.5, ringcap: 0.5, ringcapred: 0.5, boat: 0, boatafloat: 0, netrack: 0.3, fishbarrel: 0.45, pierlamp: 0.2, fishstall: 0.95, smokehut: 1, shiphouse: 2, flowerbed: 0, flowerarch: 0, honeysign: 0.2, honeypress: 0.8, honeytree: 1.1, denmouth: 2, capgate: 0, caplamp: 0.25, dancering: 0, feasttable: 0.9, toadseat: 0.4, petalthrone: 1, stairlogs: 0, stairstones: 0, stairroots: 0, staircombs: 0, warrug: 0, drum: 0.6, rack: 0.6, roundbed: 0, bentbed: 0,
   /** The doors that wait for the end of the Tollstorm, see features/camp-grounds/late.ts. */
   stormpillar: 0.85, stormdoor: 0.6, stormdooropen: 0,
+  /** What shows that thistle cubs live around here, see countries.ts. */
+  clawtree: 0.45, burrow: 1.05, pawprints: 0,
   /** The Frozen Five in their blocks of ice, see features/camp-grounds/frozen.ts. */
   icewolf: 0.95, icemole: 0.95, icehorn: 0.95, icebark: 1, icelarge: 1.2, icebroken: 0,
   /** The winch of the Sunken Chest: a ring of rope on the ground, and the pool that the chest comes up from, in four steps. */
@@ -144,8 +146,6 @@ export const THINGS = {
   storage_chest: { name: 'Storage chest', radius: 0.45, state: { turn: 0 }, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
   loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1, placed: false }, use: s => (s.placed ? 'Take' : null) },
-  /** The light that leads to rings of glow caps, while it waits. size: how many rings it has been to. See features/glow-trail.ts. */
-  glow_light: { name: 'Floating glow cap', radius: 0, state: { size: 0 }, use: () => 'Follow' },
   /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
   ruin: { name: 'Ruin', radius: 0, state: {} },
   ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },

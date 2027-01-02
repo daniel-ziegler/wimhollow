@@ -1,5 +1,6 @@
 // How the list beside the patchwork is sorted: under small headings that say what a patch is for, and a row of buttons that leaves only what helps a tank, a healer or somebody who deals damage.
 // All of it follows from the rules, so a new patch finds its place by itself. tests/patch-groups.test.ts notices one that has none.
+import { TOUCH } from '../../rules/patch-touch';
 import { isWeapon } from '../../rules/features/combat';
 import { staffOf } from '../../rules/features/healing';
 import { isShield, wearOf, type ItemId } from '../../rules/items';
@@ -26,6 +27,7 @@ export function groupOf(item: ItemId): Group | null {
   const piece = pieceOf(item);
   if (!piece) return null;
   if (wearOf(item)) return 'gear';
+  if (piece.gifts) { if (piece.gifts.wisp) return 'helps'; if (!piece.gifts.weapon) return 'health'; const main = piece.gifts.weapon?.change ?? {}; return main.quicker || main.bigger ? 'speed' : main.steals || main.plates || main.grudge ? 'health' : 'damage'; }
   const { turns, bends, chain, conducts, health, grows, guards, clings, raises, passes, copies, joins, rooms } = piece, is = changeOf(item), moment = momentOf(item);
   if (chain) return 'chain';
   if (turns || bends || raises) return 'element';
@@ -38,14 +40,15 @@ export function groupOf(item: ItemId): Group | null {
 
 /** Who it is for. What nearly every build can use is for all of them, so that no button hides something useful. */
 export function rolesOf(item: ItemId): readonly Role[] {
-  const piece = pieceOf(item)!, { bends, chain, guards } = piece, turns = elementOf(item);
+  const piece = pieceOf(item)!, { bends, chain } = piece, turns = elementOf(item);
+  if (piece.gifts?.wisp) return ['healer'];
   switch (groupOf(item)) {
     case 'gear': return !isWeapon(item) && !isShield(item) ? ALL : isShield(item) ? ['tank'] : staffOf(item) ? ['healer'] : ['damage'];
     case 'element': return turns === 'life' ? ALL : bends?.on === 'life' ? ['healer'] : turns || bends?.on ? ['damage'] : ALL;
     // Damage and healing grow together, except where only a hit counts.
     case 'damage': { const is = changeOf(item); return is.crits || is.finishes || is.opens ? ['damage'] : ['damage', 'healer']; }
     case 'speed': return ['damage', 'healer'];
-    case 'health': return guards || momentOf(item) ? ['tank', 'healer'] : changeOf(item).steals ? ['tank', 'damage'] : ['tank'];
+    case 'health': return momentOf(item) ? ['tank', 'healer'] : changeOf(item).steals ? ['tank', 'damage'] : ['tank'];
     case 'chain': return chain!.starts === 'hurt' || chain!.spell === 'heals' ? ['tank', 'healer'] : chain!.does === 'casts' || chain!.does === 'bursts' || chain!.does === 'echoes' ? ['damage'] : ALL;
     default: return ALL;
   }
@@ -55,7 +58,7 @@ const ORDER = Object.keys(GROUPS) as Group[];
 /** The list in its order, in parts with a heading each. For a tank and a healer, health comes first. Inside a part everything keeps its order, so nothing moves while people play. */
 export function inGroups<T extends { item: ItemId }>(all: readonly T[], role: Role | null = null): { name: string; some: T[] }[] {
   const some = role ? all.filter(({ item }) => rolesOf(item).includes(role)) : all, order: readonly Group[] = role && role !== 'damage' ? ['health', ...ORDER.filter(g => g !== 'health')] : ORDER;
-  return order.map(group => ({ name: GROUPS[group], some: some.filter(({ item }) => (groupOf(item) ?? 'helps') === group) })).filter(part => part.some.length);
+  return order.map(group => ({ name: group === 'chain' && TOUCH.on ? 'Goes off by itself' : group === 'helps' && TOUCH.on ? 'For whoever you heal' : GROUPS[group], some: some.filter(({ item }) => (groupOf(item) ?? 'helps') === group) })).filter(part => part.some.length);
 }
 /** With fewer kinds of patches than this, headings and buttons would only be in the way. */
 export const MANY = 8;
