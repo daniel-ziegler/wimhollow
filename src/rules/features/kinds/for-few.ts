@@ -1,4 +1,4 @@
-// How much easier enemies are for somebody who plays alone, and how hard a place that is made for three or four is for two. From three people on nothing changes.
+// How much easier enemies are for somebody who plays alone, and how hard a place that is made for three or four is for two. From three people on nothing changes, unless nobody takes the blows or nobody heals (`fitWithout`).
 // Becca asked for it: camps were much too hard for one person. What counts is how many people are in the world now, wherever they are.
 // Each place settles it while nobody fights there (dens.ts, camp-grounds/stage.ts), and it stays so until the fight is over, whoever comes or leaves.
 import type { Imp } from '../imps';
@@ -17,14 +17,21 @@ export const FITS: { readonly [P in Place]: { 1: Fit; 2?: Fit } } = {
   large: { 1: { health: 0.42, harm: 0.42, most: 1 }, 2: { health: 0.65, harm: 0.6, most: 2 } },
   fewer: { 1: { health: 0.55, harm: 0.55, most: 1 } },
 };
+/** A camp for three or four is made for a group in which one takes the blows and one heals. These are its enemies for three people, and for four or more, when nobody around does either (`none`), or only one of the two (`one`). Without it three fighters won 0 of 48 fights in six camps where two of them won 30, so a friend made it harder (`PEOPLE=2,3b,4b npm run balance:crowds`). */
+const WITHOUT: { readonly [who in 'none' | 'one']: { readonly 3: Fit; readonly 4: Fit } } = {
+  none: { 3: { health: 0.8, harm: 0.6, most: 2 }, 4: { health: 1, harm: 0.7, most: 2 } },
+  one: { 3: { health: 0.9, harm: 0.8, most: 2 }, 4: { health: 1, harm: 0.85, most: 2 } },
+};
+/** helpers: whether somebody with a shield is there, and somebody with a weapon that heals friends, 0 to 2. */
+export const fitWithout = (people: number, helpers: number): Fit | undefined => (helpers > 1 ? undefined : WITHOUT[helpers ? 'one' : 'none'][people > 3 ? 4 : 3]);
 /** At most so many live in a usual home for somebody alone, and in a stronghold for one and for two: the first ones of it, so its leader is always there. */
 export const MOST_FOR = { home: 3, strong: { 1: 3, 2: 4 } as { readonly [people: number]: number } };
 
 /** For how many people places are made now: one, two, or three for any more. */
 export const peopleIn = ({ players }: { readonly players: { readonly size: number } }): number => Math.min(3, Math.max(1, players.size));
-/** Makes one that nobody has touched yet right for so many people. Says whether that changed anything. */
-export function fitTo(imp: Imp, place: Place, people: number, gear = true): boolean {
-  const fit = people < 3 ? FITS[place][people as 1 | 2] : undefined;
+/** Makes one that nobody has touched yet right for so many people. group: what it is for three or more. Says whether that changed anything. */
+export function fitTo(imp: Imp, place: Place, people: number, gear = true, group?: Fit): boolean {
+  const fit = people < 3 ? FITS[place][people as 1 | 2] : group;
   if (imp.fit === fit) return false;
   imp.lasts = (imp.lasts ?? 1) * (fit?.health ?? 1) / (imp.fit?.health ?? 1);
   if (fit) imp.fit = fit; else delete imp.fit;
