@@ -4,7 +4,8 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { breaks, COOK_AT, isMix, LARDER, RIDDLE, type FromLarder } from '../src/rules/cook';
 import { COOK_MS } from '../src/rules/dishes';
 import '../src/rules/features';
-import { knowsCooking } from '../src/rules/features/cook-stage';
+import { knowsCooking, setCookStage } from '../src/rules/features/cook-stage';
+import { spiritStage } from '../src/rules/features/stump-spirit-stage';
 import { findPage, hasBook } from '../src/rules/features/cooking';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -33,6 +34,11 @@ it('is everyone’s own: a friend who can cook unlocks nothing for the others, w
   expect(hears(ben, () => ask(ada, 'cook', { mix: right }))).toEqual([]);
   adventure.step();
   expect([has(ada), has(ben)]).toEqual([[true, true, true, false, 1, 1], nothing]);
+
+  // The soup for the cook's friend is hers at once, without hearing him out, and his comes with his own riddle. Whoever solved it before that was so has it when they come back.
+  expect([spiritStage(adventure, ada), spiritStage(adventure, ben)]).toEqual(['sent', null]);
+  const dan = join('Dan'); setCookStage(adventure, dan, 'done'); adventure.joined(dan);
+  expect(spiritStage(adventure, dan)).toBe('sent');
 
   // Her station doesn't work for him, and neither do its board, new pages, its upgrades or Ondalo.
   const at = { x: ben.x, z: ben.z + 1.2 }, fire = adventure.add('cooking_fire', at.x, at.z, { step: 2 }), berries = { dewberry: 3, starberry: 3 }, compote = { fire: fire.id, mix: ['dewberry', 'dewberry', 'dewberry'] };
