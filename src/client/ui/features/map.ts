@@ -25,6 +25,7 @@ import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
+import { bridgesOf, drawBridge, type MapBridge } from './map-bridges';
 import { paintedBeside } from './map-maker';
 import { MapPicture, pointsOf } from './map-picture';
 import { drawIcon } from './map-icons';
@@ -136,7 +137,7 @@ export const map: StartScreen = app => {
   // Worlds with gear have one for everything on the screen, see bag.ts.
   if (!game.gear) new Tip(box, hud);
 
-  let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, bigLeast = 1, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
+  let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, bigLeast = 1, drawnAt = 0, stale = true, bases: Spot[] = [], bridges: readonly MapBridge[] = [], floors = new Path2D(), walls = new Path2D();
   /** Where on the map a zoom stays still, the middle of the big map once it was moved, and what the map showed last. */
   let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null, pointed: { readonly to: readonly Marked[]; since: number | null } | null = null;
   /** All that there is to explore, once it was looked at. */
@@ -262,6 +263,7 @@ export const map: StartScreen = app => {
     stale = false;
     const things = [...game.land.things.values()].filter(isSeen);
     bases = basesIn(things);
+    bridges = bridgesOf(game.land.map).filter(isSeen);
     floors = new Path2D(); walls = new Path2D();
     const parts = floorParts(withBelow(things)), parted = new Set(parts.map(p => `${p.x},${p.z}`));
     for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
@@ -371,6 +373,16 @@ export const map: StartScreen = app => {
     pen.translate(-middle.x, -middle.z);
     if (big && !WHOLE && explorable) pen.drawImage(explorable.shape, explorable.start, explorable.start);
     if (picture) { const { shown, start, fine } = picture; pen.drawImage(shown, start, start, shown.width / fine, shown.height / fine); }
+    for (const bridge of bridges) {
+      const at = spot(bridge), room = (bridge.long + 2) * k + 20;
+      if (Math.abs(at.x) > wide / 2 + room || Math.abs(at.y) > high / 2 + room) continue;
+      const { cos, sin } = bridge;
+      pen.save();
+      pen.setTransform(sharp, 0, 0, sharp, canvas.width / 2 + at.x * sharp, canvas.height / 2 + at.y * sharp);
+      pen.rotate(Math.atan2(cos * DOWN.x - sin * DOWN.z, cos * RIGHT.x - sin * RIGHT.z));
+      drawBridge(pen, bridge, k);
+      pen.restore();
+    }
     if (HOME.picking) shade();
     pen.fillStyle = WOOD; pen.fill(floors);
     pen.strokeStyle = INK; pen.lineWidth = Math.max(0.35, 1.4 / k); pen.stroke(walls);
