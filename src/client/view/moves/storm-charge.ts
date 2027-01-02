@@ -41,25 +41,30 @@ export function charging(ms: number, calm: boolean): { stance: Stance; blade: Bl
   return momentOf(n, 0.15 + 0.85 * much);
 }
 
-/** How much of the time until it leaves they still draw back, and how long the staff runs out after it and comes up again, in milliseconds. */
-const PULLS = 0.6, RUNS_OUT = 95, COMES_UP = 260;
-/** How they go on once it goes off, from however they stood. contact: when the ball leaves. much: how far it was charged. pours: whether something still pours out of it, which they lean against. */
-export function shooting(was: Moment, much: number, contact: number, pours: boolean): (ms: number) => Moment {
+/** How long the swing goes on after the ball has left, at most, and how long they take to come up again, in milliseconds. And where the staff is as a ball flies off it: still on its way to the front, because there its end moves the way the ball goes. */
+const RUNS_OUT = 320, COMES_UP = 280, LEAVES = -0.8;
+/** How they go on once it goes off, from however they stood. contact: when what is on the tip leaves. early: how long before that they swing forward. much: how far it was charged. ball: whether a ball flies off. Anything else leaves as the staff points ahead. pours: whether something still pours out of it, which they lean against.
+ * The staff speeds up until it leaves and only then slows down again, in one curve without a corner. */
+export function shooting(was: Moment, much: number, contact: number, early: number, ball: boolean, pours: boolean): (ms: number) => Moment {
   const from = numbersOf({ yaw: was.blade.yaw, rise: was.blade.elev, hand: [was.blade.hands?.yaw ?? was.blade.yaw, was.blade.hands?.elev ?? was.blade.elev], far: was.blade.far, slide: was.blade.slide ?? 0, body: was.stance }), { deep } = MOVES;
   // Back past their right side, and never the long way around.
   const back = between(between(drawn, pulled, 0.55 + 0.45 * much), pulled, clamp(MOVES.pulls - 1)).map((v, i) => mix(from[i]!, v, clamp(MOVES.pulls) * clamp(deep)));
   from[0]! -= Math.round((from[0]! - pulled[0]!) / (Math.PI * 2)) * Math.PI * 2; if (MOVES.pulls >= 1 && deep >= 1) back[0] = mix(drawn[0]!, pulled[0]!, 0.55 + 0.45 * much);
-  const begins = contact * PULLS;
+  const begins = contact - early, first = back[0]!, last = through[0]!, leaves = ball ? LEAVES : 0;
+  // As fast after it as before it: the way that is left, at three times its average, takes so long.
+  const fast = 2 * (leaves - first) / early, out = Math.min(RUNS_OUT, 3 * (last - leaves) / fast);
+  /** Where everything is once the staff has come around so far. */
+  const at = (yaw: number) => (yaw < 0 ? between(back, thrown, clamp((yaw - first) / -first)) : between(thrown, through, clamp(yaw / last)));
+  const swung = (ms: number) => { const q = (ms - begins) / early, s = clamp((ms - contact) / out); return ms < contact ? first + (leaves - first) * q ** 2 : leaves + (last - leaves) * (1 - (1 - s) ** 3); };
   return ms => {
-    if (ms < begins) return momentOf(between(from, back, soft(clamp(ms / begins))), 0.4 + 0.6 * much);
-    if (ms < contact) {
-      // Hips and chest go first, and the staff hangs back behind them and then whips through.
-      const q = clamp((ms - begins) / (contact - begins)), whips = between(back, thrown, q ** 2.1), body = between(back, thrown, quick(q)), hands = between(back, thrown, q ** 1.4);
-      return momentOf(whips.map((v, i) => (i < 2 || i === 5 ? v : i < 5 ? hands[i]! : body[i]!)), 1);
+    if (ms <= begins) return momentOf(between(from, back, soft(clamp(ms / begins))), 0.4 + 0.6 * much);
+    if (pours && ms >= contact) return momentOf(thrown, 1);
+    const since = ms - contact, glow = since < 0 ? 1 : clamp(1 - since / 260);
+    if (since < out) {
+      // Hips and chest go first, and the hands a little ahead of the staff, which whips through behind them.
+      const staff = at(swung(ms)), hands = at(swung(ms + 12)), body = at(swung(ms + 28 * clamp((ms - begins) / 60)));
+      return momentOf(staff.map((v, i) => (i < 2 || i === 5 ? v : i < 5 ? hands[i]! : body[i]!)), glow);
     }
-    if (pours) return momentOf(thrown, 1);
-    const since = ms - contact, glow = clamp(1 - since / 260);
-    if (since < RUNS_OUT) return momentOf(between(thrown, through, quick(since / RUNS_OUT)), glow);
-    return momentOf(between(through, settles, soft(clamp((since - RUNS_OUT) / COMES_UP))), glow);
+    return momentOf(between(through, settles, soft(clamp((since - out) / COMES_UP))), glow);
   };
 }

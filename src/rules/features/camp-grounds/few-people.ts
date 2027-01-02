@@ -28,4 +28,5 @@ export const FEW_PEOPLE: { readonly [I in GameIsle]?: { readonly 1?: Few; readon
   watch: { 1: { part: 0.6 } },
   ring: { 2: { part: 1, milder: true } },
   brothers: { 1: { part: 0.5, milder: true, apart: 4000, slower: 2 } },
+  twins: { 1: { part: 0.5, milder: true, apart: 4000, slower: 2 } },
 };

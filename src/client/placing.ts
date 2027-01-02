@@ -8,7 +8,8 @@ import { chestSpot, placeFor } from '../rules/features/building-plan';
 import { benchSpot, whyNotStand } from '../rules/features/crafting';
 import { emptyPlanterAt, fitSpot, goldenSpot, growingSpot, needsPlanter, planterSpot, plotSpot, rowAngle, rowSpot, rowWays, shadeSpot, whyNotHere } from '../rules/features/farming';
 import { hasRoom } from '../rules/features/cooking';
-import { ROTATES } from '../rules/features/placing';
+import { NOT_BUILDING } from '../rules/features/in-combat';
+import { BUILDS, ROTATES } from '../rules/features/placing';
 import { chainSpot } from '../rules/features/rain-chain';
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
@@ -16,6 +17,7 @@ import { FITS, isRow, ROW_IDS } from '../rules/planters';
 import type { Thing } from '../rules/things';
 import type { Spot } from '../rules/spots';
 import { STATION } from '../rules/station';
+import { fightOf } from './fight';
 import type { Game } from './game';
 
 export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** Why it can't go there, in words, for what stands on the ground. */ why?: string; /** The same as a whole sentence, which stands alone. */ says?: string; /** For a cooking fire: whether the last step of the station has room there too. */ grows?: boolean; /** How it is turned, in radians, if the place says so or someone rotated it. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
@@ -106,7 +108,11 @@ const TO_BOAT = USE_REACH + 0.5;
 const canoeWords = ({ land }: Game, me: Spot, pointed: Spot) => (!canoeSpot(land, pointed.x, pointed.z) ? 'It only goes on the river' : land.map.wild!.shore(me.x, me.z) < 0.9 ? 'Too far out here. Try further along the bank' : 'Walk closer to the water');
 
 /** Toward a point on the ground, but never further than you reach. */
-export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
+export function ghostAt(game: Game, item: ItemId, to: Spot): Ghost {
+  const ghost = freeGhost(game, item, to);
+  return BUILDS.has(item) && fightOf(game).inCombat ? { ...ghost, allowed: false, grows: undefined, why: NOT_BUILDING, says: NOT_BUILDING } : ghost;
+}
+function freeGhost(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
   const turned = canRotate(item) && { way: isRow(item) ? rowAngle(rowWays(me, to, wayOf(item))[0]!) : wayOf(item) * Math.PI / 4 };
   if (game.position.story) return { item, ...to, ...turned, allowed: false, wish: to, why: 'it needs the ground' };

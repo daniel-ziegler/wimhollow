@@ -32,6 +32,7 @@
     "hitches": "node scripts/hitches.mjs",
     "places": "node scripts/places.mjs",
     "ways": "node scripts/ways.mjs",
+    "countries": "node scripts/countries.mjs",
     "marks": "node scripts/marks.mjs",
     "balance": "node scripts/balance/run.mjs",
     "balance:loops": "node scripts/balance/run.mjs --loops",

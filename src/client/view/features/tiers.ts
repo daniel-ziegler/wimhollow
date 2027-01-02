@@ -67,7 +67,7 @@ const SHOOTS = 45;
 const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf('edelweiss_spear'), nightglass_halberd: streakOf('nightglass_halberd') };
 /** The halberd's two stabs and how it is ripped out, and how thick the line of each is. */
 const JABS: { readonly [move: number]: number } = { 0: 1.1, 3: 2, 4: 1.4 };
-const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, spin: 1 }, { size: ['Size', 0, 4], spin: ['Spin', 0, 5] });
+const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1 }, { size: ['Size', 0, 4] });
 
 const LAST = WEAPONS.moonsliver.moves.length - 1;
 /** What the last stab of the Silver Sword sends. guessed: whose it is, until the server has told how far it flies. */
@@ -113,7 +113,7 @@ function live(game: Game): Scene {
   const struck = new WeakSet<object>();
   /** How far someone's Silver Staff was charged as they last looked, and in which of its thrusts the light has left the tip. */
   const loaded = new Map<number, number>(), left = new WeakSet<object>(), leavesTip = (who: number) => { const s = fight.swings.get(who); if (s) left.add(s); loaded.delete(who); };
-  const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
+  const levels = new Map<number, { since: number; level: number; /** When it took its last step. */ at: number }>(), spot = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
   /** Where the tip of someone's Silver Staff is, past its crystal, */
   const tipOfStaff = (who: number, dir: number, x: number, z: number) => { const guess = ahead(1.15, 0.6)(who, dir, x, z); return () => { const person = game.people.get(who); if (person?.holds !== 'storm_staff' || !person.pose) return guess(); const { x, y, z } = onBlade(person.shown, person.pose, STAFF_TIP, spot); return { x, y, z }; }; };
@@ -126,20 +126,15 @@ function live(game: Game): Scene {
   };
   /** The light that gathers on the crystal of someone's Silver Staff. much: from 0 to 1. */
   const gather = (person: Person, much: number, now: number, end: 1 | -1 = 1) => {
-    const { mesh, paint } = glintOf(person.id), at = onBlade(person.shown, person.pose!, end > 0 ? 0.62 : -0.95, spot);
-    paint.color.set(glintIn(elementIn(person.id))); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260); mesh.scale.setScalar(Math.max(0.01, GLEAM.winds * (0.25 + 0.75 * much) * (1 + 0.12 * Math.sin(now / 45)))); paint.opacity = GLEAM.strong * Math.min(1, 0.2 + much);
+    const { x, y, z } = onBlade(person.shown, person.pose!, end > 0 ? 0.62 : -0.95, spot);
+    bolts.gathers({ x, y, z }, elementIn(person.id), GLEAM.winds * (0.08 + 0.3 * much), now, 0.5 + 0.6 * much);
   };
   /** A spark at an end of someone's staff: 1 for the crystal, and -1 for the back end. */
   const sparkAt = ({ shown, pose }: Person, end: 1 | -1, wide: number, size: number) => {
     const { x, y, z } = onBlade(shown, pose!, end * (end > 0 ? 0.62 : 0.95), spot), a = Math.random() * 6.28, up = (Math.random() - 0.35) * wide;
     storm.spark(() => ({ x, y, z }), () => ({ x: x + Math.sin(a) * wide, y: Math.max(0.05, y + up), z: z + Math.cos(a) * wide }), size, 110, 0.3);
   };
-  const glint = glintShape(), glints = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>();
-  const glintOf = (who: number) => {
-    let own = glints.get(who);
-    if (!own) { const paint = fades(new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true })); own = { paint, mesh: new THREE.Mesh(glint, paint) }; own.mesh.renderOrder = 5; group.add(own.mesh); glints.set(who, own); }
-    return own;
-  };
+  const glint = glintShape();
   /** The sparkles of the Silver Wand, all in one mesh: small stars that twinkle, drift and are gone. */
   interface Sparkle { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; lasts: number; size: number; turn: number }
   const MOST = 160, sparkles: (Sparkle | null)[] = Array.from({ length: MOST }, () => null), stars = new THREE.InstancedMesh(glint, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), MOST), white = new THREE.Color(), puppet = new THREE.Object3D();
@@ -162,7 +157,7 @@ function live(game: Game): Scene {
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
     group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), ...light.first()],
-    welcome() { storm.clear(); bolts.clear(); marks.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; light.clear(); sparkles.fill(null); },
+    welcome() { storm.clear(); bolts.clear(); marks.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; waves.forEach(end); waves = []; feathers = []; light.clear(); sparkles.fill(null); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -187,21 +182,21 @@ function live(game: Game): Scene {
           storm.chain(element, tipOfStaff(by, dir, x, z), ends, rayOf(element ?? 'lightning'));
           fight.note({ t: power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
+        case 'throws': fight.throws_(by, now); fight.note({ t: 'throws', by, x, z, dir: 0, n: 0 }); break;
         case 'orb': {
           if (news.flung) { bolts.leaves(news, null, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: 0 }); break; }
-          if (!news.small) { leavesTip(by); fight.charging.delete(by); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); }
-          bolts.leaves(news, news.small ? null : tipOfStaff(by, news.dir, x, z), now); break;
+          // It is still on the staff for a moment. Then it flies off from wherever the tip is in that picture.
+          bolts.leaves(news, news.small ? null : { tip: tipOfStaff(by, news.dir, x, z), goes: () => { leavesTip(by); fight.charging.delete(by); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); } }, now); break;
         }
         case 'pours':
           leavesTip(by); fight.charging.delete(by); flashAt(tipOfStaff(by, news.dir, x, z), 0.8 + 0.5 * news.power, news.element, now);
           bolts.pours(news, tipOfStaff(by, news.dir, x, z)); fight.note({ t: 'pours', by, x, z, dir: news.dir, n: news.lasts }); break;
-        case 'bends': bolts.bends(news.id, x, z, news.dir); break;
-        case 'spent': {
-          const { dir, small, power } = bolts.ends(news, now) ?? { dir: 0, small: false, power: 0 };
-          if (news.hits) flashAt(() => ({ x, y: 0.7, z }), small ? 0.7 : 1.4 + 0.8 * power, elementIn(by), now);
+        case 'bends': bolts.bends(news.id, x, z, news.dir, now); break;
+        case 'spent': bolts.ends(news, now, ({ dir, small, power }) => {
+          const now = performance.now(); if (news.hits) flashAt(() => ({ x, y: 0.7, z }), small ? 0.7 : 1.4 + 0.8 * power, elementIn(by), now);
           // n: 0 if it hit nobody, and otherwise 1 more than how far it was charged, from 0 to 10.
-          if (!small || news.hits) fight.note({ t: 'lands', by, x, z, dir, n: news.hits ? 1 + Math.round(power * 10) * (small ? 0 : 1) : 0 }); break;
-        }
+          if (!small || news.hits) fight.note({ t: 'lands', by, x, z, dir, n: news.hits ? 1 + Math.round(power * 10) * (small ? 0 : 1) : 0 });
+        }); break;
         case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
         case 'wave': {
           const { dir, nth, far } = news; light.told(by, nth, dir, far, fight.swings.get(by));
@@ -212,8 +207,7 @@ function live(game: Game): Scene {
       }
     },
     frame(now) {
-      for (const { mesh } of glints.values()) mesh.visible = false;
-      shown = 0; const passed = Math.min(100, now - was);
+      shown = 0; 
       // The feather leaves with the stab itself. The server tells about it only a moment after the blade is out, which looks late.
       for (const [who, s] of fight.swings) {
         actor(who);
@@ -249,13 +243,13 @@ function live(game: Game): Scene {
         crackled.set(who, now + CRACKLE.every); sparkAt(person, Math.random() < 0.5 ? 1 : -1, CRACKLE.far, CRACKLE.size);
       }
       // As they thrust it, the light stays at its tip until the bolt leaves there. After a quick press it flares up on the way.
-      const special = WEAPONS.storm_staff.moves.length;
+      const special = WEAPONS.storm_staff.moves.length; bolts.sets(now);
       for (const [who, s] of fight.swings) {
         const person = game.people.get(who), ms = msOf(s, now), { contact } = moveIn('storm_staff', special);
         if (s.weapon !== 'storm_staff' || s.move !== special || !person?.pose || left.has(s) || fight.charging.has(who) || ms > contact + LOADED) continue;
-        // It swells while they draw back one last time.
-        const q = clamp(ms / contact), much = Math.max(loaded.get(who) ?? 0, 0.3 * q);
-        bolts.grows(onBlade(person.shown, person.pose, STAFF_TIP, spot), elementIn(who), much, now, clamp(q / 0.6));
+        // It swells while they draw back one last time, and goes on a little for as long as they wait and swing.
+        const pulls = contact - WEAPONS.storm_staff.special.early, q = clamp(ms / pulls), much = Math.max(loaded.get(who) ?? 0, 0.3 * q), waits = clamp(((s.waited ?? 0) + Math.max(0, ms - pulls)) / 300);
+        bolts.grows(who, person.shown, onBlade(person.shown, person.pose, STAFF_TIP, spot), elementIn(who), much, now, (1 - (1 - q) ** 2) + 0.6 * waits, null, clamp((ms - pulls) / (contact - pulls)));
       }
       for (const who of loaded.keys()) if (!fight.charging.has(who) && fight.swings.get(who)?.move !== special) loaded.delete(who);
       // They gather in its crystal while it is charged, more and more, and for each enemy more that it will jump on to it ticks once.
@@ -265,17 +259,18 @@ function live(game: Game): Scene {
         if (person.holds === 'edelweiss_spear' && person.pose) {
           // For each stab more it ticks, and the point flashes. More and more light gathers there, in the color of the element.
           const ms = now - since, element = elementsOf(game).made.get(who)?.[0] ?? null, level = stabsAfter(ms), had = levels.get(who), full = rushCharge(ms), tip = () => { const { x, y, z } = onBlade(person.shown, { ...person.pose!, turn: person.pose!.turn ?? person.shown.facing }, tipOf('edelweiss_spear') - 0.1, spot); return { x, y, z }; };
-          if (had?.since !== since) levels.set(who, { since, level: 1 });
-          else if (level > had.level) { had.level = level; flashAt(tip, level === 3 ? 1.5 : 0.9, element, now); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === 3 ? 6 : 3 }); }
-          const { mesh, paint } = glintOf(who), at = tip();
-          if (element) paint.color.copy(tintOf('edelweiss_spear', element)[1]); else paint.color.set(DAWN.edge); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260 * GLINT.spin); mesh.scale.setScalar(GLINT.size * (0.08 + 0.06 * level + 0.08 * full) * (1 + 0.12 * Math.sin(now / 45))); paint.opacity = 0.35 + 0.6 * full;
+          if (had?.since !== since) levels.set(who, { since, level: 1, at: -1e9 });
+          else if (level > had.level) { had.level = level; had.at = now; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === 3 ? 6 : 3 }); }
+          // With each stab more it jumps in size and gives way again, as the ball of the Silver Staff does.
+          const jumps = Math.exp(-(now - levels.get(who)!.at) / 90), r = GLINT.size * (0.05 + 0.03 * level + 0.04 * full) * (1 + 0.45 * jumps) * clamp(ms / 160);
+          bolts.gathers(tip(), element, r, now, 0.7 + 0.5 * full + 0.7 * jumps, level === 3 ? 0.5 + 0.5 * jumps : 0);
           continue;
         }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
         // Any bolt grows in five steps. With each it ticks, and the ball jumps. The one that jumps gets one more enemy with each.
-        loaded.set(who, much); const element = elementIn(who), level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
+        loaded.set(who, much); const element = elementIn(who), level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0, at: -1e9 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
         marks.show(person, now - since, elementsOf(game).made.get(who) ?? []);
-        if (now - since > STORM.held * 0.5) bolts.grows(onBlade(person.shown, person.pose, STAFF_TIP, spot), element, much, now, 0, stepAgo(now - since));
+        if (now - since > STORM.held * 0.5) bolts.grows(who, person.shown, onBlade(person.shown, person.pose, STAFF_TIP, spot), element, much, now, 0, stepAgo(now - since));
         if (!jumpy(element)) continue;
         if (now < (crackled.get(who) ?? 0)) continue;
         crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
@@ -308,7 +303,7 @@ function live(game: Game): Scene {
         const { x, y, z } = onBlade(person.shown, person.pose, 0.85, spot), colors = magicOf(who), glow = halo(colors[0], MAGIC.tip * much * (large ? 1.3 : 0.9));
         glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much)); overGround(glow);
       }
-      actor(null); bolts.frame(now, passed);
+      actor(null); bolts.frame(now);
       for (let i = shown; i < halos.length; i++) halos[i]!.visible = false;
       stars.visible = false;
       for (const [i, one] of sparkles.entries()) {

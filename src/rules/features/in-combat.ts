@@ -1,5 +1,5 @@
 // Whether someone is in combat. This is the one place that decides it, for everything that waits for a fight to be over: health and energy that come back,
-// changing the patchwork, going home, waystones, patches that work "in Combat", and what the browser holds back. Tobias asked for it to depend only on an enemy that
+// changing the patchwork, building, going home, waystones, patches that work "in Combat", and what the browser holds back. Tobias asked for it to depend only on an enemy that
 // is after you or after a friend close by. A weapon in hand, a swing at nothing, a tree or a rock never counts.
 import type { Adventure } from '../adventure';
 import { far } from '../numbers';
@@ -15,6 +15,9 @@ export const COMBAT = { lasts: 4000, friend: 12, boss: 16 } as const;
 export const NOT_CRAFTING = 'You can craft this as soon as the fight is over.';
 /** Why the patchwork can't be changed. */
 export const NOT_NOW = 'You can change your patchwork as soon as the fight is over.';
+
+/** Why nobody builds, sets down furniture or puts up a workbench and the like, or takes any of it back. Tobias asked for it. Doors still open, and seeds can be planted. */
+export const NOT_BUILDING = 'Not while fighting';
 
 interface State { /** When the fight that they are in began, or their last one. */ since: Map<string, number>; /** By name, so that leaving and coming back is no way out. */ until: Map<string, number>; told: WeakMap<Player, boolean> }
 const all = new WeakMap<Adventure, State>();
