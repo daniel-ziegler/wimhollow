@@ -18,6 +18,7 @@ import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { ease, FULL } from '../kinds/dread';
 import { fitTo, peopleIn } from '../kinds/for-few';
 import { lastsAt } from '../kinds/lasting';
+import { FEW_PEOPLE, type Few } from './few-people';
 import { gainXp } from '../levels';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
@@ -104,8 +105,10 @@ export class Squad {
   readonly foes: Imp[] = [];
   /** They notice nobody by themselves. */
   sleeps = false;
+  /** So many of it are still on their way (`come`). */
+  due = 0;
   constructor(readonly near: number) {}
-  get left() { return this.foes.filter(f => f.hp > 0).length; }
+  get left() { return this.foes.filter(f => f.hp > 0).length + this.due; }
   get fights() { return this.foes.some(f => f.hp > 0 && f.target !== null); }
 }
 export interface Gate { readonly posts: readonly Thing[]; readonly open: boolean; fall(): void }
@@ -284,7 +287,20 @@ export class Stage {
     return { posts, get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
   }
 
-  squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
+  /** What one or two people get less of here, for the camps in few-people.ts. */
+  private get less(): Few | undefined { return this.people < 3 ? FEW_PEOPLE[this.id]?.[this.people as 1 | 2] : undefined; }
+  /** So many times as long takes whatever this camp does by the clock. */
+  get slower(): number { return this.less?.slower ?? 1; }
+  /** Who of a group really comes, for the people who are in the world. whole: all of them, and only their ranks change. */
+  comers(all: readonly Who[], whole = false): readonly Who[] {
+    const { less } = this;
+    if (!less) return all;
+    const who = whole ? all : all.slice(0, Math.ceil(all.length * less.part));
+    return less.milder ? who.map(([kind, tier, ...rest]): Who => [kind, MILDER[tier] ?? tier, ...rest]) : who;
+  }
+  /** whole: none of them may be missing. chosen: `comers` was asked already. */
+  squad(all: readonly Who[], { near = 7, sleeps = false, whole = false, chosen = false }: { near?: number; sleeps?: boolean; whole?: boolean; chosen?: boolean } = {}): Squad {
+    const who = chosen ? all : this.comers(all, whole);
     const squad = new Squad(near);
     squad.sleeps = sleeps;
     this.squads.push(squad);
@@ -344,10 +360,17 @@ export class Stage {
   }
   /** More of them come: the ground bursts where each stands up a moment later, and then all go for people. */
   come(all: readonly Who[], says: string, ready?: (squad: Squad) => void) {
-    const who = cameFor(this.camp, this.around, all);
+    const who = this.comers(cameFor(this.camp, this.around, all)), apart = this.less?.apart ?? 0;
     this.says = says; this.news({ t: 'sound', what: 'horn' });
-    for (const [, , r, u] of who) this.news({ t: 'mark', mark: { shape: 'spot', ...this.at(r, u), radius: 0.9 }, ms: 1100 });
-    this.later(1100, () => { const squad = this.squad(who, { near: 40 }); for (const imp of squad.foes) this.news({ t: 'burst', x: imp.x, z: imp.z, radius: 1.2 }); this.send(squad); ready?.(squad); });
+    const marks = (some: readonly Who[]) => { for (const [, , r, u] of some) this.news({ t: 'mark', mark: { shape: 'spot', ...this.at(r, u), radius: 0.9 }, ms: 1100 }); }, first = apart ? who.slice(0, 1) : who;
+    const bursts = (imps: readonly Imp[]) => { for (const imp of imps) this.news({ t: 'burst', x: imp.x, z: imp.z, radius: 1.2 }); };
+    marks(first);
+    this.later(1100, () => {
+      const squad = this.squad(first, { near: 40, chosen: true });
+      bursts(squad.foes); this.send(squad);
+      who.slice(first.length).forEach((one, n) => { squad.due++; this.later((n + 1) * apart - 1100, () => marks([one])); this.later((n + 1) * apart, () => { squad.due--; const imp = this.foe(squad, one); if (imp) bursts([imp]); this.send(squad); }); });
+      ready?.(squad);
+    });
   }
   /** Whoever fights one group at a time never sees these. Once two of the groups fight at the same time, the noise brings more, once. A last one that is left over doesn't count. */
   noise(squads: readonly Squad[], who: readonly Who[], says: string) {
