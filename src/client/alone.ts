@@ -118,7 +118,7 @@ if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 /** The patchwork with few rules, on trial (rules/new-board.ts). */
 if (TEST !== null && query.has('newboard')) startNewBoard();
 /** One strong ability for each pendant, on trial (rules/powers.ts). After the new patchwork, whose Shift it replaces. */
-if (TEST !== null && query.has('powers')) usePowers();
+if (query.get('powers') === 'swap' || (TEST !== null && query.has('powers'))) usePowers(query.get('powers') === 'swap');
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
 const CAMPS = TRY.includes('show=camps'), FIRST_CAMP = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!;

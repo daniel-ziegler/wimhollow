@@ -2,7 +2,7 @@
 import type { Adventure, Note } from '../adventure';
 import { BANNER, GATHERING, GROWING, isCloth, isPower, LEAPING, leapTo, POWER_INFO, POWERS, RUSHING, VANISHING, type Cloth, type Power } from '../powers';
 import { STEP_MS } from '../config';
-import { itemInfo, type ItemId } from '../items';
+import { energyIn, itemInfo, powerIn, type ItemId } from '../items';
 import { NEW, patchOf, readPlaced, type Read } from '../new-board';
 import { PIECES, type Element, type PieceInfo } from '../patchwork';
 import { type Gift, plus } from '../shared-gifts';
@@ -14,6 +14,7 @@ import { buildOf, FOR_NOW, USED, used, type Build, type SlotBuild } from './buil
 import { HIDDEN } from './chatting';
 import { AMBUSH, attackOf, enemiesNear, heal, healthOf, HURTS, isDown, keepSafe, KILLED, LEFTS, rearm, STRUCK, toss, zap } from './combat';
 import type { Feature } from './feature';
+import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
 import { endOf } from './kinds/thrown';
 import { besideOf, giveTo } from './gifts';
@@ -53,7 +54,10 @@ function sharesNow(adventure: Adventure, player: Player): Shares {
 /** Which cloth says best what it shares. */
 const clothFor = ({ gift, elements }: Shares): Cloth => (elements.includes('fire') ? 'fire' : gift.heals ? 'healing' : gift.stronger || gift.crits || gift.quicker ? 'damage' : 'plain');
 /** An ability has landed there: once, whatever touches the pendant goes off at that spot. */
-function lands(adventure: Adventure, player: Player, spot: { x: number; z: number }) { if (NEW.on) landedAt(adventure, player, spot); used(adventure, player, 'pendant'); }
+function lands(adventure: Adventure, player: Player, spot: { x: number; z: number }) { sets(adventure, player, spot); used(adventure, player, 'pendant'); }
+/** Whose ability goes off just now, so that it counts as much as its own wait is long. */
+let landing: Power | null = null;
+function sets(adventure: Adventure, player: Player, spot: { x: number; z: number }) { if (!NEW.on) return; landing = powerIn(wornBy(adventure, player).pendant); landedAt(adventure, player, spot); landing = null; }
 /** rush: until when, and when they last hit something. next: what their next attack will be. attack: the one that it went into. soon: what still has to happen, and when. */
 interface Has { rush: { until: number; hit: number } | null; next: 'giant' | 'vanish' | null; attack: { of: 'giant' | 'vanish'; attack: number; at: number; leaves: number; right: boolean; met: boolean; had: Set<unknown> } | null; soon: { at: number; does: () => void }[] }
 const all = new WeakMap<Player, Has>(), flags = new WeakMap<Adventure, Flag[]>();
@@ -102,7 +106,9 @@ const LATER: ReadonlySet<Power> = new Set<Power>(['gather', 'leap', 'giant']);
 /** What a press does. Where it has landed already, the patches go off right away: around the banner, or around you. */
 function press(adventure: Adventure, player: Player, aim: Aim, power: Power) {
   DOES[power](adventure, player, aim);
-  if (NEW.on && !LATER.has(power)) landedAt(adventure, player, power === 'banner' ? flagsIn(adventure).at(-1)! : player);
+  // The sign that says what Shift does goes once they have pressed it.
+  const kind = energyIn(wornBy(adventure, player).pendant); if (kind) hasUsed(adventure, player, kind);
+  if (!LATER.has(power)) sets(adventure, player, power === 'banner' ? flagsIn(adventure).at(-1)! : player);
   return true;
 }
 const later = (adventure: Adventure, player: Player, ms: number, does: () => void) => { hasOf(player).soon.push({ at: adventure.now + ms, does }); };
@@ -199,11 +205,11 @@ FOR_NOW.push((adventure, player, build): Build => {
 });
 HURTS.push((adventure, player, damage) => (POWERS.on ? damage * (1 - BANNER.less) ** flagsBy(adventure, player).length : damage));
 
-/** Call it once, before the world starts. It can't be taken back on that page. */
-export function usePowers() {
-  POWERS.on = true; SPIRIT.free = true;
+/** Call it once, before the world starts. It can't be taken back on that page. swaps: as the whole game would have it, where today's pendants become new ones. */
+export function usePowers(swaps = false) {
+  POWERS.on = true; POWERS.swaps = swaps; SPIRIT.free = true;
   // What goes off is as strong as the wait is long, so an ability that is there often sets off less each time.
-  Object.defineProperty(TIMES, 'shift', { get: () => POWER_INFO[POWERS.now].wait });
+  Object.defineProperty(TIMES, 'shift', { get: () => POWER_INFO[landing ?? POWERS.now].wait });
   for (const kind of ['yellow', 'blue', 'white'] as Energy[]) {
     Object.defineProperties(RELEASES[kind], { name: { get: () => POWER_INFO[POWERS.now].name }, wait: { get: () => POWER_INFO[POWERS.now].wait }, costs: { value: 0 } });
     (ABILITIES as Record<string, Ability>)[`${kind}_pendant`] = { get wait() { return POWER_INFO[POWERS.now].wait; }, get later() { return LATER.has(POWERS.now); }, use: (adventure, player, aim) => press(adventure, player, aim, POWERS.now) };

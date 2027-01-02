@@ -164,6 +164,8 @@ export class Adventure {
   knows(recipe: RecipeId) { return this.recipes.has(recipe) && !isPast(recipe); }
   /** Also of a recipe that the newer kind of gear left out. Only for older-gear.ts. */
   knew(recipe: RecipeId) { return this.recipes.has(recipe); }
+  /** The same for what this person knows by themselves. Only for pendant-swap.ts. */
+  knewOwn(player: Player, recipe: RecipeId) { return this.ownRecipes(this.key(player)).includes(recipe); }
   /** Teaches the group, which is everyone but those who still go along the longer first trail by themselves. by: whose find it was, if it wasn't everyone's, so that only they get the big card. Returns false if they knew it already. */
   learn(recipe: RecipeId, by: readonly Player[] = []): boolean {
     if (!this.has(recipe)) return false;
