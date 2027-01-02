@@ -1,5 +1,5 @@
-// The Emberwood Greatbow on the ground. While its owner draws, a faint breath of light lies along the arrow's way. Only for oneself, and it says nothing about who is on it: Tobias didn't want it to look like a sign of the interface.
-// After its right click, which everyone sees: the same light runs along behind the arrow, much brighter. Then it draws a breath from both sides, which takes everyone along onto the line, and glows on for as long as it holds them.
+// The light around the Emberwood Greatbow. While its owner draws, the arrow's way shows in the air, exactly where it will fly, as if a spirit foresaw it: hardly there at first, and a little brighter toward the release. Only for oneself, and it says nothing about who is on it: Tobias didn't want it to look like a sign of the interface.
+// After its right click, which everyone sees: a line of light runs along the ground behind the arrow, much brighter. Then it draws a breath from both sides, which takes everyone along onto the line, and glows on for as long as it holds them.
 // All of that light is in view/ether.ts. Its arrows are in bow.ts, how it is drawn in bow-pose.ts, and its rules in rules/features/greatbow.ts.
 import * as THREE from 'three';
 import { BOW } from '../../../rules/features/bow';
@@ -11,11 +11,12 @@ import { fightOf, msOf } from '../../fight';
 import type { Game } from '../../game';
 import { actor } from '../../others';
 import { Ether } from '../ether';
+import { EYE, GREAT_HIGH, greatTip } from './bow';
 import { looseAt } from './bow-pose';
 import type { FeatureView, Scene } from './scene';
 
-/** The line begins so far from its owner and is so long at most, all in tiles. much: how clear it is, and comes: how long it takes to be there, in milliseconds. */
-const AIM = { starts: 0.7, shows: 17, high: 0.05, wide: 0.42, much: 0.42, comes: 260 }, DOWN = new THREE.Vector3(0, -1, 0);
+/** The way ahead is so long at most, in tiles. faint and clear: how much of it shows at first, and as the arrow leaves. from: when it begins, as a part of the draw. goes: how long it takes to be gone once the arrow is off, in milliseconds. */
+const AIM = { shows: 17, wide: 0.42, faint: 0.12, clear: 0.42, from: 0.3, goes: 110 }, DOWN = new THREE.Vector3(0, -1, 0);
 /** The line of the right click. goes: how long it takes to fade, in milliseconds. */
 const WAY = { most: 20, high: 0.06, wide: 0.6, goes: 420 };
 /** When the breath sets in before they have everyone, in milliseconds. It reaches the line together with whoever it takes along. */
@@ -25,22 +26,25 @@ const BREATH = { before: 60, high: 0.08 }, TAKES = BREATH.before + ROOTS.drags +
 interface Way { id: number; by: number; x: number; z: number; sin: number; cos: number; far: number; wide: number; at: number; comes: number; grabbed: boolean; until: number; line: Ether; drawn: Ether }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), line = new Ether('line', 1), ways: Way[] = [], idle: Pick<Way, 'line' | 'drawn'>[] = [];
-  group.add(line.mesh);
-  let shown = 0, last = 0;
-  const from = new THREE.Vector3(), to = new THREE.Vector3(), on = (x: number, z: number, sin: number, cos: number, d: number, high: number, out: THREE.Vector3) => out.set(x + sin * d, high, z + cos * d);
+  const group = new THREE.Group(), fight = fightOf(game), path = new Ether('path'), ways: Way[] = [], idle: Pick<Way, 'line' | 'drawn'>[] = [];
+  group.add(path.mesh);
+  let shown = 0, near = 0, last = 0;
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), mix = (a: number, b: number, t: number) => a + (b - a) * t, on = (x: number, z: number, sin: number, cos: number, d: number, high: number, out: THREE.Vector3) => out.set(x + sin * d, high, z + cos * d);
   const drop = (w: Way) => { w.line.mesh.visible = w.drawn.mesh.visible = false; idle.push(w); ways.splice(ways.indexOf(w), 1); };
-  /** While you draw. */
+  /** While you draw. It begins at the tip on the string, and ends where the arrow will. */
   const aims = (now: number) => {
-    const swing = fight.swings.get(game.you), ms = swing ? msOf(swing, now) : 0, draws = swing?.weapon === 'emberwood_greatbow' && fight.busy(game.you, now) && !fight.down.has(game.you) && ms < looseAt(swing.weapon, swing.move);
-    shown = clamp(shown + (draws ? 1 : -1) * Math.min(100, now - last) / AIM.comes);
-    line.mesh.visible = false; if (shown <= 0 || !swing) return;
-    const { x, z } = game.position, sin = Math.sin(swing.dir), cos = Math.cos(swing.dir), reach = Math.min(AIM.shows, WEAPONS.emberwood_greatbow.reach * fight.bigOf(game.you));
-    let far = AIM.starts; while (far < reach && !game.land.stopsShot(x + sin * (far + 0.2), z + cos * (far + 0.2), 0.06, true)) far += 0.2;
-    line.show(on(x, z, sin, cos, AIM.starts, AIM.high, from), on(x, z, sin, cos, far, AIM.high, to), AIM.wide, DOWN, { much: AIM.much * shown, seed: 3, now, on: far - AIM.starts, speed: 0, near: NEAR });
+    const swing = fight.swings.get(game.you), ms = swing ? msOf(swing, now) : 0, goes = swing ? looseAt(swing.weapon, swing.move) : 1, draws = swing?.weapon === 'emberwood_greatbow' && fight.busy(game.you, now) && !fight.down.has(game.you) && ms < goes;
+    const tip = draws ? greatTip(game, from) : null;
+    if (swing && tip) {
+      near = clamp((ms / goes - AIM.from) / (1 - AIM.from)); shown = mix(AIM.faint * Math.min(1, near * 5), AIM.clear, near ** 2.2);
+      const { x, z } = game.position, sin = Math.sin(swing.dir), cos = Math.cos(swing.dir), reach = Math.min(AIM.shows, WEAPONS.emberwood_greatbow.reach * fight.bigOf(game.you));
+      let far = 0; while (far < reach && !game.land.stopsShot(x + sin * (far + 0.2), z + cos * (far + 0.2), 0.06, true)) far += 0.2;
+      on(x, z, sin, cos, far, GREAT_HIGH, to);
+    } else shown = Math.max(0, shown - (now - last) / AIM.goes * AIM.clear);
+    path.show(from, to, AIM.wide, EYE, { much: shown, seed: 3, now, on: 0, speed: near });
   };
   return {
-    group, early: true, first: () => [new Ether('line').mesh, new Ether('drawn').mesh],
+    group, early: true, first: () => [new Ether('path').mesh, new Ether('line').mesh, new Ether('drawn').mesh],
     welcome() { for (const w of [...ways]) drop(w); },
     news(news) {
       const m = news as GreatbowNews, now = performance.now();

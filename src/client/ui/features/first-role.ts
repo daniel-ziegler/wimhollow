@@ -1,9 +1,10 @@
-// The moment of your first level: what else there is to fight with, as a small web on cloth. You are in the middle with your sword, the shield and the staff are beside you, and threads join each of them with the first patches. The rules are in rules/features/first-role.ts, its words in rules/first-role.ts.
-// Pressing one puts it in your hands and lights its threads. It is no class and never says so: every patch is joined with all three things, and all three recipes are yours since the third puzzle.
-// So nothing here is called new, and whoever made the shield or the staff first keeps it.
+// The moment of your first weapon: a sword, a staff and a shield on a piece of the patchwork, and you above them with a thread to each. The rules are in rules/features/first-role.ts.
+// Pressing one puts it in your hands and lights its thread. It is no class and never says so: all three recipes are yours whatever you take, and your goal leads to the one you took.
+// It stands in for the card of the three recipes.
 import { ROLE_IDS, ROLES, type Role } from '../../../rules/first-role';
 import type { RoleNews } from '../../../rules/features/first-role';
-import { ITEMS, type ItemId } from '../../../rules/items';
+import { ITEMS } from '../../../rules/items';
+import { ARMS_DO } from '../../../rules/teaches';
 import { choosesRole, hearRoles, roleOf, rolesNow } from '../../first-role';
 import { fightOf } from '../../fight';
 import { newPocket } from '../../new-pocket';
@@ -21,11 +22,11 @@ const STAYS = 0.9, TURN = 1.5, GOES = 0.4;
 const LOOKS = 0.16, STANDS: Record<Role, number> = { protector: 0.6, supporter: -0.75, fighter: 0.3 }, ASIDE: Record<Role, number> = { protector: 0, supporter: 0.4, fighter: 0 };
 /** How many tiles of height the picture shows: a staff needs more, and you shouldn't change your size. */
 const TALL = 2.15;
-/** From left to right. You keep what you have in the middle. */
-const ORDER: readonly Role[] = ['protector', 'fighter', 'supporter'];
-/** The thread of each patch, and how far a thread stays away from what it joins, in pixels. */
-const THREAD: Record<Role, string> = { protector: '#a9a4f7', fighter: '#f08a74', supporter: '#a9d77c' }, APART = 7;
-const posed = (role: Role): Posed => `as-${role}`;
+/** From left to right. */
+const ORDER: readonly Role[] = ['fighter', 'supporter', 'protector'];
+/** The thread to each, and how far a thread stays away from what it joins, in pixels. */
+const THREAD: Record<Role, string> = { fighter: '#f08a74', supporter: '#a9d77c', protector: '#a9a4f7' }, APART = 7;
+const posed = (role: Role | null): Posed => `as-${role ?? 'nobody'}`;
 
 export const firstRole: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!, all = document.createElement('div'), leaves = new Leaves();
@@ -33,15 +34,10 @@ export const firstRole: StartScreen = app => {
   all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'roles-title');
   leaves.front.id = 'roles-leaves'; hud.append(all, leaves.front);
   let picked: Role | null = null, age = 0, left: number | null = null, spun: Partial<Record<Role, number>> = {}, heard: Record<number, Role> | null = null, friends = '';
-  /** What a fighter goes on with: whatever they fight with now, unless that is the staff. */
-  const itemOf = (role: Role): ItemId => (role === 'fighter' && game.worn.weapon && game.worn.weapon !== 'bloom_staff' ? game.worn.weapon : ROLES[role].item);
   const sounds = (sound: 'pick' | 'wear') => fightOf(game).note({ t: 'scene', sound, by: game.you, ...game.position });
 
-  /** Drawn as a thing beside you. You yourself are in the middle. */
-  const isAside = (role: Role) => ROLES[role].recipe !== null, has = (role: Role) => [game.worn.weapon, game.worn.offhand].includes(itemOf(role)) || (game.bag[itemOf(role)] ?? 0) > 0;
-  const button = (role: Role) => {
-    const { first, says, does, alone } = ROLES[role], item = itemOf(role);
-    return `<button type="button" role="radio" aria-checked="false" data-role="${role}" style="--thread:${THREAD[role]}"><span class="thing" data-end>${isAside(role) ? `<span class="art"><img src="${pictureUrl(item)}" alt="" draggable="false"></span><strong>${ITEMS[item].name}</strong><span>${game.people.size > 1 ? does : alone}</span>` : `<span class="art you"><i></i><canvas></canvas></span>`}<span class="friends"></span></span><span class="sewn"><span class="art" data-end>${picture(first)}</span><strong>${ITEMS[first].name}</strong><span>${says}</span></span></button>`;
+  const button = (role: Role) => { const { item } = ROLES[role];
+    return `<button type="button" role="radio" aria-checked="false" data-role="${role}" style="--thread:${THREAD[role]}"><span class="art" data-end><img src="${pictureUrl(item)}" alt="" draggable="false"></span><strong>${ITEMS[item].name}</strong><span class="does">${ARMS_DO[item]}</span><span class="friends"></span></button>`;
   };
   /** Who of your friends picked what, by name. */
   function showFriends() {
@@ -53,28 +49,24 @@ export const firstRole: StartScreen = app => {
       at.replaceChildren(...names.slice(0, 3).map(name => { const e = document.createElement('span'); e.textContent = name; return e; }));
     }
   }
-  /** Every patch is sewn to all three things. Thick is what goes together best. */
+  /** A thread goes from you to each. */
   function sew() {
     const svg = all.querySelector<SVGElement>('.threads');
     if (!svg) return;
     // Where things lie, whatever still moves or grows.
-    const cloth = svg.parentElement!, box = (e: HTMLElement) => { let x = e.offsetWidth / 2, y = e.offsetHeight / 2; for (let at: HTMLElement | null = e; at && at !== cloth; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; } return { x, y, w: e.offsetWidth / 2 + APART, h: e.offsetHeight / 2 + APART }; };
-    type Box = ReturnType<typeof box>;
-    const edge = (a: Box, b: Box) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.min(a.w / Math.abs(dx || 1e-6), a.h / Math.abs(dy || 1e-6)); return [a.x + dx * t, a.y + dy * t] as const; };
-    const ends = ORDER.map(role => [...all.querySelectorAll<HTMLElement>(`[data-role=${role}] [data-end]`)].map(box) as [Box, Box]);
+    const cloth = svg.parentElement!, box = (e: HTMLElement) => { let x = e.offsetWidth / 2, y = e.offsetHeight / 2; for (let at: HTMLElement | null = e; at && at !== cloth; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; } return { x, y, h: e.offsetHeight / 2 + APART }; };
+    const you = box(all.querySelector<HTMLElement>('.you')!);
     svg.setAttribute('viewBox', `0 0 ${cloth.clientWidth} ${cloth.clientHeight}`);
-    // Those that only cross lie below the others.
-    svg.innerHTML = ORDER.flatMap((patch, i) => ORDER.map((_, n) => ({ patch, i, n }))).sort((a, b) => Number(a.i === a.n) - Number(b.i === b.n)).map(({ patch, i, n }) => {
-      const a = ends[i]![1], b = ends[n]![0], [ax, ay] = edge(a, b), [bx, by] = edge(b, a), bend = i === n ? 0.16 : 0.07 * Math.sign(n - i), d = `M${ax.toFixed(1)} ${ay.toFixed(1)}Q${((ax + bx) / 2 + (by - ay) * bend).toFixed(1)} ${((ay + by) / 2 - (bx - ax) * bend).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`;
-      return `<g class="${i === n ? 'own' : ''} ${patch === picked ? 'lit' : ''}" style="--thread:${THREAD[patch]}"><path d="${d}"/>${patch === picked ? `<path class="runs" pathLength="100" d="${d}"/>` : ''}</g>`;
+    svg.innerHTML = ORDER.map((role, i) => {
+      const to = box(all.querySelector<HTMLElement>(`[data-role=${role}] [data-end]`)!), side = i - 1, x = you.x + side * you.h * 0.5, y = you.y + you.h * (side ? 0.55 : 1), d = `M${x.toFixed(1)} ${y.toFixed(1)}Q${to.x.toFixed(1)} ${(y + (to.y - to.h - y) * 0.15).toFixed(1)} ${to.x.toFixed(1)} ${(to.y - to.h).toFixed(1)}`;
+      return `<g class="${role === picked ? 'lit' : ''}" style="--thread:${THREAD[role]}"><path d="${d}"/>${role === picked ? `<path class="runs" pathLength="100" d="${d}"/>` : ''}</g>`;
     }).join('');
   }
   function mark() {
     for (const card of all.querySelectorAll<HTMLElement>('[data-role]')) card.setAttribute('aria-checked', String(card.dataset.role === picked));
     all.dataset.tries = picked ?? '';
-    const go = all.querySelector<HTMLButtonElement>('.go')!, name = picked && ITEMS[itemOf(picked)].name;
-    go.disabled = !picked; go.textContent = !picked ? 'Press one to try it' : has(picked) ? `Keep the ${name}` : `Try the ${name}`;
-    all.querySelector('.later')!.textContent = picked ? `${game.bag[ROLES[picked].first] ? 'Another ' : ''}${ITEMS[ROLES[picked].first].name} comes with it. Mix them any way you like.` : 'You can make all of them. Mix them any way you like.';
+    const go = all.querySelector<HTMLButtonElement>('.go')!;
+    go.disabled = !picked; go.textContent = picked ? `Make the ${ITEMS[ROLES[picked].item].name}` : 'Press one to try it';
     sew();
   }
   function pick(role: Role, focus = false) {
@@ -92,7 +84,7 @@ export const firstRole: StartScreen = app => {
     leaves.burst(innerWidth / 2, innerHeight / 2, { count: 60, speed: 900, from: 20, front: 1, unit: Math.min(1, innerWidth / 900 + 0.3), seconds: 2 });
   }
   function open() {
-    all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth"><h2 id="roles-title">${RIBBON}<b>How do you like to fight?</b></h2><svg class="threads" aria-hidden="true"></svg><div class="web" role="radiogroup" aria-labelledby="roles-title">${ORDER.map(button).join('')}</div></div><button type="button" class="go" disabled></button><p class="later"></p></div>`;
+    all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth"><h2 id="roles-title">${RIBBON}<b>Your first weapon!</b></h2><svg class="threads" aria-hidden="true"></svg><div class="you"><i></i><canvas></canvas></div><div class="web" role="radiogroup" aria-labelledby="roles-title">${ORDER.map(button).join('')}</div></div><button type="button" class="go" disabled></button><p class="later">You can make the others any time.</p></div>`;
     picked = null; age = 0; left = null; spun = {}; friends = '';
     all.classList.remove('going'); all.hidden = false; showFriends(); mark();
     hud.classList.add('at-roles'); document.body.classList.add('at-roles');
@@ -124,10 +116,11 @@ export const firstRole: StartScreen = app => {
     welcome() { hide(); heard = null; },
     news(news) {
       hearRoles(game, news as RoleNews);
+      if ('came' in (news as RoleNews)) { const { item, first } = ROLES[(news as { came: Role }).came]; moments.tell({ title: `For your ${ITEMS[item].name}`, rows: [{ picture: picture(first), name: ITEMS[first].name, text: 'A new patch' }] }); }
       if (!('roles' in (news as RoleNews))) return;
       const roles = rolesNow(game);
-      // What a friend picks while you are here is one quiet line.
-      if (heard) for (const [id, role] of Object.entries(roles)) { const name = game.people.get(Number(id))?.name; if (Number(id) !== game.you && !heard[Number(id)] && name) moments.tell({ quiet: true, title: `${name} ${isAside(role) ? 'tries' : 'keeps'} the ${ITEMS[ROLES[role].item].name}`, rows: [{ picture: picture(ROLES[role].item) }] }); }
+      // What a friend takes while you are here is one quiet line.
+      if (heard) for (const [id, role] of Object.entries(roles)) { const name = game.people.get(Number(id))?.name, { item } = ROLES[role]; if (Number(id) !== game.you && !heard[Number(id)] && name) moments.tell({ quiet: true, title: `${name} makes ${item === 'acorn_shield' ? 'an' : 'a'} ${ITEMS[item].name}`, rows: [{ picture: picture(item) }] }); }
       heard = { ...roles };
     },
     still: () => !all.hidden,
@@ -135,6 +128,8 @@ export const firstRole: StartScreen = app => {
       const seconds = elapsed / 1000;
       leaves.frame(Math.min(0.05, seconds));
       if (all.hidden) { if (choosesRole(game) && game.me && !busy(now)) open(); return; }
+      // Made meanwhile in some other way, as by a stage.
+      if (left === null && !choosesRole(game)) { hide(); return; }
       age += Math.min(0.25, seconds);
       if (left !== null) { if (age - left > GOES && (roleOf(game) || age - left > 3)) hide(); return; }
       // Nobody is held here while something hits them. It comes again after the fight.
@@ -142,9 +137,9 @@ export const firstRole: StartScreen = app => {
       showFriends();
       const { me } = game, s = studio();
       if (!me) return;
-      const role = picked ?? 'fighter', t = Math.min(1, (age - (spun[role] ?? -9)) / TURN), round = t < 1 ? t * t * (3 - 2 * t) * Math.PI * 2 : 0;
-      s.arm(me, me.wears, new Map([[posed(role), { turn: STANDS[role] + Math.sin(age * 0.7) * LOOKS + round, holds: itemOf(role), aside: ASIDE[role] }]]), seconds);
-      const canvas = all.querySelector('canvas')!; s.draw(posed(role), canvas, canvas.clientWidth, canvas.clientHeight, TALL);
+      const role = picked, t = Math.min(1, (age - ((role && spun[role]) ?? -9)) / TURN), round = t < 1 ? t * t * (3 - 2 * t) * Math.PI * 2 : 0, as = posed(role);
+      s.arm(me, me.wears, new Map([[as, { turn: (role ? STANDS[role] : 0) + Math.sin(age * 0.7) * LOOKS + round, holds: role && ROLES[role].item, aside: role ? ASIDE[role] : 0 }]]), seconds);
+      const canvas = all.querySelector('canvas')!; s.draw(as, canvas, canvas.clientWidth, canvas.clientHeight, TALL);
     },
   };
 };

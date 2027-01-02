@@ -1,61 +1,75 @@
-// Three ways to fight, and a first patch (rules/first-role.ts). It comes once for each person, as they come to their first new level, and everyone in a group gets their own.
-// They know all three recipes since the third puzzle (`FIRST_ARMS` in rules/teaches.ts). What they choose brings its patch, in place of one that they could have picked with that level. Nothing is closed by it.
+// Someone's first weapon (rules/first-role.ts). When the step of the first trail begins where they make it, they look at all three and take one. Everyone in a group does so by themselves.
+// What they take is what their goal asks for, and nothing else hangs on it: they know all three recipes, making any of them ends the step, and a world or a browser that closes meanwhile only asks again. So nobody can end up without a weapon.
+// The Seamantis then leaves them the patch that goes with the weapon in their hands, and the first time they wear another of the three, its patch comes too.
 import type { Adventure, Note } from '../adventure';
-import { gearFor, isRole, ROLE_IDS, ROLE_LEVEL, ROLES, type Role } from '../first-role';
-import type { ItemId } from '../items';
+import { gearFor, isRole, ROLE_IDS, ROLES, roleWith, type Role } from '../first-role';
+import type { ItemId, RecipeId } from '../items';
+import { FIRST_ARMS, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
+import { hasMade, madeNote } from './did';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
-import { levelOf } from './levels';
-import { bringFor, bringsPatches } from './patch-picks';
+import { ownStep } from './guide-steps';
 
-/** offer: to one person, what each choice brings. roles: to everyone, who picked what, and who of them has worn such gear since, by the numbers of those who are here. */
-export type RoleNews = { offer: Record<Role, ItemId | null> } | { roles: Record<number, Role>; began: number[] };
-/** Saved by each person's key: 'offered' until they have picked, and then what. Never rename it. */
-const note = (key: string) => `first-role:${key}`, OFFERED = 'offered';
-/** Saved once somebody has worn gear for the role they picked. From then on only what they wear counts. */
-const begun = (adventure: Adventure, player: Player) => `first-role-worn:${adventure.key(player)}`;
-/** How often it looks at what people wear, in milliseconds. */
-const LOOKS = 500, looked = new WeakMap<Adventure, number>();
-/** The level that each person had a moment ago. Whoever joins further on, as in a stage, isn't asked. */
-const before = new WeakMap<Player, number>();
-const savedOf = (adventure: Adventure, player: Player) => adventure.recall(note(adventure.key(player)));
+/** asks: to one person, whether they still have to take one. roles: to everyone, who took what, by the numbers of those who are here. came: to one person, the patch that came because they wear this for the first time. */
+export type RoleNews = { asks: boolean } | { roles: Record<number, Role> } | { came: Role };
+/** Saved by each person's key: what they took. In worlds from before it can also be 'offered'. Never rename it. */
+const note = (key: string) => `first-role:${key}`;
+/** Saved by each person's key: whose patches they have had. It begins with what the Seamantis leaves them, so nothing comes to whoever beat her before there was such a patch. Never rename it. */
+const patchNote = (key: string) => `first-role-patches:${key}`;
+/** How often it looks at what people do, in milliseconds. */
+const LOOKS = 500, looked = new WeakMap<Adventure, number>(), told = new WeakMap<Player, boolean>();
+export const roleTaken = (adventure: Adventure, player: Player): Role | null => { const saved = adventure.recall(note(adventure.key(player))); return isRole(saved) ? saved : null; };
+const patchesOf = (adventure: Adventure, player: Player): Role[] | null => { const saved: unknown = adventure.recall(patchNote(adventure.key(player))); return Array.isArray(saved) ? saved.filter(isRole) : null; };
 
-function tellOffer(adventure: Adventure, player: Player) {
-  if (savedOf(adventure, player) !== OFFERED) return;
-  adventure.news('firstRole', { offer: Object.fromEntries(ROLE_IDS.map(id => [id, bringsPatches(adventure, player) ? ROLES[id].first : null])) } as unknown as Note, player);
+/** Whether somebody is at the moment of their first weapon: they know all three, have made none and haven't said which. */
+const asks = (adventure: Adventure, player: Player): boolean => adventure.intro && ownStep(adventure, player) === 'sword' && !roleTaken(adventure, player) && FIRST_ARMS.every(arm => adventure.hasLearned(player, arm) && !hasMade(adventure, player, arm) && !adventure.bag(player)[arm]);
+function tell(adventure: Adventure, player: Player) {
+  const now = asks(adventure, player);
+  if ((told.get(player) ?? false) === now) return;
+  told.set(player, now); adventure.news('firstRole', { asks: now }, player);
 }
 function tellRoles(adventure: Adventure, to?: Player) {
-  const roles: Record<number, Role> = {}, began: number[] = [];
-  for (const player of adventure.players.values()) { const role = savedOf(adventure, player); if (isRole(role)) roles[player.id] = role; if (adventure.recall(begun(adventure, player))) began.push(player.id); }
-  adventure.news('firstRole', { roles, began } as unknown as Note, to);
+  const roles: Record<number, Role> = {};
+  for (const player of adventure.players.values()) { const role = roleTaken(adventure, player); if (role) roles[player.id] = role; }
+  adventure.news('firstRole', { roles } as unknown as Note, to);
 }
-/** Whether somebody has yet to choose, now or with their first level. Their first patch to pick waits for it, so that the choice comes before anything that hangs on it. */
-export const willChoose = (adventure: Adventure, player: Player) => { const saved = savedOf(adventure, player); return saved === OFFERED || (saved === undefined && (levelOf(adventure, player) < ROLE_LEVEL || (before.get(player) ?? ROLE_LEVEL) < ROLE_LEVEL)); };
-function offerRole(adventure: Adventure, player: Player) {
-  if (savedOf(adventure, player) !== undefined || levelOf(adventure, player) !== ROLE_LEVEL) return;
-  adventure.remember(note(adventure.key(player)), OFFERED);
-  tellOffer(adventure, player);
+/** Which of the three someone fights with: what they wear now, or else the last one that they made, or what they took. */
+export function roleNow(adventure: Adventure, player: Player): Role {
+  const worn = wornBy(adventure, player), made: unknown = adventure.recall(madeNote(adventure, player));
+  return roleWith(worn.weapon) ?? gearFor(worn)?.role ?? roleWith(Array.isArray(made) ? made.findLast(id => roleWith(id as ItemId)) as ItemId : null) ?? roleTaken(adventure, player) ?? 'fighter';
+}
+/** The patch that the Seamantis leaves someone. Call it once for each person. */
+export function firstPatchFor(adventure: Adventure, player: Player): Role {
+  const role = roleNow(adventure, player);
+  adventure.remember(patchNote(adventure.key(player)), [role]);
+  return role;
+}
+/** The recipes of those that someone has had. Without any, as in a world from before or on a stage, the plain ones. */
+export const firstPatches = (adventure: Adventure, player: Player): readonly RecipeId[] => patchesOf(adventure, player)?.map(id => ROLES[id].first) ?? WITH_NEEDLE.slice(0, 1);
+/** Whoever fights with another of the three for the first time gets its patch too. */
+function bringNext(adventure: Adventure, player: Player) {
+  const had = patchesOf(adventure, player), worn = wornBy(adventure, player), next = had && adventure.bag(player).needle ? ROLE_IDS.find(id => !had.includes(id) && (worn.weapon === ROLES[id].item || worn.offhand === ROLES[id].item)) : undefined;
+  if (!had || !next) return;
+  adventure.remember(patchNote(adventure.key(player)), [...had, next]);
+  const { first } = ROLES[next];
+  // They picked it with a level or got it from a friend meanwhile.
+  if (adventure.bag(player)[first] || adventure.hasLearned(player, first)) return;
+  adventure.give(player, { [first]: 1 }); adventure.learnFor(player, first);
+  adventure.news('firstRole', { came: next }, player);
 }
 export const firstRole: Feature = {
   gear: true,
-  joined(adventure, player) { tellRoles(adventure); tellOffer(adventure, player); },
+  joined(adventure, player) { told.delete(player); tellRoles(adventure); tell(adventure, player); },
   step(adventure) {
-    // Only on the longer first trail, whose third puzzle teaches all three.
-    if (adventure.intro) for (const player of adventure.players.values()) { const level = levelOf(adventure, player), was = before.get(player) ?? level; before.set(player, level); if (was < ROLE_LEVEL && level >= ROLE_LEVEL) offerRole(adventure, player); }
     if (adventure.now - (looked.get(adventure) ?? 0) < LOOKS) return;
     looked.set(adventure, adventure.now);
-    for (const player of adventure.players.values()) {
-      const role = savedOf(adventure, player);
-      if (!isRole(role) || adventure.recall(begun(adventure, player)) || gearFor(wornBy(adventure, player))?.role !== role) continue;
-      adventure.remember(begun(adventure, player), true); tellRoles(adventure);
-    }
+    for (const player of adventure.players.values()) { tell(adventure, player); bringNext(adventure, player); }
   },
-  /** { choose }: what they picked. Only once, because it brings a patch. */
+  /** { choose }: what they take. */
   ask(adventure, player, { choose }) {
-    if (!isRole(choose) || savedOf(adventure, player) !== OFFERED) return;
+    if (!isRole(choose) || !asks(adventure, player)) return;
     adventure.remember(note(adventure.key(player)), choose);
-    bringFor(adventure, player, ROLES[choose].first);
-    tellRoles(adventure);
+    tell(adventure, player); tellRoles(adventure);
   },
 };
