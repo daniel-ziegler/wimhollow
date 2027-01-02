@@ -167,7 +167,7 @@ it('on the first trail everyone has the puzzles and caves for themselves', () =>
   solve(s, 'glen', bo); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900);
   const acorns = adventure.bag(bo).golden_acorn ?? 0;
   readIn(s, plans(s, 'glen').old, bo); wait(TIMES.whirls + 1500);
-  expect([adventure.hasLearned(bo, 'builders_wand'), adventure.bag(bo).golden_acorn, adventure.thingsOf('chest').some(c => c.state.recipe === 'builders_wand')]).toEqual([true, acorns + 1, false]);
+  expect([adventure.hasLearned(bo, 'thorn_sword'), adventure.bag(bo).golden_acorn, adventure.thingsOf('chest').some(c => c.state.recipe === 'builders_wand')]).toEqual([true, acorns + 1, false]);
 }, 60_000);
 
 it('people build where a puzzle was once all of them are through with it, and whoever comes later still gets what it keeps', () => {

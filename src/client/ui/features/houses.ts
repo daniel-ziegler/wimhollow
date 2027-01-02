@@ -1,6 +1,7 @@
 // Your house: a small sign below your health while you are at home, which says its level and what you take along, and how long that still works while you are away. A click on it opens the window where you see what counts and pick.
 // The Professions page shows the same (ui/home-building.ts). The rules are in rules/features/houses.ts, and what counts and what there is to pick in rules/house-levels.ts.
 import { AWAY, COMFORT_IDS, COMFORTS, HOUSE_FROM, isComfort, lastsAt, PICKS_AT, SMALLEST } from '../../../rules/house-levels';
+import { HOME } from '../../home';
 import type { HouseNews } from '../../../rules/features/houses';
 import { hands } from '../../hands';
 import { cookbook } from '../cooking-page';
@@ -74,7 +75,7 @@ export const houses: StartScreen = app => {
   return {
     welcome() { now = home.now = null; show(false); draw(); },
     news(news) {
-      now = home.now = news as HouseNews; heard = performance.now(); draw();
+      now = home.now = news as HouseNews; HOME.built = now.built === true; heard = performance.now(); draw();
       // An open Professions page shows it too.
       cookbook.heard();
       if (!box.hidden) fill();

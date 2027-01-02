@@ -1,5 +1,5 @@
 // Trading with Ondalo: a click or tap on it, or E next to it. It says hello in a bubble, and then its wares open. They close when you walk away.
-// The rules are in rules/features/trader.ts, and the button that takes you home is in homeward.ts.
+// The rules are in rules/features/trader.ts, and those of the Spirit Mount in steed.ts. On older land it also sells the button that takes you home (homeward.ts), which elsewhere is the old spirit's (weapon-maps.ts).
 import { OURS, query } from '../../address';
 import { MOVES } from '../../../rules/features/homeward';
 import { SLOTS } from '../../../rules/slots';
@@ -11,7 +11,14 @@ import { buildsNow } from '../../builds';
 import { hasMoonPiece, isMarketEarly, moonDoor } from '../../market';
 import { hands } from '../../hands';
 import { HOME } from '../../home';
-import { isTraderShut, traderIn } from '../../trader';
+import { KEY } from '../../keys';
+import { ownsSteed, steed, steedName } from '../../steed/ride';
+import { drawWares, handOver, isTraderShut, MOUNT_BY, traderIn } from '../../trader';
+import { STEED_PRICE } from '../../../rules/steed';
+import { hasSpirit } from '../../../rules/stump-spirit';
+import { moments } from '../moments';
+import { mountName } from './mount-name';
+import deer from './spirit-deer.webp';
 import { hasWaystones, priceOf as stonePrice, WAYSTONE_IDS, waystoneOf, type WaystoneId } from '../../../rules/waystones';
 import { WAYSTONES_HEARD, waystonesOf } from '../../waystones';
 import { PACK_IDS } from '../../../rules/furniture';
@@ -79,6 +86,10 @@ export const trader: StartScreen = app => {
   const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), wares = document.createElement('section');
   /** What it says this time, one after the other. */
   let lines: readonly string[] = [];
+  /** What comes after the last of them, instead of its wares. */
+  let after: (() => void) | null = null;
+  /** The Spirit Mount and the swap with the old spirit are only on its land. */
+  const isNewer = () => hasSpirit(game.land.map);
   /** When it began to say this one of `lines`, and when its wares were last open. */
   let asksShop = OURS && query.get('open') === 'shop';
   let since: number | null = null, open = false, met = -Infinity, line = 0, drawn = '';
@@ -104,9 +115,9 @@ export const trader: StartScreen = app => {
     line = at; bubble.innerHTML = `<h3>Ondalo</h3><p>${lines[at]}</p>`; since = performance.now();
     if (lines[at] === STONE_WORKS()) app.ask('waystones', { told: true });
   };
-  const greet = () => { lines = [...(isNew() ? MEETS.slice(0, -1) : []), ...(waystonesOf(game).told ? [] : [STONE_WORKS()]), MEETS.at(-1)!]; say(0); };
+  const greet = () => { after = null; lines = [...(isNew() ? MEETS.slice(0, -1) : []), ...(waystonesOf(game).told ? [] : [STONE_WORKS()]), MEETS.at(-1)!]; say(0); };
   /** The next line, or its wares after the last one. */
-  const goOn = () => { if (line < lines.length - 1) say(line + 1); else show(); };
+  const goOn = () => { if (line < lines.length - 1) say(line + 1); else if (after) { const next = after; after = null; since = null; app.pin(bubble, null); next(); } else show(); };
   /** You are done with its wares. */
   function leave() {
     const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && !isMarketEarly(game) && gives === null && !fight.isDown;
@@ -114,14 +125,27 @@ export const trader: StartScreen = app => {
     if (gift) { gives = performance.now() + PAUSE_MS; given = false; bubble.innerHTML = `<h3>Ondalo</h3><p>${GIFT}</p>`; }
   }
   function take() { if (!given) { given = true; app.ask('market', { gift: true }); } }
-  function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
+  function close() { gives = null; after = null; naming.close(); if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
+  /** The mount waits beside it until you have your own. */
+  function calls() {
+    const at = traderIn(game);
+    if (at && isNewer() && !ownsSteed(game) && steed.mode !== 'shown') steed.show(game.land, at.x + DOWN.z * MOUNT_BY.right + DOWN.x * MOUNT_BY.down, at.z - DOWN.x * MOUNT_BY.right + DOWN.z * MOUNT_BY.down, 1.25);
+  }
+  const speak = (words: readonly string[], then: (() => void) | null) => { close(); lines = words; after = then; say(0); };
+  const naming = mountName(app, name => { if (name) speak([`${name}? Oh, that’s lovely.`, hands.touch ? 'Off you go, then. Tap the whistle to call.' : `Off you go, then. Press ${KEY.mount} to blow the whistle.`], null); else show(); });
+  handOver.begin = () => {
+    speak(['All yours! This whistle calls your mount, wherever you are.', 'It has no name yet. What will you call it?'], () => naming.open());
+    moments.got('spirit_whistle', 'It calls your mount');
+  };
+  handOver.renames = () => { close(); naming.open(); };
   function show() {
-    open = true; wares.hidden = false; thanks = ''; fresh = []; digs = '';
-    page = canBring(game.bag) || sold().every(ware => !priceOf(ware, game.bag)) && packOf(game.bag) === PACK_ITEMS.at(-1) && LESSON_IDS.every(id => game.recipes.has(id)) && PACK_IDS.every(id => furnishing.has.packs.includes(id)) && stones().every(id => waystonesOf(game).bought.has(id)) ? 'asks' : 'trade';
+    calls(); open = true; wares.hidden = false; thanks = ''; fresh = []; digs = '';
+    page = canBring(game.bag) || sold().every(ware => !priceOf(ware, game.bag)) && packOf(game.bag) === PACK_ITEMS.at(-1) && LESSON_IDS.every(id => game.recipes.has(id)) && (!isNewer() || ownsSteed(game)) && PACK_IDS.every(id => furnishing.has.packs.includes(id)) && stones().every(id => waystonesOf(game).bought.has(id)) ? 'asks' : 'trade';
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
   }
   function talk() {
+    if (naming.isOpen) return;
     if (gives !== null) { if (performance.now() > gives) { take(); close(); } return; }
     if (open) leave(); else if (since !== null) goOn(); else if (performance.now() - met < KNOWS_YOU_MS && waystonesOf(game).told) show(); else { gives = null; greet(); }
   }
@@ -141,6 +165,12 @@ export const trader: StartScreen = app => {
     };
     return `<article class="packs"><h3>Backpacks</h3><div class="three">${PACK_ITEMS.map(one).join('')}</div></article>`;
   }
+  /** What it sells that is worth the most, always in the same place. The second line is Becca's. */
+  function steedCard(): string {
+    if (!isNewer()) return '';
+    const own = ownsSteed(game), name = own ? steedName(game) : null, how = hands.touch ? 'Tap the whistle' : `Press ${KEY.mount}`;
+    return `<article class="mount ${own ? 'yours' : ''}"><div class="art"><img src="${deer}" alt=""></div><div><h3>${name ?? 'Spirit Mount'}</h3><p>${own ? `Yours. ${how} to call it and to get off.` : 'Carries you fast, over ponds too. A whistle calls it from anywhere, but not in a fight.'}</p></div>${own ? `<div class="pay"><button type="button" data-name>${name ? 'Change its name' : 'Give it a name'}</button></div>` : pay(STEED_PRICE, 'data-steed', 'Trade', 'This will cost you a pretty penny, though.')}</article>`;
+  }
   const patchCard = (id: StallPatch) => `<article><div class="art">${picture(id, false, true)}</div><div><h3>${itemInfo(id).name}</h3><p>${PATCHES[id].gets}</p></div>${pay(STALL[id], `data-patch="${id}"`, 'Trade', PATCHES[id].says)}</article>`;
   /** The waystones that you have been to, the cheapest first. Tobias wanted nothing here that you can't use yet, so all others are only one line (`FARTHER`). Those on the mountain come once the mist before it is gone. */
   function stones() {
@@ -153,7 +183,7 @@ export const trader: StartScreen = app => {
     const { name } = waystoneOf(id), has = waystonesOf(game).bought.has(id), press = hands.touch ? 'tap' : 'click';
     return `<article class="${has ? 'yours' : ''}"><div class="art">${STONE}</div><div><h3>Waystone: ${name}</h3><p>${has ? `Yours. Open the map and ${press} it to teleport there.` : `Unlocks teleporting to ${name}. Open the map and ${press} its waystone.`}</p></div>${has ? '' : pay(stonePrice(id), `data-stone="${id}"`, 'Trade', buildsNow.stall ? CAPS : '')}</article>`;
   }
-  const sold = () => Object.keys(WARES) as Ware[];
+  const sold = () => (Object.keys(WARES) as Ware[]).filter(ware => ware !== 'homeward_button' || !isNewer());
   /** On trial: what it could still take out of its bag, in its order. */
   function inBag(): { id: string; card: () => string }[] {
     const { bag } = game, all = [
@@ -171,7 +201,7 @@ export const trader: StartScreen = app => {
     if (out.length && left.length < out.length) { fresh = came; if (came.length) { digs = DIGS[dug++ % DIGS.length]!; bubble.innerHTML = `<h3>Ondalo</h3><p>${digs}</p>`; since ??= performance.now(); } }
     out = out.length ? [...came, ...left] : came;
     const cards = out.map(id => { const html = has.find(h => h.id === id)!.card(); return fresh.includes(id) ? html.replace('<article class="', '<article class="fresh ').replace('<article>', '<article class="fresh">') : html; });
-    return `${digs && fresh.length && !windowed() ? `<p class="digs">${digs}</p>` : ''}<div class="all few">${backpackCard()}${cards.join('')}${game.bag.homeward_button ? wareCard('homeward_button') : ''}</div>`;
+    return `${digs && fresh.length && !windowed() ? `<p class="digs">${digs}</p>` : ''}<div class="all few">${steedCard()}${backpackCard()}${cards.join('')}${game.bag.homeward_button && !isNewer() ? wareCard('homeward_button') : ''}</div>`;
   }
   function wareCard(ware: Ware): string {
     const { bag } = game;
@@ -181,7 +211,7 @@ export const trader: StartScreen = app => {
   function draw() {
     if (!open) return;
     const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
-    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}${buildsNow.stall ? stall() : `<div class="all">${backpackCard()}${sold().map(wareCard).join('')}${LESSON_IDS.map(lessonCard).join('')}${furnitureCards(pay)}${stones().map(stoneCard).join('')}</div>${isFarther() ? `<p class="farther"><q>${FARTHER}</q></p>` : ''}`}</div>`;
+    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}${buildsNow.stall ? stall() : `<div class="all">${steedCard()}${backpackCard()}${sold().map(wareCard).join('')}${LESSON_IDS.map(lessonCard).join('')}${furnitureCards(pay)}${stones().map(stoneCard).join('')}</div>${isFarther() ? `<p class="farther"><q>${FARTHER}</q></p>` : ''}`}</div>`;
     if (html === drawn) return;
     const top = fresh.join() === seen ? wares.querySelector('.in')?.scrollTop ?? 0 : 0;
     seen = fresh.join();
@@ -191,16 +221,16 @@ export const trader: StartScreen = app => {
   wares.addEventListener('click', e => {
     const on = e.target as Element, home = on.closest<HTMLElement>('[data-home]')?.dataset.home, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, lesson = on.closest<HTMLElement>('[data-lesson]')?.dataset.lesson, stone = on.closest<HTMLElement>('[data-stone]')?.dataset.stone, pack = on.closest<HTMLElement>('[data-pack]')?.dataset.pack, patch = on.closest<HTMLElement>('[data-patch]')?.dataset.patch, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
     const backpack = on.closest<HTMLElement>('[data-backpack]')?.dataset.backpack;
-    if (on.closest('.shut')) leave(); else if (backpack) app.ask('trader', { backpack }); else if (home) choose(home === 'moves' ? 'moves' : 'first'); else if (ware) { buying = ware === 'homeward_button'; if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (lesson) app.ask('trader', { learn: lesson }); else if (stone) app.ask('waystones', { buy: stone }); else if (patch) app.ask('trader', { patch }); else if (pack) app.ask('furnishing', { buy: pack }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
+    if (on.closest('.shut')) leave(); else if (on.closest('[data-steed]')) { if (e.detail < 2) app.ask('steed', { buy: true }); } else if (on.closest('[data-name]')) handOver.renames(); else if (backpack) app.ask('trader', { backpack }); else if (home) choose(home === 'moves' ? 'moves' : 'first'); else if (ware) { buying = ware === 'homeward_button'; if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (lesson) app.ask('trader', { learn: lesson }); else if (stone) app.ask('waystones', { buy: stone }); else if (patch) app.ask('trader', { patch }); else if (pack) app.ask('furnishing', { buy: pack }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });
   bubble.addEventListener('click', () => { if (gives !== null) { take(); close(); } else if (open) show(); else goOn(); });
 
-  HOME.heard = draw;
+  HOME.heard.push(() => draw()); drawWares.now = () => draw();
   let chooses = false;
   const choose = (why: 'first' | 'moves') => { close(); chooses = true; HOME.begin(why); };
-  HOME.ended = () => { if (chooses && away() < LEAVES) back = { since: performance.now(), flew: false }; chooses = false; };
+  HOME.ended.push(() => { if (chooses && away() < LEAVES) back = { since: performance.now(), flew: false }; chooses = false; });
   /** Once the button has flown to its place its wares open again, where you were. */
   function comeBack(now: number) {
     if (!back) return;
@@ -243,15 +273,18 @@ export const trader: StartScreen = app => {
       if (open && page === 'asks' && wishesNow().length !== shows) { shows = wishesNow().length; draw(); }
       // ?open=shop begins with its wares (client/fresh-screens.ts).
       if (asksShop && at && !document.getElementById('loading')) { asksShop = false; if (away() <= REACH && !isTraderShut(game)) show(); }
+      // It stays until it has its name.
+      if (!open && since === null && !naming.isOpen) steed.hide();
+      if (naming.isOpen && (away() > LEAVES || fight.isDown)) naming.close();
       if (since === null && !open) return;
       if (!at || away() > LEAVES || fight.isDown) { leave(); return; }
-      if (since !== null && !open && now - since > speaksFor(lines[line]!)) goOn();
+      if (since !== null && !open && now - since > speaksFor(lines[line]!) && !moments.own) goOn();
       // Beside its wares there is only room for what it said on a larger screen.
       if (since !== null && (!open || windowed())) overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z }); else app.pin(bubble, null);
     },
     offer() {
       const at = traderIn(game), far = away();
-      if (at && far < REACH && !isBusy()) return { word: open ? 'Close' : 'Trade', name: 'Ondalo', far, at: { x: at.x, y: ONDALO.tall + 0.35, z: at.z }, use: talk, ...(since !== null || open ? { sign: open ? wares : bubble } : {}) };
+      if (at && far < REACH && !isBusy() && !naming.isOpen) return { word: open ? 'Close' : 'Trade', name: 'Ondalo', far, at: { x: at.x, y: ONDALO.tall + 0.35, z: at.z }, use: talk, ...(since !== null || open ? { sign: open ? wares : bubble } : {}) };
       return null;
     },
     press: click,

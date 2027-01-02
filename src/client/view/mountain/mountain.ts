@@ -238,8 +238,9 @@ ${area ? /* glsl */`
     const placed = (at: { x: number; z: number } | null | undefined) => at && this.shape.isBeyond(at.x, at.z) ? { ...onMountain(at.x, at.z), y: heightAt(at.x, at.z) } : null;
     const you = placed(look.me), spot = you && look.me, foe = placed(look.foe);
     const wim = look.wim && this.shape.isBeyond(look.wim.x, look.wim.z) ? { ...onMountain(look.wim.x, look.wim.z), y: look.wim.y - 0.5 } : null;
+    const fighters = (look.fighters ?? []).flatMap(f => { const at = placed(f); return at ? [{ ...at, room: f.room }] : []; });
     const there = look.walkers.filter(w => this.shape.isBeyond(w.x, w.z)); if (spot) there.push({ ...spot, r: PLAYER_RADIUS });
-    for (const trees of this.forests) { trees.bump(there); trees.open(you, wim, elapsed, look.fighting, foe); }
+    for (const trees of this.forests) { trees.bump(there); trees.open(you, wim, elapsed, look.fighting, foe); trees.clear(fighters, elapsed); }
     this.group.visible = s + tall / 2 > -(this.climb ? CLIMB_CLOUDS.low : GATE.v + 2) * SIN;
     if (!this.group.visible) return;
     this.breeze.frame(elapsed, u - wide / 2);

@@ -1,3 +1,4 @@
-/* It only says that people can walk in. There is nothing to press. */
-#cave-sign { display: grid; place-items: center; background: var(--button); color: #1d1830; font-weight: 700; }
+/* It only says that people can walk in. There is nothing to press, so it is dark like a label and not light like what E does. */
+#cave-sign { --button: rgb(24 28 52 / .88); display: grid; place-items: center; background: var(--button); color: #fbf3dc; font-weight: 700; }
+#cave-sign:hover { --button: rgb(44 50 86 / .94); }
 #cave-sign[hidden] { display: none; }

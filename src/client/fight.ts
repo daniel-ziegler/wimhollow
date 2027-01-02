@@ -748,7 +748,7 @@ export class Fight {
 
   /** One picture of a spin. Your own blade cuts right as it comes past, and doesn't wait for the server's word. */
   private turn(who: number, swing: Swing, turns: number, now: number) {
-    const was = swing.way ?? DRAWN, is = bladeWay(now - swing.at, turns), at = who === this.game.you ? this.game.position : this.game.people.get(who)?.shown, { reach = 0 } = moveIn(swing.weapon, swing.move);
+    const was = swing.way ?? DRAWN, is = Math.min(DRAWN + Math.PI * 2 * turns, bladeWay(now - swing.at, turns)), at = who === this.game.you ? this.game.position : this.game.people.get(who)?.shown, { reach = 0 } = moveIn(swing.weapon, swing.move);
     swing.way = is;
     if (is === was || !at || this.down.has(who)) return;
     const nth = (way: number) => Math.floor((way - DRAWN) / (Math.PI * 2) + 1e-6);

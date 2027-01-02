@@ -6,6 +6,7 @@ import type { GameIsle } from '../isles-land';
 import { far } from '../numbers';
 import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
 import { hasWeaponMaps, puzzleOf, type MapId } from '../weapon-maps';
+import { onClimbPath } from './off-paths';
 import type { ImpKind } from './kinds';
 import type { TierId } from './kinds/ranks';
 
@@ -17,7 +18,7 @@ export interface Guard {
   readonly stands: readonly LandmarkLook[];
 }
 /**
- * None at the first two puzzles, where people learn what maps are. The Bellringer's has the Frozen Five beside it, the Queen Bee's the Watered Garden, and the late bosses guard their own. Those with a camp of their own (CAMP_AT) have one only in older worlds.
+ * None at the first two puzzles, where people learn what maps are. The Bellringer's has the Frozen Five beside it, and the late bosses guard their own. Those with a camp of their own (CAMP_AT) have one only in older worlds.
  * The Rose Quartz Crossbow's is beside the Silver Shield's, and the Emberwood Greatbow's beside the Ember Clogs', so one pack is there for both.
  * `npm run balance:guards` measures how hard each is alone and for two.
  */
@@ -75,7 +76,7 @@ function furnish(adventure: Adventure, at: Spot, { stands }: Guard) {
     const r = LANDMARK_RADIUS[look];
     for (const [turn, out] of NUDGES) {
       const a = (i + turn) / all.length * Math.PI * 2, x = tidy(at.x + Math.sin(a) * (POST.ring + out)), z = tidy(at.z + Math.cos(a) * (POST.ring + out));
-      if (!land.isFree(x, z, r + 0.15) || (land.map.wild?.path(x, z) ?? 9) < r + 0.7) continue;
+      if (!land.isFree(x, z, r + 0.15) || (land.map.wild?.path(x, z) ?? 9) < r + 0.7 || onClimbPath(land, { x, z }, r)) continue;
       adventure.clearGround(x, z);
       adventure.add('landmark', x, z, { look, turn: i % 4 });
       return;
