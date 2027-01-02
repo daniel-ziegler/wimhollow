@@ -53,7 +53,10 @@ export const trickTry: StartScreen = app => {
       const p = app.game.people.get(who)?.shown; if (!p) continue;
       let tag = over.get(who); if (!tag) { over.set(who, tag = document.createElement('div')); tag.className = 'light-gift'; document.getElementById('labels')!.append(tag); }
       const words = wordsOf(gift).join('<br>'); if (tag.dataset.says !== words) { tag.dataset.says = words; tag.innerHTML = words; }
-      const at = app.onScreen({ x: p.x, y: 2.1, z: p.z }); tag.style.translate = `${Math.round(at.x)}px ${Math.round(at.y)}px`;
+      const at = app.onScreen({ x: p.x, y: 2.1, z: p.z }), { x, z } = app.game.position, mine = app.onScreen({ x, y: 2.1, z }), foot = app.onScreen({ x, y: 0, z }), half = tag.offsetWidth / 2, high = tag.offsetHeight;
+      // Never over you, nor down where the buttons of a phone are.
+      const top = Math.abs(at.x - mine.x) < half + 26 && at.y > mine.y && at.y - high < foot.y ? mine.y - 6 : at.y; tag.style.visibility = innerWidth < innerHeight && top > innerHeight * 0.62 ? 'hidden' : '';
+      tag.style.translate = `${Math.round(Math.max(half + 6, Math.min(innerWidth - half - (innerWidth < innerHeight && top > innerHeight * 0.44 ? 102 : 6), at.x)))}px ${Math.round(top)}px`;
     }
     for (const [who, tag] of over) if (!gifts.some(g => g.who === who)) { tag.remove(); over.delete(who); }
   } };

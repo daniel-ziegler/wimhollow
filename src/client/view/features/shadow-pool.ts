@@ -5,9 +5,9 @@ import { clamp } from '../../../rules/numbers';
 import { NOISE } from '../flames';
 
 /** How far the pool reaches beyond the enemy, in tiles for the stacks to this power, and at most. draws: how much of it goes up into the figure for a big blow. It is not used up by that, so only a little. follows: how fast it grows and draws back, in milliseconds. beats: how long a new stack shows. */
-const POOL = { first: 0.12, each: 0.17, power: 0.78, most: 1.9, draws: 0.12, grows: 90, goes: 260, beats: 240, comes: 160 } as const;
+const POOL = { first: 0.14, each: 0.24, power: 0.76, most: 2.5, draws: 0.12, grows: 90, goes: 260, beats: 240, comes: 160 } as const;
 /** From so many stacks on a big blow bursts, and with so many it is at its largest. bigger: so many times your usual blow is a big one, and the most that counts. lasts: in milliseconds. */
-const BURST = { from: 3.5, full: 20, bigger: 1.3, most: 2.6, lasts: 620, again: 220 } as const;
+const BURST = { from: 3.5, full: 20, bigger: 1.3, most: 2.6, lasts: 720, again: 220 } as const;
 
 const FLAT = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
 /** From outside to inside: a thin bright edge, violet, and then nearly black. */
@@ -28,7 +28,7 @@ void main() {
   float on = clamp(dot(vAt, uTo)/max(dot(uTo, uTo), .01), 0., 1.), arm = mix(.34, .2, on)*(.7 + .5*uMuch) + .1*(ns(vAt*3. + uClock*.4) - .5) - length(vAt - uTo*on);
   float k = .35, h = clamp(.5 + .5*(pool - arm)/k, 0., 1.), in1 = mix(arm, pool, h) + k*h*(1. - h);
   in1 = mix(in1 - 1.2, in1, uShow);
-  vec4 c = ink(in1, .035 + .03*uBeat + .05*uBurst, .5 + .42*uMuch, max(uBeat, uBurst));
+  vec4 c = ink(in1, .045 + .035*uBeat + .06*uBurst, .6 + .34*uMuch, max(uBeat, uBurst));
   // Inside something is pulled to the middle, in thin curved streaks.
   float turn = atan(way.x, way.y) + 1.4*r/max(far, .1), streak = smoothstep(.66, .8, ns(vec2(turn*3.2, r*1.6 + uClock*1.1)))*smoothstep(.12, .4, in1)*(.18 + .5*uMuch + .6*uBurst);
   c.rgb += vec3(.42, .17, .72)*streak*c.a*.7;
@@ -78,7 +78,7 @@ export class ShadowPool {
     pool.position.set(at.x, at.y + 0.05, at.z); pool.scale.set(half, 1, half);
     u.uHalf!.value = half; u.uWide!.value = wide; u.uMuch!.value = clamp(this.many / 20) ** 0.6; u.uBeat!.value = this.beat; u.uBurst!.value = burst; u.uShow!.value = this.show; u.uClock!.value = this.clock; (u.uTo!.value as THREE.Vector2).set(dx, dz);
     // It faces the camera, and begins on the side where the figure stands.
-    if (slash.visible) { const big = 1.25 + at.wide * 0.9 + 2.5 * this.power, v = this.sharp.uniforms; slash.position.set(at.x, at.y, at.z); slash.scale.set(big, big, at.wide * 0.8); v.uAge!.value = this.age; if (this.age < 0.05) v.uSide!.value = RIGHT.x * dx + RIGHT.z * dz < 0 ? -1 : 1; }
+    if (slash.visible) { const big = 1.7 + at.wide * 0.9 + 3 * this.power, v = this.sharp.uniforms; slash.position.set(at.x, at.y, at.z); slash.scale.set(big, big, at.wide * 0.8); v.uAge!.value = this.age; if (this.age < 0.05) v.uSide!.value = RIGHT.x * dx + RIGHT.z * dz < 0 ? -1 : 1; }
   }
   dispose() { this.flat.dispose(); this.sharp.dispose(); this.group.removeFromParent(); }
 }
