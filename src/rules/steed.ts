@@ -4,15 +4,16 @@ import { PLAYER_RADIUS } from './config';
 import { GATE, HEAPS, ruinOf, toRuin, WALLS } from './features/ruin';
 import type { Items } from './items';
 import type { Land } from './land';
+import { cropOf, isCovered } from './crops';
 import { mountainOf, onMountain } from './mountain';
 import { nearestOn, solidRadius, type Thing } from './things';
 
-/** What the old spirit on its stump wants for it. */
+/** What Ondalo wants for it. */
 export const STEED_PRICE = { glow_gem: 25, amber: 12, glowcap: 15, pale_silk: 3 } as const satisfies Items;
 /** How fast it goes, in tiles a second. */
 export const STEED_FAST = 8.1;
 
-const { abs, hypot } = Math;
+const { abs, hypot, max } = Math;
 /** Rocks up to this size, which are all but the big boulders, are no hindrance to it. */
 const LOW = 1.32;
 const ruins = new WeakMap<object, Thing>();
@@ -26,9 +27,18 @@ function rubble(land: Land, stone: Thing) {
 /** On the floor of a bridge, which goes over water that is otherwise closed to it. */
 export const onBridge = (land: Land, x: number, z: number) => isOnBridge(land.map.wild?.decks, x, z, 0);
 interface Low { x: number; z: number; radius: number; high: number }
-/** What is so near a place that it matters there: whether anything stops the deer, and the low stones that it goes over. */
+/** How high a planter is with all that grows in it, by the stage of that, and with an arch. */
+const BED = { empty: 0.42, grows: [0.5, 0.85, 1.35, 1.5], towers: 1.8, arch: 1.35 } as const, TOWERS = ['bellsquash', 'elderberry'];
+/** The same for this planter, or 0 for one that it can't leap over: under a shade cover or a Rain Chain, or with a giant plant in it. */
+function bedHigh(land: Land, planter: Thing) {
+  const { state } = planter, crop = cropOf(planter);
+  if (isCovered(planter) || state.giant || (state.bed && [...land.ofKind('rain_chain')].some(c => c.state.bed === state.bed))) return 0;
+  const stage = Math.max(0, Math.min(3, Number(state.stage)));
+  return max(crop ? stage === 3 && TOWERS.includes(crop) ? BED.towers : BED.grows[stage]! : BED.empty, state.arch ? BED.arch : 0);
+}
+/** What is so near a place that it matters there: whether anything stops the deer, the low stones that it goes over, and the planters, which it only ever leaps over (`treads`). */
 export function around(land: Land, x: number, z: number, reach = 0.3) {
-  const cx = Math.floor(x), cz = Math.floor(z), side = onBridge(land, x, z) ? 0.5 : 1.5, low: Low[] = [], rocks = new Map<number, number>(); let stops = false;
+  const cx = Math.floor(x), cz = Math.floor(z), side = onBridge(land, x, z) ? 0.5 : 1.5, low: Low[] = [], beds: Low[] = [], rocks = new Map<number, number>(); let stops = false;
   for (let tz = cz - 3; tz <= cz + 3; tz++) for (let tx = cx - 3; tx <= cx + 3; tx++) for (const s of land.standing(tx, tz)) if ((s.kind === 'rock' || s.kind === 'boulder') && s.size <= LOW) rocks.set(s.id, s.size * 0.7);
   for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
     for (const s of land.roundOn(tx, tz) as readonly { x: number; z: number; radius: number; id?: number; of?: number; rail?: object }[]) {
@@ -37,11 +47,13 @@ export function around(land: Land, x: number, z: number, reach = 0.3) {
     }
     for (const thing of land.thingsOn(tx, tz)) {
       const wide = solidRadius(thing); if (wide <= 0) continue;
-      const at = nearestOn(thing, { x, z }), far = hypot(at.x - x, at.z - z), high = thing.kind === 'ore_rock' ? 0.55 : thing.kind === 'ruin_stone' ? rubble(land, thing) : 0;
+      const at = nearestOn(thing, { x, z }), far = hypot(at.x - x, at.z - z);
+      if (thing.kind === 'planter') { if (far < wide + 0.3) { const tall = bedHigh(land, thing); if (tall) beds.push({ ...at, radius: wide, high: tall }); else stops = true; } continue; }
+      const high = thing.kind === 'ore_rock' ? 0.55 : thing.kind === 'ruin_stone' ? rubble(land, thing) : 0;
       if (high) { if (far < wide + reach) low.push({ ...at, radius: wide, high }); } else if (far < wide + 0.3) stops = true;
     }
   }
-  return { stops, low };
+  return { stops, low, beds };
 }
 /** The ponds of a map, which it runs over: water with land all around it. The sea and rivers go on to the edge of the map, or a river's course runs through them, and the deep river around the start is a part of the sea, also where bridges cut it into pieces. However large a lake is, it counts (Becca, 31 December 2026). */
 const ponds = new WeakMap<object, Uint8Array>();
@@ -104,9 +116,11 @@ export function crosses(land: Land, from: { x: number; z: number }, to: { x: num
 }
 /** Where it comes together again with its rider: on open ground as close to `at` as there is room for all of it, and not with a part of it in `stone`. */
 export function roomNear(land: Land, at: { x: number; z: number }, stone?: { x: number; z: number }): { x: number; z: number } {
-  const fits = (x: number, z: number) => land.isFree(x, z) && !land.bathes({ x, z }) && (!stone || hypot(x - stone.x, z - stone.z) > 2.4) && RING.every(([dx, dz]) => passable(land, x + dx * 1.7, z + dz * 1.7)) && crosses(land, at, { x, z });
+  const fits = (x: number, z: number) => land.isFree(x, z) && !land.bathes({ x, z }) && (!stone || hypot(x - stone.x, z - stone.z) > 2.4) && RING.every(([dx, dz]) => treads(land, x + dx * 1.7, z + dz * 1.7)) && crosses(land, at, { x, z });
   for (let far = 0; far < 7; far += 0.4) for (let i = 0; i < (far ? 16 : 1); i++) { const x = at.x + Math.sin(i * Math.PI / 8) * far, z = at.z + Math.cos(i * Math.PI / 8) * far; if (fits(x, z)) return { x, z }; }
   return at;
 }
-/** Whether it can be here, on top of low stones too. */
+/** Whether it can be here, on top of low stones and in a leap over planters too. */
 export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || onLake(land, x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);
+/** Whether it can walk and stand here: not on planters, which it only leaps over. */
+export const treads = (land: Land, x: number, z: number) => land.isFree(x, z) || (passable(land, x, z) && !around(land, x, z).beds.length);

@@ -12,6 +12,7 @@ import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { elementsOf } from '../../elements';
 import { fightOf, type SeenImp } from '../../fight';
 import { tuned } from '../../tune';
+import { isMarked, leading, onFoes } from '../../on-foes';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import { stackSymbol } from '../stack-symbols';
@@ -56,7 +57,7 @@ export class StackMarks {
     if (!SHOWN.on) { if (this.rows.size) this.clear(); return; }
     const seen = new Set<number>();
     for (const [id, { has }] of this.elements.stacks) {
-      const place = this.over(id), all = has.filter(h => h.many > 0 && h.until > now); if (!place || !all.length) continue;
+      const place = this.over(id), all = this.shown(id, has, now); if (!place || !all.length) continue;
       seen.add(id);
       const row = this.rows.get(id) ?? this.row(id, place), foot = this.app.onScreen(place), tile = (foot.y - this.app.onScreen({ ...place, y: place.y + 1 }).y) / UPRIGHT, high = MARKS.size * Math.min(TILE.most, Math.max(TILE.least, tile));
       row.room += (place.room - row.room) * (1 - Math.exp(-(now - this.last) / ROOM.takes));
@@ -73,6 +74,12 @@ export class StackMarks {
     }
     for (const id of this.rows.keys()) if (!seen.has(id)) this.drop(id);
     this.last = now;
+  }
+  /** One for each enemy at most, and only where you fight yourself. */
+  private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number }>, now: number) {
+    if (!onFoes.few) return has.filter(h => h.many > 0 && h.until > now);
+    if (!isMarked(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now)) return [];
+    const [was] = this.rows.get(id)?.marks.keys() ?? [], one = leading(has, this.elements.made.get(this.app.game.you) ?? [], now, was); return one ? [one] : [];
   }
   /** Where the health bar of this enemy is, whether it shows or not, and how much room is taken above it. */
   private over(id: number): { x: number; y: number; z: number; room: number; frame: number } | null {

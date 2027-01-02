@@ -24,10 +24,10 @@ function beside(x: number, z: number) {
 /** Whether this place was on the strip. */
 export const onOlderPath = (map: WorldMap, x: number, z: number) => map.divided === true && beside(x, z) >= 1;
 
-/** The same land for drawing, without that strip. */
-export function withoutOlderPath(map: WorldMap, old: Wild): Wild {
+/** The same land for drawing, without that strip. Only the divided land knows where its start ends, and only that has the strip. */
+export function withoutOlderPath(old: Wild): Wild {
   const { path, stony, earthen } = old;
-  if (!map.divided) return old;
+  if (!old.start) return old;
   return {
     ...old, path: (x, z) => Math.max(path(x, z), beside(x, z)), ...(earthen && { earthen: (x, z) => Math.max(earthen(x, z), beside(x, z)) }),
     ...(stony && { stony: (x, z) => { const far = beside(x, z), was = stony(x, z); return far < 0 ? was : Math.min(was, Math.max(0, 1.5 - far)); } }),

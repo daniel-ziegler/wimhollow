@@ -2,7 +2,6 @@
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { MOMENT } from '../src/rules/features/between';
 import { boardOfWay, liesWell, prepareBetween } from '../src/rules/features/between-try';
 import { ABILITIES } from '../src/rules/features/abilities';
 import { buildOf, USED } from '../src/rules/features/build';
@@ -13,7 +12,9 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, DAISY, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { SPOTS } from '../src/rules/patch-spots';
+import { regeared, resewn } from '../src/rules/refit';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -21,7 +22,7 @@ type Row = readonly [item: ItemId, x: number, y: number, turn: number];
 /** Sword, boots and pendant, each of which triggers the next one. */
 const RING: readonly Row[] = [['thorn_sword', 2, 1, 2], ['leather_boots', 4, 0, 1], ['lightning_pendant', 4, 3, 0], ['acorn_shield', 6, 3, 1], ['queen_bee', 3, 1, 0], ['queen_bee', 4, 2, 1], ['firefly', 3, 3, 2]];
 
-it('patches in a circle stop after one step, and keep to their limit', () => {
+it('patches in a circle stop after one step: each use sets off one at most', () => {
   const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
   let now = 1e12, triggers = 0;
   const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
@@ -66,7 +67,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   const long = 60_000; triggers = 0; Object.assign(uses, { weapon: 0, offhand: 0, boots: 0, pendant: 0 }); was = 0;
   run(long, flatOut);
   expect(uses.weapon).toBeGreaterThan(10); expect(uses.boots).toBeGreaterThan(10);
-  expect(triggers).toBeLessThanOrEqual(3 * (long / MOMENT.every + 1));
+  expect(triggers).toBeLessThanOrEqual(uses.weapon + uses.offhand + uses.boots + uses.pendant);
 });
 
 const boardWith = (rows: readonly Row[]) => ({ spaces: [], pieces: rows.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
@@ -170,6 +171,12 @@ it('every whole board to try has room for its pieces, and all of its patches wor
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
       // On this one people connect the patches themselves.
       if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || healths.has(n) || currents.some(c => c.by.includes(n) || c.from === n) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
+    }
+    // A link such as bellringer,-,-,leather_boots,fire.weapon lays the element beside the weapon, and not half under it.
+    for (const weapon of ['moonsliver', 'bellringer', 'acorn_maul', 'silver_shield', 'nightglass_shield', 'harvest_sickle'] as const) {
+      const board = boardOfFeel({ weapon, offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: ['fire.weapon'] })!;
+      expect(liesWell(board), weapon).toBe(true);
+      expect(work(board).cores.weapon!.elements, weapon).toEqual(['fire']);
     }
   } finally { SPIRIT.on = false; }
 });
@@ -321,7 +328,7 @@ it('the ghost of a bow hits no more enemies than its arrow could', () => {
   try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
 });
 
-it('Daisy Chains never set off each other, and leave at least half of every cooldown', () => {
+it('Daisy Chains never set off each other, and nobody dashes without end with them', () => {
   SPIRIT.on = true;
   try {
     // Two in a circle, and one that hears only another one.
@@ -352,7 +359,26 @@ it('Daisy Chains never set off each other, and leave at least half of every cool
     };
     const without = minute('daisies_none'), chained = minute('daisies');
     expect(without.went.size).toBe(0); expect(chained.went.size).toBe(2);
-    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(without.shortest * DAISY.leaves - 2 * STEP_MS);
-    expect(chained.shift).toBeLessThan(without.shift - 1000); expect(chained.quickest).toBeGreaterThanOrEqual(10_000 - 200);
+    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThan(700);
+    expect(chained.shift).toBeLessThan(without.shift - 1000); 
   } finally { SPIRIT.on = false; }
+});
+
+it('loses no patch when boards move over to loops or weapons change, and going back brings the same board back', () => {
+  const was = SPIRIT.on, patches = (b: ReturnType<typeof sewnBoard>) => b.pieces.map(p => p.item).filter(item => !wornIn(item)).sort();
+  SPIRIT.on = true;
+  try {
+    for (const id of ['best_sword', 'best_tank', 'best_archer', 'best_hammer', 'loops'] as const) {
+      SPOTS.on = 'off'; const before = sewnBoard(id);
+      SPOTS.on = 'weapon'; const now = resewn(before, 'off'), worn = wornOn(now);
+      expect(patches(now)).toEqual(patches(before));
+      for (const weapon of ['bellringer', 'nightglass_daggers', 'ramhorn_bow', 'moonsliver'] as const) {
+        const next = regeared(now, [], { ...worn, weapon });
+        expect(patches(next.board)).toEqual(patches(now));
+        const lie = next.board.pieces.flatMap(cellsOf).map(String);
+        expect(new Set(lie).size).toBe(lie.length);
+        expect(regeared(next.board, next.layouts, worn).board).toEqual(now);
+      }
+    }
+  } finally { SPOTS.on = 'off'; SPIRIT.on = was; }
 });

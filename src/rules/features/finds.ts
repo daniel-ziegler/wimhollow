@@ -8,9 +8,10 @@ import { isGathered, listItems, type ItemId } from '../items';
 import type { Land } from '../land';
 import { campAt } from '../camps-land';
 import { CLIMB_FREE } from '../climb';
+import { onClimbPath } from './off-paths';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
-import { FARM_ONLY, hasPlenty } from '../plenty';
+import { ACORNS, FARM_ONLY, hasPlenty } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import { inCanoesWay } from '../ride';
 import type { Player } from '../world';
@@ -21,7 +22,7 @@ import type { Feature } from './feature';
 import { found, haulOf, luckOf, manyOfFind } from './found';
 import { behindGrand, closedWithGear, hidden } from './gathering';
 import { isOut } from './gathering-wide';
-import { inHollow, open, spread, type Spot } from './gathering-spots';
+import { inHollow, open, shuffled, spreadOut, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
 import { gainXp, XP } from './levels';
 
@@ -34,7 +35,7 @@ const down: Holds = { many: 3, looks: ['downnest', 'burrow'], crops: ['dewberry'
 const HOLDS: { readonly [W in Where]?: Holds } = {
   meadow: { many: 16, looks: ['log'], crops: ['dewberry', 'starberry', 'unicorn_carrot'], things: [{ golden_acorn: 1 }, { branch: 4 }, { soft_fur: 1 }] },
   flowers: { many: 16, looks: ['bud', 'bell', 'seedpod'], crops: ['bellsquash'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
-  giants: { many: 9, looks: ['root', 'giantacorn', 'log'], crops: ['acorn_squash'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
+  giants: { many: 9, looks: ['root', 'giantacorn', 'log'], crops: ['acorn_squash'], things: [{ golden_acorn: 1 }, { soft_fur: 2 }] },
   birches: { many: 9, looks: ['birchstump', 'leafpile', 'log'], crops: ['unicorn_carrot'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
   brook: { many: 7, looks: ['nook', 'log'], crops: ['dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
   'region-honey': { many: 3, looks: ['comb', 'honeyjar'], crops: ['starberry', 'bellsquash'], things: [{ beeswax: 3 }, { glow_gem: 2 }] },
@@ -46,7 +47,7 @@ const HOLDS: { readonly [W in Where]?: Holds } = {
   shelves: { many: 7, looks: ['shelfstump', 'fallenshelf'], crops: ['heartbeet'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
   puffs: { many: 8, looks: ['crackedpuff', 'puffnest'], crops: ['bilberry'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
   'peak-pillars': { many: 3, looks: ['cairnniche', 'cloudnest'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 1 }, { whirl_feather: 1 }] },
-  'peak-larch': { many: 3, looks: ['needleheap', 'nest'], crops: ['cloudberry'], things: [{ golden_acorn: 2 }, { horn_chip: 1 }] },
+  'peak-larch': { many: 3, looks: ['needleheap', 'nest'], crops: ['cloudberry'], things: [{ golden_acorn: 1 }, { horn_chip: 1 }] },
   'peak-springs': { many: 3, looks: ['steamcone', 'warmbowl'], crops: ['cloudberry'], things: [{ glow_gem: 3 }, { reed: 3 }] },
   'peak-firs': { many: 3, looks: ['snowhole', 'bigcone'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 2 }, { horn_chip: 1 }] },
   'peak-crystal': { many: 3, looks: ['geode', 'crystalnook'], crops: ['edelweiss'], things: [{ cloud_wool: 1 }, { iron_nugget: 1 }] },
@@ -71,7 +72,7 @@ const FIRST: { readonly [I in ItemId]?: number } = { golden_acorn: 1 };
 function onPeaks(land: Land): Map<Where, Spot[]> {
   const known = Object.values(ON_WIDE_MOUNTAIN).flat(), found = new Map<Where, Spot[]>();
   if (!land.map.mountain) return found;
-  if (land.map.mountain === 'climb') return new Map([...CLIMB_FREE].map(([area, spots]) => [`peak-${area === 'bridges' ? 'pillars' : area}`, [...spots]]));
+  if (land.map.mountain === 'climb') return new Map([...CLIMB_FREE].map(([area, spots]) => [`peak-${area === 'bridges' ? 'pillars' : area}`, spots.filter(s => !onClimbPath(land, s, WHERE.beside[0]))]));
   const roomIn = (u: number, v: number) => mountainOf(land.map).roomIn(u, v);
   for (const [u, v] of known) for (const out of WHERE.beside) for (let i = 0; i < 8; i++) {
     const a = u + out * TURNS[i]![0], b = v + out * TURNS[i]![1], spot = fromMountain(a, b), where = whereIs(land, spot), room = where === 'peak-pillars' ? 0 : WHERE.room; // hardly any room between the pillars
@@ -101,7 +102,12 @@ function* lay(adventure: Adventure): Generator<void, void> {
   const free = open(land, closedWithGear(adventure), () => false), behind = behindGrand(land), chosen: (Spot & { look: HideawayLook })[] = [];
   const others = () => [...adventure.things.values()].filter(t => t.kind !== 'hideaway');
   const take = (where: Where, there: readonly Spot[]) => chosen.push(...there.map((s, i) => ({ ...s, look: HOLDS[where]!.looks[i % HOLDS[where]!.looks.length]! })));
-  const apart = (where: Where, there: readonly Spot[], clear: (s: Spot) => boolean) => { let best: Spot[] = []; for (let gap = 45; gap > 4 && best.length < HOLDS[where]!.many; gap *= 0.8) { const next = spread(there, HOLDS[where]!.many, gap, 975, clear); if (next.length > best.length) best = next; } take(where, best); };
+  const apart = function* (where: Where, there: readonly Spot[], clear: (s: Spot) => boolean): Generator<void, void> {
+    const order = shuffled(there, 975);
+    let best: Spot[] = [];
+    for (let gap = 45; gap > 4 && best.length < HOLDS[where]!.many; gap *= 0.8) { const next = yield* spreadOut(order, HOLDS[where]!.many, gap, clear); if (next.length > best.length) best = next; }
+    take(where, best);
+  };
   for (const [place, there] of spots) {
     yield;
     const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && !hidden(land, s.x, s.z) && free(s) && !behind(s) && all.every(t => Math.abs(t.x - s.x) > 2 || Math.abs(t.z - s.z) > 2);
@@ -110,8 +116,8 @@ function* lay(adventure: Adventure): Generator<void, void> {
   yield;
   // Not in the way of the canoe, nor of the trader.
   const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && all.every(t => far(t, s) > 2);
-  apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6) && !inCanoesWay(wild!.river, s.x, s.z, 3));
-  for (const [where, there] of onPeaks(land)) { yield; apart(where, there, s => clear(s) && !campAt(land.map, s.x, s.z)); }
+  yield* apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6) && !inCanoesWay(wild!.river, s.x, s.z, 3));
+  for (const [where, there] of onPeaks(land)) { yield; yield* apart(where, there, s => clear(s) && !campAt(land.map, s.x, s.z)); }
   for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
   for (const { x, z, look } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look }); }
   adventure.remember(NOTE, roundOn(land));
@@ -121,6 +127,11 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
+/** The other thing in one. Where that would be a golden acorn, it mostly is something else from there (ACORNS in plenty.ts). */
+function thingIn(adventure: Adventure, { things }: Holds) {
+  const thing = oneOf(adventure, things);
+  return thing.golden_acorn && adventure.random() >= ACORNS.hiding ? oneOf(adventure, things.filter(t => !t.golden_acorn)) : thing;
+}
 function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
   const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * luckOf(adventure, player) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = {};
   // Seeds are for the farm, so nobody's level changes how many there are.
@@ -146,7 +157,7 @@ export const finds: Feature = {
   use: {
     hideaway(adventure, player, thing) {
       if (thing.state.open) return;
-      const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, crop: CropId = oneOf(adventure, holds.crops), { fruit, seed } = CROPS[crop], bare = hasPlenty(adventure.land.map) && FARM_ONLY.includes(crop), gives = { [seed]: bare ? 2 : 1, ...(!bare && { [fruit]: 2 }), ...oneOf(adventure, holds.things) };
+      const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, crop: CropId = oneOf(adventure, holds.crops), { fruit, seed } = CROPS[crop], bare = hasPlenty(adventure.land.map) && FARM_ONLY.includes(crop), gives = { [seed]: bare ? 2 : 1, ...(!bare && { [fruit]: 2 }), ...thingIn(adventure, holds) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
       for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
       if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest', player);

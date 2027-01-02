@@ -5,11 +5,10 @@
 // The shorter trail the group goes through once, together, and whoever comes later finds everything open.
 // The longer one everyone goes through by themselves, up to the Seamantis, whoever else is there and whenever they come (`ownStep`, `isOnOwn` in guide-steps.ts). She wakes once all of them are ready and with her (`waitsFor`). Then they are part of the group (`joinGroup`), which shares recipes and puzzles from there.
 import type { Adventure, Note } from '../adventure';
-import { bestAxe } from '../chopping';
 import { cropOf } from '../crops';
 import { itemInfo, listItems, RECIPE_IDS, type Items, type RecipeId } from '../items';
 import { isEachOwn } from '../cave';
-import { bestPick, ORES } from '../mining';
+import { ORES } from '../mining';
 import { FROM_MANTIS, WITH_NEEDLE } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
 import { FIRST_IMPS } from '../wide-map';
@@ -17,6 +16,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
+import { did, hasMade } from './did';
 import type { Feature } from './feature';
 import { keepPlace, roomOf, roomPlaceOf } from './first-room';
 import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
@@ -54,32 +54,27 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
   sword: a => everyone(a).some(p => hasWeapon(a, p)),
 };
 
-const minedNote = (adventure: Adventure, player: Player) => `guide:mined:${adventure.key(player)}`;
-/** Someone helped to break a rock. */
-export function hasMined(adventure: Adventure, player: Player) { if (isOnOwn(adventure, player) && !adventure.recall(minedNote(adventure, player))) adventure.remember(minedNote(adventure, player), true); }
 /** Name no function of another file here by itself, only call it: these files import each other in a circle, so in the built game it can still be missing when this list is made. Then nobody ever gets past that step. */
-/** Whether this person has done this themselves, on the longer trail. What others put down, plant or solve doesn't count, but things can be handed over. */
+/** Whether this person has done this themselves, on the longer trail. Nothing that others put down, plant, solve, build or make counts, also not a tool that they hand over: each has to be made by this person once (did.ts). */
 const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Player) => unknown } = {
   puzzle: (a, p) => hasOpened(a, p, LESSON) || !a.thingsOf('garden').some(t => t.state.board === LESSON),
-  // Whoever made an axe at somebody else's needs no other.
-  bench: (a, p) => hasPut(a, p, 'workbench') || bestAxe(a.bag(p)),
-  axe: (a, p) => bestAxe(a.bag(p)),
-  wood: (a, p) => a.bag(p).birch_wood,
+  bench: (a, p) => hasPut(a, p, 'workbench'),
+  axe: (a, p) => hasMade(a, p, 'axe_stone'),
+  wood: (a, p) => did(a, p, 'felled'),
   tablet: (a, p) => hasGoals(a, p),
-  pick: (a, p) => bestPick(a.bag(p)),
-  rock: (a, p) => a.recall(minedNote(a, p)),
+  pick: (a, p) => hasMade(a, p, 'pick_stone'),
+  rock: (a, p) => did(a, p, 'mined'),
   garden2: (a, p) => hasOpened(a, p, 'pen'),
-  planter: (a, p) => hasPut(a, p, 'planter'),
+  planter: (a, p) => hasPut(a, p, 'planter') && hasMade(a, p, 'planter'),
   seed: (a, p) => hasPut(a, p, 'gem_seed'),
-  wand: (a, p) => a.bag(p).builders_wand,
-  // Whoever has put a chest down by then knows how to build.
-  build: (a, p) => roomOf(a, p) || hasPut(a, p, 'storage_chest'),
-  chest: (a, p) => hasPut(a, p, 'storage_chest'),
+  wand: (a, p) => hasMade(a, p, 'builders_wand'),
+  // Whoever has put a chest in there did build one, also if it is gone by now.
+  build: (a, p) => roomOf(a, p) || did(a, p, 'chest'),
+  chest: (a, p) => did(a, p, 'chest') && hasMade(a, p, 'storage_chest'),
   garden3: (a, p) => hasOpened(a, p, 'glen'),
-  // One that a friend gave them doesn't count before they have learned to make it.
-  sword: (a, p) => hasWeapon(a, p) && a.hasLearned(p, 'thorn_sword'),
-  imps: (a, p) => ((a.bag(p).thistle_tuft ?? 0) >= TUFTS && hasWeapon(a, p)) || a.bag(p).leather_boots,
-  boots: (a, p) => a.bag(p).leather_boots,
+  sword: (a, p) => hasWeapon(a, p) && hasMade(a, p, 'thorn_sword'),
+  imps: (a, p) => ((a.bag(p).thistle_tuft ?? 0) >= TUFTS && did(a, p, 'fought') && hasWeapon(a, p)) || hasMade(a, p, 'leather_boots'),
+  boots: (a, p) => hasMade(a, p, 'leather_boots'),
   mantis: (a, p) => a.bag(p).needle,
   sew: (a, p) => hasSewn(a, p),
 };
@@ -144,7 +139,7 @@ function bringSoon(adventure: Adventure) {
   const { now } = adventure, people = everyone(adventure).filter(p => isOnOwn(adventure, p)), imps = adventure.land.map.places?.firstImps;
   const back = (things: Thing[], few: number, after: number) => { if (things.filter(t => !t.state.gone).length < few) for (const t of things) if (Number(t.state.until) > now && now > Number(t.state.until) - after + SOON) adventure.change(t, { until: now }); };
   if (people.some(p => ownStep(adventure, p) === 'rock')) back(adventure.thingsOf('ore_rock').filter(t => t.state.ore === 'stone' && far(t, { x: INTRO_SPOTS.rock[0], z: INTRO_SPOTS.rock[1] }) < 6), 1, ORES.stone.back);
-  if (imps && people.some(p => hasOwnReached(adventure, p, 'imps') && !adventure.bag(p).leather_boots && (adventure.bag(p).reed ?? 0) < 2)) back(adventure.thingsOf('pickup').filter(t => t.state.item === 'reed' && far(t, { x: imps[0], z: imps[1] }) < 8), 2, BACK_AFTER_MS.reed!);
+  if (imps && people.some(p => hasOwnReached(adventure, p, 'imps') && !hasMade(adventure, p, 'leather_boots') && (adventure.bag(p).reed ?? 0) < 2)) back(adventure.thingsOf('pickup').filter(t => t.state.item === 'reed' && far(t, { x: imps[0], z: imps[1] }) < 8), 2, BACK_AFTER_MS.reed!);
 }
 /** The places round a spot that `putBy` tries, nearest first. */
 const round = ([midX, midZ]: readonly [x: number, z: number], apart: number): Spot[] => Array.from({ length: 160 }, (_, i) => { const r = apart + i * 0.03; return { x: midX + Math.sin(i * 2.4) * r, z: midZ + Math.cos(i * 2.4) * r }; });
@@ -188,16 +183,16 @@ function keepUp(adventure: Adventure, player: Player) {
   if (reached('imps')) layStop(adventure);
   if (reached('sew') && levelOf(adventure, player) > 1) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
-  const isArmed = isPast('sword');
+  const isArmed = isPast('sword'), hasSword = HAS_DONE.sword!(adventure, player);
   if ((reached('wand') || knows('builders_wand') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 2 });
   // Whoever used them up for something else, such as a second wand, gets another. No imps come before the first sword (`WIDE.calm` in dens.ts), so there would be no way on.
-  if (knows('thorn_sword') && !isArmed && !hasWeapon(adventure, player)) spare(adventure, player, 'thistle_tuft');
+  if (knows('thorn_sword') && !isArmed && !hasSword) spare(adventure, player, 'thistle_tuft');
   // Soft fur for the boots, right after the first imps. No thistle cubs come before the Seamantis, so whoever used theirs up gets another.
-  if (reached('boots') && !reached('sew') && !adventure.bag(player).leather_boots) spare(adventure, player, 'soft_fur');
+  if (reached('boots') && !reached('sew') && !hasMade(adventure, player, 'leather_boots')) spare(adventure, player, 'soft_fur');
   // The first gem seed that they see. None lie around until the trail is over (gathering.ts).
   if ((reached('seed') || hasPut(adventure, player, 'planter')) && !isArmed) handOver(adventure, player, 'seed', { gem_seed: 1 });
   // Gem seeds don't come back in the wild, and a sword takes gem fruit. So whoever lost theirs before a gem plant stands gets another.
-  if (adventure.recall(`guide:seed:${adventure.key(player)}`) && !isArmed && !hasWeapon(adventure, player) && (!hasPut(adventure, player, 'gem_seed') || !adventure.thingsOf('planter').some(t => cropOf(t) === 'gem'))) spare(adventure, player, 'gem_seed');
+  if (adventure.recall(`guide:seed:${adventure.key(player)}`) && !isArmed && !hasSword && (!hasPut(adventure, player, 'gem_seed') || !adventure.thingsOf('planter').some(t => cropOf(t) === 'gem'))) spare(adventure, player, 'gem_seed');
 }
 /** When someone last got a spare of each, and how long until they can get the next. */
 const spared = { thistle_tuft: new WeakMap<Player, number>(), soft_fur: new WeakMap<Player, number>(), gem_seed: new WeakMap<Player, number>() }, SPARE_MS = 30_000;

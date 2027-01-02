@@ -33,6 +33,8 @@ export type ClimbId = keyof typeof CLIMB_AREAS;
 const ALL = Object.entries(CLIMB_AREAS) as [ClimbId, Area][];
 
 const LAKE = { u: -14, v: -161 } as const;
+/** Of these plants only so much of what an area has really grows, rounded up, because Becca wants wild plants to be a rarer find. The other spots stay empty, so that nothing else up there moves to another place. */
+const RARE_UP: { readonly [K in Kind]?: number } = { edelweiss: 0.5, cloudberry: 0.5 };
 /** What is where, in the mountain's own tiles. Each spot is used once: enemies get the first ones, which lie furthest apart, then things take turns. */
 const placed = (() => {
   const things: { [K in Kind]: Spot[] } = { edelweiss: [], ice_shard: [], cloudberry: [], stone: [], branch: [], reed: [], dawnsilver: [] }, homes: { readonly at: Spot; readonly kind: ImpKind; readonly area: ClimbId }[] = [];
@@ -48,7 +50,7 @@ const placed = (() => {
       // Ice lies in the snow, and reeds stand near the lake.
       const best = thing === 'ice_shard' ? left.find(s => s[2]) : thing === 'reed' && id === 'lake' ? left.reduce((a, b) => (Math.hypot(a[0] - LAKE.u, a[1] - LAKE.v) < Math.hypot(b[0] - LAKE.u, b[1] - LAKE.v) ? a : b)) : left[0], next = best ?? left[0];
       if (!next) break;
-      left.splice(left.indexOf(next), 1); things[thing].push(fromMountain(next[0], next[1]));
+      left.splice(left.indexOf(next), 1); if (i < Math.ceil(n * (RARE_UP[thing] ?? 1))) things[thing].push(fromMountain(next[0], next[1]));
     }
     free.set(id, left.map(([u, v]) => fromMountain(u, v)));
   }
@@ -60,7 +62,7 @@ export const CLIMB_FREE: ReadonlyMap<ClimbId, readonly Spot[]> = placed.free;
 export const climbSpots = (thing: string): readonly Spot[] => (Object.hasOwn(placed.things, thing) ? placed.things[thing as Kind] : []);
 export const CLIMB_HOMES = placed.homes;
 /** On level ground that is open all around: a shrine at the foot, one beside the lake and one at the springs, and where two thistlehogs rest. */
-export const CLIMB_SHRINES: readonly Spot[] = [fromMountain(-32.6, -25.8), fromMountain(34.6, -153.8), fromMountain(181.8, -68.6)];
+export const CLIMB_SHRINES: readonly Spot[] = [{ x: -55.5, z: -25.5 }, fromMountain(34.6, -153.8), fromMountain(181.8, -68.6)];
 export const CLIMB_HOGS: readonly Spot[] = [fromMountain(268.2, -32.2), fromMountain(238.6, -53)];
 
 /** Which of them a place is in, or null where that isn't on the larger mountain. */

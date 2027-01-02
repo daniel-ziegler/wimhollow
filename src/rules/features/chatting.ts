@@ -5,6 +5,7 @@ import type { Adventure } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { isSolving } from './solving';
 
 /** Times in milliseconds, distances in tiles. */
 export const CHAT = {
@@ -27,11 +28,12 @@ const chatOf = (adventure: Adventure, player: Player): Chat | null => {
 };
 
 export const isChatting = (adventure: Adventure, player: Player): boolean => chatOf(adventure, player) !== null;
-/** Whether an enemy lets someone be because they chat. isAfter: it goes for them already. fought: when they last hit or swung at something. */
+/** Whether an enemy lets someone be because they chat or solve a puzzle. isAfter: it goes for them already. fought: when they last hit or swung at something. */
 export function isSpared(adventure: Adventure, player: Player, isAfter: boolean, fought: number): boolean {
-  // Nothing climbs stairs, so whoever is on an upper story of a home is out of reach.
-  if (player.story) return true;
   const chat = chatOf(adventure, player), { now } = adventure;
+  // Nothing climbs stairs, so whoever is on an upper story of a home is out of reach, unless they fight from up there: a platform without walls would win every fight for free.
+  if (player.story) return now - fought >= CHAT.calms;
+  if (isSolving(adventure, player, fought)) return true;
   return chat !== null && now - fought >= CHAT.calms && (!isAfter || now - chat.since >= CHAT.calms);
 }
 

@@ -5,6 +5,7 @@ import { hardGround, levelThere } from './hard-places';
 import type { Items } from './items';
 import type { Land } from './land';
 import type { WorldMap } from './map';
+import { hasMender } from './mender';
 import { nowAt } from './moved';
 import { far } from './numbers';
 import { inCanoesWay } from './ride';
@@ -37,7 +38,7 @@ export const WAYSTONES = {
   caps: { name: 'Mushroom Forest', x: 434.5, z: 602.5, of: ['caps'] },
   shelves: { name: 'Shelf Stumps', x: 487.5, z: 485.5, of: ['shelves'] },
   puffs: { name: 'Puffball Field', x: 649.5, z: 480.5, of: ['puffs'] },
-  glow: { name: 'Glowing Deeps', x: 599.5, z: 603.5, of: ['glow'] },
+  glow: { name: 'Glowing Deeps', x: 601.5, z: 603, of: ['glow'] },
   foot: { name: 'Foot of the Mountain', x: -36.5, z: -22.5, of: ['foot', 'larch', 'bridges', 'firs', 'lake'], mountain: true },
   springs: { name: 'Hot Springs', x: 84.5, z: -170.5, of: ['springs', 'crystal'], mountain: true },
   storm: { name: 'High Peaks', x: -243.5, z: -131.5, of: ['peaks'], mountain: true },
@@ -46,6 +47,12 @@ export type WaystoneId = keyof typeof WAYSTONES;
 export const WAYSTONE_IDS = Object.keys(WAYSTONES) as WaystoneId[];
 export const isWaystoneId = (id: unknown): id is WaystoneId => typeof id === 'string' && Object.hasOwn(WAYSTONES, id);
 export const waystoneOf = (id: WaystoneId): Waystone => WAYSTONES[id];
+/** The one of the Glowing Deeps stands beside the Mender, left of her and off the path, where Becca wants it, close enough that whoever talks to her has been at it too. In WAYSTONES it keeps its place from before, because the land was made with room around that. */
+const BESIDE_MENDER: Spot = { x: 594.2, z: 652 };
+/** Two more stood on painted paths of the mountain, and stand beside them now. */
+const BESIDE_PATH: { readonly [id in WaystoneId]?: Spot } = { foot: { x: -35.5, z: -24.5 }, storm: { x: -246.5, z: -131.5 } };
+/** Where one stands on this land. */
+export const stoneAt = (map: WorldMap, id: WaystoneId): Spot => nowAt(map, id === 'glow' && hasMender(map) ? BESIDE_MENDER : BESIDE_PATH[id] ?? waystoneOf(id));
 /** Whether a land has them: only the one that they were measured on. */
 export const hasWaystones = (map: Pick<WorldMap, 'divided' | 'mountain'>) => Boolean(map.divided) && map.mountain === 'climb';
 
@@ -67,9 +74,12 @@ const HARDER = 1.6;
 /** This close to one no enemy notices anybody who hasn't fought it, in tiles. People wake up within it. */
 const CALM = 6;
 export const isAtWaystone = (land: Pick<Land, 'ofKind'>, at: Spot): boolean => { for (const stone of land.ofKind('waystone')) if (far(stone, at) < CALM) return true; return false; };
-/** The stone where someone wakes who falls here: of those in the same area the closest, or else the closest in ground that isn't much harder. null on land without any. */
-export function stoneFor(land: Pick<Land, 'map' | 'things' | 'ofKind'>, at: Spot): Thing | null {
+/** The stone where someone wakes who falls here: of those in the same area the closest, or else the closest in ground that isn't much harder. null on land without any.
+ * `passed`: the only ones where they can wake. If that one isn't among them, it is the closest of them in ground that isn't much harder, or null. */
+export function stoneFor(land: Pick<Land, 'map' | 'things' | 'ofKind'>, at: Spot, passed?: ReadonlySet<WaystoneId>): Thing | null {
   const ground = climbAt(land.map, at.x, at.z) ?? hardGround(land, at.x, at.z) ?? 'start', all = [...land.ofKind('waystone')], own = all.filter(s => isWaystoneId(s.state.stone) && waystoneOf(s.state.stone).of.includes(ground));
-  const level = levelThere(land, at.x, at.z) ?? 1, may = own.length ? own : all.filter(s => (levelThere(land, s.x, s.z) ?? 1) <= level + HARDER);
-  return may.reduce<Thing | null>((best, s) => (!best || far(s, at) < far(best, at) ? s : best), null);
+  const level = levelThere(land, at.x, at.z) ?? 1, fits = all.filter(s => (levelThere(land, s.x, s.z) ?? 1) <= level + HARDER);
+  const closest = (stones: readonly Thing[]) => stones.reduce<Thing | null>((best, s) => (!best || far(s, at) < far(best, at) ? s : best), null), found = closest(own.length ? own : fits);
+  const isPast = ({ state: { stone } }: Thing) => !passed || (isWaystoneId(stone) && passed.has(stone));
+  return !found || isPast(found) ? found : closest(fits.filter(isPast));
 }

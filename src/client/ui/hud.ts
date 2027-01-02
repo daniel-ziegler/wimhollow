@@ -68,6 +68,8 @@ export class Hud {
     clearTimeout(this.timer);
     get('notice').textContent = text;
     get('notice').hidden = !text;
+    // On a phone it goes below the goals, however long they are, but never down to your face.
+    if (text && innerWidth <= 640) get('notice').style.setProperty('--under', `${Math.round(Math.min((document.getElementById('tracks')?.getBoundingClientRect().bottom ?? 0) + 6, innerHeight * .41 - get('notice').offsetHeight))}px`);
     if (text && !stay) this.timer = window.setTimeout(() => { get('notice').hidden = true; }, Math.max(2600, text.length * READS));
   }
 }

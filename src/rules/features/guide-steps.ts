@@ -3,6 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { RecipeId } from '../items';
 import type { Player } from '../world';
+import { did, hasMade } from './did';
 import { GARDENS } from './puzzle-board';
 import { LESSON } from './puzzle-places';
 
@@ -54,7 +55,7 @@ export function isKeyOnOwn(adventure: Adventure, key: string): boolean {
 /** Tufts for the boots, which the first imps drop. */
 export const TUFTS = 2;
 /** Whether someone on the longer trail still has to beat imps for their boots. The first imps come back for as long as anyone does (dens.ts), so that nobody can use them up for a friend. */
-export const needsImps = (adventure: Adventure, player: Player) => { const bag = adventure.bag(player); return isOnOwn(adventure, player) && hasOwnReached(adventure, player, 'imps') && !bag.leather_boots && (bag.thistle_tuft ?? 0) < TUFTS; };
+export const needsImps = (adventure: Adventure, player: Player) => { return isOnOwn(adventure, player) && hasOwnReached(adventure, player, 'imps') && !hasMade(adventure, player, 'leather_boots') && ((adventure.bag(player).thistle_tuft ?? 0) < TUFTS || (ownStep(adventure, player) === 'imps' && !did(adventure, player, 'fought'))); };
 
 /** Within so many tiles of the Seamantis people count as there. */
 const TOGETHER = 14;

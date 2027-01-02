@@ -29,6 +29,8 @@ function stepTo(from: { x: number; z: number }, to: { x: number; z: number }): M
 
 export class Errand {
   private to: number | null = null;
+  /** Places to walk to one after the other, with nothing to do there. */
+  private spots: readonly { x: number; z: number }[] = [];
   private way: { x: number; z: number } | null = null;
   private last = { x: 0, z: 0 };
   private steps = 0; private stuck = 0; private planned = 0;
@@ -42,14 +44,25 @@ export class Errand {
     window.addEventListener('blur', () => this.stop());
   }
 
-  get active() { return this.to !== null || this.along !== null; }
-  stop() { this.to = null; this.way = null; this.along = null; }
+  get active() { return this.to !== null || this.along !== null || this.spots.length > 0; }
+  stop() { this.to = null; this.way = null; this.along = null; this.spots = []; }
 
   /** Gathers it at once if it is in reach, and otherwise goes there first. */
   begin(thing: Thing) {
     this.stop();
     if (this.far(thing) <= USE_REACH && this.open(thing) && useWord(thing)) { this.use(thing); return; }
     this.to = thing.id; this.steps = this.stuck = 0; this.last = { ...this.game.position };
+  }
+
+  /** Walks to places close by, one after the other. */
+  go(...spots: { x: number; z: number }[]) { this.stop(); this.spots = spots; this.steps = this.stuck = 0; this.last = { ...this.game.position }; }
+  private toSpot(spot: { x: number; z: number }): Move | null {
+    const from = this.game.position;
+    this.stuck = Math.hypot(from.x - this.last.x, from.z - this.last.z) < 0.02 ? this.stuck + 1 : 0;
+    this.last = { x: from.x, z: from.z };
+    if (Math.hypot(spot.x - from.x, spot.z - from.z) < 0.2) { this.spots = this.spots.slice(1); return null; }
+    if (this.stuck > STUCK || ++this.steps > LONGEST) { this.stop(); return null; }
+    return stepTo(from, wayAround(this.game.land, from, spot, AROUND));
   }
 
   /** Walks to a workbench, all the way that was found, and then does something there. */
@@ -83,6 +96,7 @@ export class Errand {
   /** The next step there, or null when there is nothing to walk to. */
   step(): Move | null {
     if (this.along) return this.follow(this.along);
+    if (this.spots[0]) return this.toSpot(this.spots[0]);
     const thing = this.to === null ? undefined : this.game.land.things.get(this.to), from = this.game.position;
     // Someone else may have been quicker.
     if (!thing || !gathers(thing)) { this.stop(); return null; }

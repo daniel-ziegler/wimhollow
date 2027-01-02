@@ -15,7 +15,7 @@ import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { DREAD } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
-import { BALL, FRONT, keepsOut, Squad, type Camp, type Gate, type IsleNews, type Who } from '../camp-grounds/stage';
+import { BALL, cameFor, FRONT, keepsOut, Squad, type Camp, type Gate, type IsleNews, type Who } from '../camp-grounds/stage';
 
 type Spot = { readonly x: number; readonly z: number };
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. */
@@ -141,7 +141,8 @@ export class Stage {
     this.each(() => { if (!was && (boss.hp <= 0 || (boss.target !== null && boss.hp < full * part))) { was = true; run(); } });
   }
   /** More of them come: the ground bursts where each stands up a moment later, and then all go for people. */
-  come(who: readonly Who[], says: string, ready?: (squad: Squad) => void) {
+  come(all: readonly Who[], says: string, ready?: (squad: Squad) => void) {
+    const who = cameFor(this.camp, this.here.length, all);
     this.says = says; this.news({ t: 'sound', what: 'horn' });
     for (const [, , r, u] of who) this.news({ t: 'mark', mark: { shape: 'spot', ...this.at(r, u), radius: 0.9 }, ms: 1100 });
     this.later(1100, () => { const squad = this.squad(who, { near: 40 }); for (const imp of squad.foes) this.news({ t: 'burst', x: imp.x, z: imp.z, radius: 1.2 }); this.send(squad); ready?.(squad); });

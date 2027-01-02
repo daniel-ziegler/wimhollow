@@ -1,10 +1,11 @@
 // Every message between browser and server. A browser can send anything at all, so the server only accepts
 // what parseClientMessage() lets through.
-import { DASH, MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE, PULL } from './config';
+import { DASH, MAX_STEPS_PER_MESSAGE, PULL } from './config';
 import { isFeatureName, type FeatureName } from './features';
 import { isItemId, type ItemId, type Items, type RecipeId } from './items';
 import type { Changes, Cleared, Move } from './land';
 import type { LandName } from './lands';
+import { cleanName } from './names';
 import { isObjectKind, type ObjectKind, type PlacedObject } from './objects';
 import type { Note } from './adventure';
 import type { Thing } from './things';
@@ -24,8 +25,8 @@ export type ClientMessage =
   // The rest only work in worlds with the prototype's features.
   /** Use a thing you stand next to. */
   | { t: 'use'; id: number }
-  /** Use an item from your bag on a spot nearby. */
-  | { t: 'useItem'; item: ItemId; x: number; z: number }
+  /** Use an item from your bag on a spot nearby. way: how someone rotated it before, in eighths of a turn (`ROTATES` in features/placing.ts). */
+  | { t: 'useItem'; item: ItemId; x: number; z: number; way?: number }
   /** One feature's own message. The feature checks what is in it. */
   | { t: 'ask'; feature: FeatureName; ask: Record<string, unknown> }
   | { t: 'here' }
@@ -67,12 +68,7 @@ export const CLOSE = { elsewhere: 4001, idle: 4002, full: 4003, badMessage: 4004
 
 export const MAX_MESSAGE_LENGTH = 1024;
 
-/** A tidy name, or null if it can't be one. */
-export function cleanName(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > 200) return null;
-  const name = value.normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim();
-  return /[\p{L}\p{N}]/u.test(name) && [...name].length <= MAX_NAME_LENGTH ? name : null;
-}
+export { cleanName };
 /** Two spellings with the same key are the same person. */
 export const nameKey = (name: string) => name.toLowerCase();
 
@@ -99,11 +95,12 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
       const moves: Move[] = [];
       for (const pair of m.moves) {
         if (typeof pair !== 'object' || pair === null || !unit(pair.dx) || !unit(pair.dz)) return null;
-        const { dx, dz, dash, run, pull } = pair;
+        const { dx, dz, dash, run, pull, to } = pair;
         if (dash !== undefined && !(whole(dash) && dash >= 1 && dash <= DASH.steps.length)) return null;
         if (run !== undefined && (dash !== undefined || (run !== 1 && run !== 2))) return null;
         if (pull !== undefined && !(Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) && Math.hypot(pull[0], pull[1]) <= PULL.step)) return null;
-        moves.push({ dx, dz, ...(dash !== undefined && { dash }), ...(run !== undefined && { run: run as 1 | 2 }), ...(pull !== undefined && { pull: [pull[0], pull[1]] as const }) });
+        if (to !== undefined && !(Array.isArray(to) && to.length === 3 && spot(to[0]) && spot(to[1]) && whole(to[2]) && to[2] >= 0 && to[2] < 10)) return null;
+        moves.push({ dx, dz, ...(to !== undefined && { to: [to[0], to[1], to[2]] as const }), ...(dash !== undefined && { dash }), ...(run !== undefined && { run: run as 1 | 2 }), ...(pull !== undefined && { pull: [pull[0], pull[1]] as const }) });
       }
       return { t: 'walk', seq: m.seq, moves, ...(m.face !== undefined && { face: m.face }) };
     }
@@ -120,7 +117,7 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
     case 'use':
       return whole(m.id) ? { t: 'use', id: m.id } : null;
     case 'useItem':
-      return isItemId(m.item) && spot(m.x) && spot(m.z) ? { t: 'useItem', item: m.item, x: m.x, z: m.z } : null;
+      return isItemId(m.item) && spot(m.x) && spot(m.z) && (m.way === undefined || (whole(m.way) && m.way >= 0 && m.way < 8)) ? { t: 'useItem', item: m.item, x: m.x, z: m.z, ...(m.way !== undefined && { way: m.way }) } : null;
     case 'ask':
       return isFeatureName(m.feature) && typeof m.ask === 'object' && m.ask !== null && !Array.isArray(m.ask)
         ? { t: 'ask', feature: m.feature, ask: m.ask as Record<string, unknown> } : null;

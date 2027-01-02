@@ -172,6 +172,8 @@ const string = () => bare(bar([0, 0, 0], [0, 1, 0], 0.014, 0.014, IVORY, 6));
 /** An arrow as long as a spear, along +z from its nock. */
 const arrow = () => join([bar([0, 0, 0], [0, 0, 1.75], 0.032, 0.032, DEEP, 8), put(blade(0.62, 0.32, 0, RAY, 0.06, 0.3), [0, 0, 1.6], [Math.PI / 2, 0, 0]), put(bare(blade(0.5, 0.12, 0, IVORY, 0.072, 0.3)), [0, 0, 1.64], [Math.PI / 2, 0, 0]), put(knot(0, 0.75), [0, 0, 1.58], [Math.PI / 2, 0, 0]),
   ...[0, 1, 2].map(i => put(part(new THREE.BoxGeometry(0.02, 0.17, 0.36), RAY3), [Math.sin(i * TAU / 3) * -0.09, Math.cos(i * TAU / 3) * 0.09, 0.2], [0, 0, i * TAU / 3]))]);
+/** One that he shoots. */
+export const flownShape = () => arrow();
 /** An arrow that came down from the sky, with its point in the ground. */
 export const fallenShape = () => put(arrow(), [0, 2, 0], [Math.PI / 2, 0, 0]);
 /** One of his spears that flies over the ground, along +z. */

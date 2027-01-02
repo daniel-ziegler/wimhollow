@@ -1,5 +1,6 @@
 // The old spirit on its hollow stump: its parts, made ahead by concept/stump-spirit/ (`npm run stump-spirit`), and how they move: it sleeps, startles, grumbles, drinks and looks at you.
 import * as THREE from 'three';
+import { known } from './settle';
 import type { Mood } from '../stump-spirit';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { unpack, type Layer } from './packed';
@@ -32,7 +33,7 @@ function meshes(shape: THREE.BufferGeometry, falls: boolean) {
 class Swing { x = 0; v = 0; constructor(readonly firm: number, readonly calm: number) {} go(to: number, dt: number) { this.v += ((to - this.x) * this.firm ** 2 - 2 * this.calm * this.firm * this.v) * dt; return this.x += this.v * dt; } }
 
 export class StumpSpirit {
-  readonly group = new THREE.Group();
+  readonly group = known(new THREE.Group(), 'Burlwick');
   private readonly at = {} as Record<Part, THREE.Group>; private readonly zs: THREE.Group[] = [];
   private asked = false; whole = false;
   private readonly nod = new Swing(6, 0.75); private readonly turn = new Swing(7, 0.7); private readonly side = new Swing(6, 0.8); private readonly brow = new Swing(16, 0.6); private readonly hop = new Swing(15, 0.42); private readonly arms = new Swing(9, 0.9);
@@ -70,8 +71,8 @@ export class StumpSpirit {
     // It ducks, flies up with its arms, and lands with a bump and one more hop.
     const leaps = mood === 'startles' ? JUMP.high * arcOf(ms, JUMP.from, JUMP.lands) + JUMP.again * arcOf(ms, JUMP.lands, JUMP.ends) : 0, flung = mood === 'startles' ? arcOf(ms, JUMP.from, JUMP.lands + 120) ** 0.6 : 0;
     if (mood === 'startles' && (ms < 60 || (ms > JUMP.lands && ms < JUMP.lands + 40))) this.hop.v = -2.4;
-    const nod = this.nod.go(sleeps ? 0.3 + 0.045 * breath : mood === 'startles' ? -0.16 : mood === 'looks' ? 0.2 : mood === 'calls' ? -0.1 : grumbles ? 0.1 : 0.03 + 0.1 * near * (1 - sips) - (0.1 + 0.3 * drunk) * sips + 0.05 * gulp, dt);
-    const turn = this.turn.go(mood === 'angry' ? 0.2 * sin(ms / 170) * clamp(1.6 - ms / 1500) : mood === 'calls' ? 0.38 : 0, dt), side = this.side.go(sleeps ? 0.16 : mood === 'looks' ? 0.13 : 0, dt), hop = this.hop.go(0, dt);
+    const nod = this.nod.go(sleeps ? 0.3 + 0.045 * breath : mood === 'startles' ? -0.16 : mood === 'looks' ? 0.2 : grumbles ? 0.1 : 0.03 + 0.1 * near * (1 - sips) - (0.1 + 0.3 * drunk) * sips + 0.05 * gulp, dt);
+    const turn = this.turn.go(mood === 'angry' ? 0.2 * sin(ms / 170) * clamp(1.6 - ms / 1500) : 0, dt), side = this.side.go(sleeps ? 0.16 : mood === 'looks' ? 0.13 : 0, dt), hop = this.hop.go(0, dt);
     const lifted = this.arms.go(t > 200 && t < DRINK.down + 80 ? 1 : 0, dt), up = max(0, hop) * 0.95 + leaps, tall = 1 + 0.016 * breath * (sleeps ? 1.5 : 1) - min(0, hop) * -0.25;
     body.scale.set(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall)); body.position.y = high.body + up;
     head.position.y = high.head + up + (tall - 1) * 0.5; head.rotation.set(nod, turn, side + shock * 0.05 * sin(ms / 28), 'YXZ');

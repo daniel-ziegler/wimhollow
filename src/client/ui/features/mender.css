@@ -1,0 +1,4 @@
+/* What the Mender says. */
+#mender-says { border-color: #6c5a8e; background: #f3ecf4; color: #33264a; cursor: pointer; }
+#mender-says::after { border-color: #6c5a8e; }
+#mender-says h3 { margin: 0 0 .1rem; font: 600 1.15rem/1.2 Fredoka, sans-serif; color: #66508a; }

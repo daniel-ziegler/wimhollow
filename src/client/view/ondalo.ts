@@ -1,6 +1,7 @@
 // Ondalo, the trader with four arms and a big rucksack at the end of the river: its shape, made piece by piece so that no picture waits for it, and how it moves.
 // It is one shape. Every corner knows what it belongs to (`aTag`), and the graphics chip moves it by that: see MOVES. rules/features/trader.ts says where it stands.
 import * as THREE from 'three';
+import { known } from './settle';
 import { ball, MARK, onEgg, petal, piece, spot } from './face';
 import { bends } from './fused';
 import { inkFill, inkGlow, inkLine, marks, PERSON, pressed, SOLID } from './ink';
@@ -208,7 +209,7 @@ export function sample() {
 }
 
 export class Ondalo {
-  readonly group = new THREE.Group();
+  readonly group = known(new THREE.Group(), 'Ondalo');
   private readonly making = parts(); private readonly made: THREE.BufferGeometry[] = [];
   /** Whether all of it is there. */
   whole = false;

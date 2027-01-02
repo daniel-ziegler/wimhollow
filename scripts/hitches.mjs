@@ -128,6 +128,12 @@ function reader(profile, sync) {
     return { own: most(own, count > 100 ? 90 : 6), all: most(all, count) };
   };
 }
+/** The lines that took the most by themselves, over the whole time: [file:line, function, milliseconds]. */
+const linesOf = profile => {
+  const lines = new Map(), each = profile.timeDeltas.reduce((a, b) => a + b, 0) / 1000 / profile.samples.length;
+  for (const { callFrame: { url, functionName }, positionTicks } of profile.nodes) if (url) for (const { line, ticks } of positionTicks ?? []) { const key = `${url.split('/').at(-1)}:${line}`, had = lines.get(key); if (had) had[2] += ticks * each; else lines.set(key, [key, functionName, ticks * each]); }
+  return [...lines.values()].sort((a, b) => b[2] - a[2]).slice(0, 60);
+};
 const share = (sorted, s) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * s))] ?? 0;
 
 /** Plays one of them. slow: how many times slower the processor is. profiled: false measures without looking inside, which is a little faster. */
@@ -148,7 +154,7 @@ export async function play(name, url, { slow = 1, profiled = true, net = null, m
     const memory = () => page.evaluate(() => performance.memory.usedJSHeapSize / 1e6), before = await memory(), from = await page.evaluate(() => window.__sync());
     const taking = shots ? [12, 25, 38].map(s => setTimeout(() => page.screenshot({ path: `${shots}/${name}-${s}s.jpg`, type: 'jpeg', quality: 70 }).catch(() => {}), s * 1000)) : [];
     await act(page); taking.forEach(clearTimeout);
-    const seen = await page.evaluate(() => ({ ...window.__seen, now: performance.now() })), after = await memory(), read = profiled ? reader((await cdp.send('Profiler.stop')).profile, from) : null;
+    const seen = await page.evaluate(() => ({ ...window.__seen, now: performance.now() })), after = await memory(), profile = profiled ? (await cdp.send('Profiler.stop')).profile : null, read = profile ? reader(profile, from) : null;
     // The first moment is this script's own.
     const frames = seen.frames.filter(([a]) => a > from + 60), gaps = frames.slice(1).map(([a], i) => ({ at: frames[i][0], ms: a - frames[i][0], code: frames[i][1] - frames[i][0] })), sorted = gaps.map(g => g.ms).sort((a, b) => a - b), codes = gaps.map(g => g.code).sort((a, b) => a - b);
     const seconds = (frames.at(-1)[0] - frames[0][0]) / 1000, inputs = seen.events.filter(e => e[1] > from + 60).map(e => e[2]).sort((a, b) => a - b), over = ms => gaps.filter(g => g.ms > ms).length;
@@ -157,7 +163,7 @@ export async function play(name, url, { slow = 1, profiled = true, net = null, m
     const causes = new Map();
     if (read) for (const g of gaps) if (g.ms > 34) for (const [k, ms] of read(g.at, g.at + g.ms, 60).all) causes.set(k, (causes.get(k) ?? 0) + ms);
     return { name, slow, chip, loaded, causes: [...causes].sort((a, b) => b[1] - a[1]).slice(0, 70).map(([k, ms]) => [k, Math.round(ms)]), seconds: +seconds.toFixed(1), rate: +(gaps.length / seconds).toFixed(1), code: +share(codes, 0.5).toFixed(1), code95: +share(codes, 0.95).toFixed(1), half: +share(sorted, 0.5).toFixed(1), p95: +share(sorted, 0.95).toFixed(1), p99: +share(sorted, 0.99).toFixed(1), longest: +(sorted.at(-1) ?? 0).toFixed(1),
-      over25: over(25), over50: over(50), over100: over(100), input: +share(inputs, 0.98).toFixed(0), memory: [Math.round(before), Math.round(after)], errors, worst, whole: read?.(from + 60, seen.now, 160), pictures: gaps.length };
+      over25: over(25), over50: over(50), over100: over(100), input: +share(inputs, 0.98).toFixed(0), memory: [Math.round(before), Math.round(after)], errors, worst, lines: profile && linesOf(profile), whole: read?.(from + 60, seen.now, 160), pictures: gaps.length };
   } finally { await browser.close(); }
 }
 export const line = r => `${r.name.padEnd(11)} x${r.slow}  ready ${(r.loaded / 1000).toFixed(1)}s  ${r.rate} fps  code ${r.code}/${r.code95} ms  a picture ${r.half}/${r.p95}  p99 ${r.p99}  longest ${r.longest}  >25: ${r.over25}  >50: ${r.over50}  >100: ${r.over100}  input ${r.input}  memory ${r.memory.join('→')} MB${r.errors.length ? `  ERRORS ${r.errors.join(' | ')}` : ''}`;
@@ -172,6 +178,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     writeFileSync(`${out}/${name}-x${slow}.json`, JSON.stringify(result, null, 1)); console.log(line(result));
     if (!bare) for (const w of result.worst.slice(0, show)) console.log(`   ${w.ms} ms (code ${w.code}) after ${w.after}s: ${w.own.slice(0, 4).map(([k, ms]) => `${k} ${ms}`).join(', ')}\n      in ${w.all.filter(([, ms]) => ms > w.ms * 0.12).map(([k, ms]) => `${k} ${ms}`).join(' > ')}`);
     if (given.includes('--whole') && !bare) for (const [what, list] of [['with all it calls', result.whole.all], ['by itself', result.whole.own]]) console.log(`   For each picture, in ms, ${what}: ${list.map(([k, ms]) => `${k} ${(ms / result.pictures).toFixed(2)}`).join(', ')}`);
+    if (given.includes('--lines') && !bare) { const text = new Map(); for (const [at, fn, ms] of result.lines) { const [file, n] = at.split(':'), path = join(resolve(dir), 'assets', file); if (!text.has(file)) text.set(file, existsSync(path) ? readFileSync(path, 'utf8').split('\n') : []); console.log(`   ${(ms / result.pictures).toFixed(3)} ms a picture  ${at} ${fn}: ${(text.get(file)[n - 1] ?? '').trim().slice(0, 150)}`); } }
     if (!bare) console.log(`   All pictures over 34 ms together: ${result.causes.map(([k, ms]) => `${k} ${ms}`).join(', ')}`);
   } catch (error) { console.log(`${name}: ${error.message}`); process.exitCode = 1; }
   served.close();

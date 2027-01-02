@@ -6,7 +6,7 @@ import { noise } from '../../../rules/forest';
 import { between, clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import { isRidden, takenIn } from '../../steed/ride';
-import { travelsIn } from '../../waystones';
+import { sparklesIn, travelsIn } from '../../waystones';
 import { bare, join, put } from '../shapes';
 import { petal, rings, soft, times, toward, type Corner, type Tones } from '../soft';
 import { WimBody } from '../wim-body';
@@ -112,13 +112,42 @@ class Way extends WimBody {
     });
   }
 }
+/** The tiny sparkle once you have run past one: a few warm stars that pop up around its gem and are gone again. Warm, because blue is for travelling. ms: how long it takes. */
+const SPARKLE = { ms: 850, stars: 9, colors: [0xfffdf2, 0xffe9a6, 0xffd36b] } as const;
+class Sparkle {
+  readonly mesh: THREE.InstancedMesh; private readonly faces = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, FACES, 0, 'YXZ')); private many = 0;
+  constructor() {
+    const star = new THREE.Shape(), most = SPARKLE.stars * 3;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = i % 2 ? 0.2 : 1; star[i ? 'lineTo' : 'moveTo'](sin(a) * r, cos(a) * r); }
+    this.mesh = new THREE.InstancedMesh(new THREE.ShapeGeometry(star), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), most);
+    for (let i = 0; i < most; i++) this.mesh.setColorAt(i, C(SPARKLE.colors[i % 3]!));
+    this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; this.mesh.count = 0;
+  }
+  begin() { this.many = 0; }
+  /** k: how far it is, from 0 to 1. */
+  add(x: number, z: number, k: number) {
+    const across = V(1, 0, 0).applyQuaternion(this.faces), up = V(0, 1, 0).applyQuaternion(this.faces), toward = V(0, 0, 1).applyQuaternion(this.faces);
+    for (let i = 0; i < SPARKLE.stars && this.many < SPARKLE.stars * 3; i++) {
+      const t = clamp((k - 0.4 * rnd(i, 71)) / 0.6), a = i / SPARKLE.stars * TAU + rnd(i, 72), out = (0.3 + 0.45 * rnd(i, 73)) * (0.6 + 0.4 * t), size = (0.14 + 0.14 * rnd(i, 74)) * sin(PI * t);
+      const at = V(x, 1.15, z).addScaledVector(across, cos(a) * out).addScaledVector(up, sin(a) * out + 0.25 * t).addScaledVector(toward, 0.6);
+      this.mesh.setMatrixAt(this.many++, new THREE.Matrix4().compose(at, this.faces, V(1, 1, 1).multiplyScalar(max(0.0001, size))));
+    }
+  }
+  end() { this.mesh.count = this.many; if (this.many) this.mesh.instanceMatrix.needsUpdate = true; }
+}
 function live(game: Game): Scene {
-  const group = new THREE.Group(), travels = travelsIn(game), taken = takenIn(game), spare = [new Way()], used = new Map<number, Way>();
-  group.add(spare[0]!.group); spare[0]!.group.visible = false;
+  const sparkles = sparklesIn(game), sparkle = new Sparkle(), group = new THREE.Group(), travels = travelsIn(game), taken = takenIn(game), spare = [new Way()], used = new Map<number, Way>();
+  group.add(sparkle.mesh, spare[0]!.group); spare[0]!.group.visible = false;
   const done = (who: number) => { taken.delete(who); const way = used.get(who); if (way) { way.group.visible = false; spare.push(way); used.delete(who); } };
   return {
     group, early: true,
     frame(now) {
+      sparkle.begin();
+      for (const [id, at] of sparkles) {
+        const k = (now - at) / SPARKLE.ms, stone = [...game.land.ofKind('waystone')].find(s => s.state.stone === id);
+        if (k >= 1 || !stone) sparkles.delete(id); else sparkle.add(stone.x, stone.z, clamp(k));
+      }
+      sparkle.end();
       for (const who of [...used.keys()]) if (!travels.has(who)) done(who);
       for (const [who, { arrives, at }] of travels) {
         const person = game.people.get(who), k = (now - at) / (arrives ? RETURNS : DISSOLVES);
@@ -128,7 +157,8 @@ function live(game: Game): Scene {
         const rides = isRidden(game, who), gone = max(0.001, arrives ? 1 - between(0.3, 1, k) : between(0.22, 0.95, k)), lift = 0.28 * (arrives ? 1 - between(0.4, 1, k) : between(0, 0.9, k));
         // The mount goes with its rider, and its drawing (steed.ts) moves both.
         if (rides) taken.set(who, { gone, lift, leaves: !arrives }); else { taken.delete(who); person.pose = { ...person.pose, gone, lift }; }
-        person.drawn = 0;
+        // What is in their hand goes to their back before they come apart.
+        person.drawn = arrives ? 0 : Math.min(person.drawn, 1 - between(0, 0.22, k));
         let way = used.get(who);
         if (!way) { used.set(who, way = spare.pop() ?? new Way()); way.begin(); group.add(way.group); }
         way.group.visible = k > 0 && k < 1;

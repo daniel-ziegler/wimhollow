@@ -1,0 +1,47 @@
+// What of the one list (one-list.ts) can be tried and judged on a phone. The list has a switch at the top for it: "Mobile" shows only these, "Desktop" everything. It is the same list with the same answers, so nothing is asked twice.
+// A line belongs here if it opens well on a small screen and fingers are enough to judge it: how something looks, windows, shops, farming, cooking. How a fast weapon feels needs a mouse and keys, so it doesn't.
+// Each has what to do in words for fingers, because the line itself often names keys. Change them together.
+import { hands } from './hands';
+import { FIRST } from './one-list';
+
+export const ON_PHONE: Readonly<Record<string, string>> = {
+  'quiet-enemies': 'Watch the group fight, or join in with the big sword button. Can you see each enemy, and what it does next?',
+  'busy-fight': 'Fight the crowd with three friends, with the big sword button. Do you always see yourself, and which enemy is about to attack?',
+  'pandragon': 'Look at it from all sides: the green spikes grow out of its scales, a mohawk runs from its forehead into them, and it has small tufts on its chest, flanks and tail.',
+  'knightshift': 'Watch how he draws back and swings, how his weapons glow only while they are fast, and how his hair and beard flow. The tabs at the left choose his weapon and stage.',
+  'damage-sources': 'Fight with the big sword button, and tap the camp’s name at the left to switch between the ways under “Damage numbers”. Which one feels most like your hits?',
+  'spots': 'Tap Menus and drag a Mosquito to the notch at the end of your sword. See how it plugs in, and whether the small flames and leaves read well.',
+  'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
+  'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top. Pick the one that you want to go for.',
+  'cave': 'Tap the button over the sign and watch the puzzle come up. Then tap “Solve it for me” and watch it sink, and the cave come up in its place.',
+  'glow-trail': 'Just start walking, and see whether you notice what to do. Then follow the floating glow cap.',
+  'pull-plants': 'Walk to the glowcaps at the lower left and tap the button over them: you take hold and lean back until they plop out. Then try the reeds.',
+  'last-maps': 'Scroll through his list with your finger, and buy the map to the Nightglass Halberd.',
+  'too-hard': 'You have only stone tools. Hit a purple tree and a silver rock: they bounce off, and you read what you need.',
+  'starlit-fruits': 'Plant a dewberry or a heartbeet in the empty garden plot. Then tap a Starlit Fruit in your bar and use it on the plant.',
+  'ghost-gardener': 'Stand beside the garden and watch: your ghost harvests what is ripe, plants it again and puts it all into the chest.',
+  'garden-feel': 'With your sound on, tap Pick over the heartbeets. Then plant seeds, fill your pail at the pond and water them. “Garden sounds” at the left turns them off.',
+  'big-harvest': 'Pick the four heartbeets in front of you, the huge one too. Then tap Menus and Professions, and pick any one more for Farming.',
+  'gathering-levels': 'Tap Menus and Professions, and pick one for Gathering at each level and any one more at 16. Then go chop and mine.',
+  'hold-to-eat': 'Tap the plain Nutshell Pie in your bar and hold the button over your head until its ring is full. Then eat the tasty one: the card says what it takes the place of.',
+  'spirit-salt': 'Walk up to the cooking station and pick three plants. Press + in the row for Spirit salt below them and watch the chances change. Then cook.',
+  'simpler-cooking': 'Cook a dish at the station and look at its chances. Then choose the same plants again and add spices. In the pan, flip it when the ring closes.',
+  'screen-inventory': '',
+};
+
+/** What matters most on a phone, beside what does everywhere (`FIRST`). */
+const FIRST_HERE: readonly string[] = ['spots', 'three-backpacks', 'last-maps', 'screen-inventory'];
+
+export type Kind = 'mobile' | 'desktop';
+const KEEPS = 'wimhollow-list-for';
+const stored = (): string | null => { try { return localStorage.getItem(KEEPS); } catch { return null; } };
+/** What this device shows: what somebody chose on it, or else what fits it. */
+let kind: Kind | null = null;
+export const listFor = (): Kind => { if (!kind) { const was = stored(); kind = was === 'mobile' || was === 'desktop' ? was : hands.touch && Math.min(innerWidth, innerHeight) < 600 ? 'mobile' : 'desktop'; } return kind; };
+export function showFor(next: Kind) { kind = next; try { localStorage.setItem(KEEPS, next); } catch { /* only until the page closes then */ } }
+export const fitsPhone = (f: { readonly id: string }) => f.id in ON_PHONE;
+export const inList = (f: { readonly id: string }) => listFor() === 'desktop' || fitsPhone(f);
+/** Whether it is asked first, and counted in the bar. Everything else is folded. */
+export const isFirst = (f: { readonly id: string }) => FIRST.includes(f.id) || (listFor() === 'mobile' && FIRST_HERE.includes(f.id));
+/** In the order in which it is asked: what matters most first, and otherwise as it was. */
+export const inOrder = <F extends { readonly id: string }>(all: readonly F[]): F[] => [...all.filter(isFirst), ...all.filter(f => !isFirst(f))];

@@ -136,6 +136,12 @@ export function goalFlag({ side, taller }: FlagWay) {
   const glow = [line(Array.from({ length: 18 }, (_, i) => [Math.sin(i * 0.6) * (0.012 + i * 0.0098), Math.cos(i * 0.6) * (0.012 + i * 0.0098)] as const), 0.042, on), soft(turned([[0, top + 0.05], [0.085, top + 0.17], [0.085, top + 0.19], [0, top + 0.36]], 6, 6), LIGHT)];
   return { solid: join(solid), glow: join(glow) };
 }
+/** Light that winds in to the middle of something, flat on the ground: three arms of the old people's spiral, each thin at both ends. About 0.7 tiles wide. */
+export function windings(arms = 3, steps = 16): THREE.BufferGeometry {
+  const to: number[] = [], at = (arm: number, q: number, side: number) => { const a = arm / arms * Math.PI * 2 + q * 1.9, r = 0.7 - q * 0.26 + side * 0.05 * Math.sin(Math.PI * Math.min(1, q * 0.94 + 0.06)); return [Math.sin(a) * r, 0, Math.cos(a) * r]; };
+  for (let arm = 0; arm < arms; arm++) for (let i = 0; i < steps; i++) { const q = i / steps, next = (i + 1) / steps; to.push(...at(arm, q, -1), ...at(arm, q, 1), ...at(arm, next, 1), ...at(arm, q, -1), ...at(arm, next, 1), ...at(arm, next, -1)); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(to, 3));
+}
 const inside = (loop: readonly THREE.Vector2[], p: THREE.Vector2) => loop.reduce((is, a, i) => { const b = loop[(i + 1) % loop.length]!; return a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x) ? !is : is; }, false);
 const ring = (x: number, z: number, r: number, wide: number, y: number, tones: Tones) => bare(soft(new THREE.RingGeometry(r - wide / 2, r + wide / 2, 36).rotateX(-Math.PI / 2).translate(x, y, z), tones));
 const RUNES: readonly (readonly (readonly [number, number])[])[][] = [
@@ -187,9 +193,9 @@ const tablets = new Map<string, ReturnType<typeof carve>>();
 export function keep(says: readonly string[], words: ReturnType<typeof carve>, bits: readonly Shape[]) { tablets.set(says.join(), words); crumbs ??= [...bits]; }
 export const tablet = (says: readonly string[]) => { const key = says.join(), made = tablets.get(key) ?? carve(says); tablets.set(key, made); return made; };
 function carve(SAYS: readonly string[]) {
-  const lean = -0.5, size = 0.125, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
+  const lean = -0.5, size = 0.145, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
   const solid = [hewn([0, 0.47, 0], [wide, 0.64, 0.17], 301, SLAB, [lean, 0, 0], 0.1, MOSS, 0), hewn([0, 0.14, -0.06], [wide * 0.62, 0.36, 0.3], 303, RING, [0, 0, 0], 0.5), stone([-wide * 0.42, 0.06, 0.12], [0.15, 0.1, 0.13], 305), stone([wide * 0.45, 0.05, 0.06], [0.12, 0.08, 0.11], 308)];
-  const glow = SAYS.flatMap((says, i) => letters(says, size).map(({ points, dot }) => { const y = 0.065 - i * 0.215; return line(dot ? [[points[0]![0], points[0]![1] + y + 0.006], [points[1]![0], points[1]![1] + y - 0.006]] : points.map(([x, up]) => [x, up + y] as const), dot ? 0.03 : 0.024, (x, up) => on(x, up)); }));
+  const glow = SAYS.flatMap((says, i) => letters(says, size).map(({ points, dot }) => { const y = 0.065 - i * 0.215; return line(dot ? [[points[0]![0], points[0]![1] + y + 0.006], [points[1]![0], points[1]![1] + y - 0.006]] : points.map(([x, up]) => [x, up + y] as const), dot ? 0.03 : 0.019, (x, up) => on(x, up)); }));
   const sign = [line(Array.from({ length: 22 }, (_, i) => [Math.sin(i * 0.56) * (0.018 + i * 0.0072), Math.cos(i * 0.56) * (0.018 + i * 0.0072)] as const), 0.036, (x, y) => on(x, y)), line(circle(0, 0, 0.225, 20), 0.028, (x, y) => on(x, y), true)];
   for (const s of [-1, 1]) for (const [i, high] of [0.13, 0.09, 0.05].entries()) sign.push(line([[s * (0.33 + i * 0.13), high], [s * (0.33 + i * 0.13), -high]], 0.03, (x, y) => on(x, y)));
   return { solid: join(solid), glow: join(glow), sign: join(sign) };

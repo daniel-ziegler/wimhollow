@@ -6,6 +6,7 @@ import { FREEZE_MS, heldUp } from './freezes';
 import type { Game } from './game';
 import { before } from './laps';
 import { chipName, type Meter, type Picture } from './speed';
+import { openedIn } from './ui/loading';
 import type { View } from './view/view';
 
 const SEND_MS = 60_000;
@@ -46,7 +47,7 @@ export class SpeedWatch {
   private stopped = false;
   private readonly device: SpeedDevice;
 
-  constructor(private readonly view: View, private readonly game: Game, private readonly meter: Meter, private readonly world: string) {
+  constructor(private readonly view: View, private readonly game: Game, private readonly meter: Meter, private readonly world: string, /** What stands there in place of a name, on the team's own pages. */ private readonly nobody?: string) {
     const about = navigator as Navigator & { deviceMemory?: number; userAgentData?: { getHighEntropyValues(what: string[]): Promise<{ model?: string }> } };
     this.device = { chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent, model: '', screen: [screen.width, screen.height], ratio: devicePixelRatio,
       touch: navigator.maxTouchPoints > 0, cores: navigator.hardwareConcurrency ?? null, memory: about.deviceMemory ?? null };
@@ -99,7 +100,7 @@ export class SpeedWatch {
 
   /** Makes a report of what was counted, and starts counting again. */
   private pack() {
-    const name = this.game.me?.name;
+    const name = this.nobody ?? this.game.me?.name;
     if (this.ms < LEAST_MS || !name) return;
     for (const slow of this.worst) {
       const from = this.began.get(slow)!;
@@ -112,7 +113,7 @@ export class SpeedWatch {
       points: [width, height], tall: tenth(this.view.zoomed), places: [...this.places.values()].map(p => [p.x, p.z, tenth(p.ms / 1000), p.pictures, p.stutters]), worst: this.worst,
     };
     this.device.ratio = devicePixelRatio;
-    this.waiting.push(JSON.stringify({ run: this.run, part: this.part++, name, world: this.world, build: __BUILD__, device: this.device, speed } satisfies SpeedReport));
+    this.waiting.push(JSON.stringify({ run: this.run, part: this.part++, name, world: this.world, build: __BUILD__, device: this.device, speed, ...(this.part === 1 && { opened: openedIn() }) } satisfies SpeedReport));
     if (this.waiting.length > MOST_WAITING) this.waiting.shift();
     this.gaps = new Map(); this.codes = new Map(); this.places = new Map(); this.worst = []; this.chips = []; this.ms = this.pictures = 0;
   }

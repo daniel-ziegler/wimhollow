@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { Spot } from '../../rules/spots';
 import type { Thing } from '../../rules/things';
 import { pathOf } from '../../rules/wall-forms';
+import { legible } from '../legible';
+import { inFight } from '../others';
 import { openAt, Opening } from './opening';
 import type { Roofs } from '../../rules/roofs';
 import { STORY, storyOf, TOP_STORY } from '../../rules/flights';
@@ -11,6 +13,9 @@ import { WALL_HOLES } from './ink';
 
 /** How high walls and doors are, and from where on an open door hides something: only its beam and the wall over that do. */
 const BEAM = [DOOR - 0.13, TALL + 0.02] as const;
+/** The gate of a camp, whose beam with the sign hangs over those who fight behind it. Then it opens as a whole, and the foot of its posts stays. high: the middle of the beam. wide: how far it opens around that. near: from how far behind it you fight, in tiles, and beside: so many in front of it still count, because people step back and forth. */
+const GATE = { look: 'gatearch', high: 2.6, wide: 2.2, near: 4.5, beside: 0.4 } as const;
+export const isGate = ({ kind, state }: Thing) => kind === 'landmark' && state.look === GATE.look;
 /** How high the lower part of a roof is, where it would hide someone behind a house. */
 const EAVES = [TALL + 0.1, TALL + 0.5] as const;
 /** Points of a body, in tiles to the right and up from its foot, or from Wim's middle. */
@@ -42,14 +47,19 @@ function covered(walls: readonly Thing[], roofs: Roofs, { x, z }: Spot, low: num
 
 export class ThroughWalls {
   private readonly open = [new Opening(), new Opening()] as const;
+  private readonly gate = new Opening();
   /** walls: those tall enough to hide someone, on your story and over it. ground: how high the land is under you. */
-  frame(walls: readonly Thing[], roofs: Roofs, me: Place | null, wim: Place | null, ground: number, story: number, from: THREE.Vector3, elapsed: number) {
+  frame(walls: readonly Thing[], gates: readonly Thing[], roofs: Roofs, me: Place | null, wim: Place | null, ground: number, story: number, from: THREE.Vector3, elapsed: number) {
     WALL_HOLES.uFrom.value.copy(from);
     ([me, wim] as const).forEach((at, i) => {
       const hidden = at && (walls.length || roofs.size) ? covered(walls, roofs, at, i ? at.y - ground : 0, i ? SPARK : BODY, story, from) : 0, now = this.open[i]!.frame(openAt(-hidden, -BEGINS, -ALL_OPEN), elapsed), hole = WALL_HOLES.uHoles.value[i]!;
       if (at) hole.set(at.x, i ? at.y : at.y + 0.5, at.z, 0);
       hole.w = WIDE[i]! * now;
     });
+    const flat = Math.hypot(from.x, from.z), over = me && legible.you && inFight() ? gates.find(g => Math.hypot(g.x - me.x, g.z - me.z) < GATE.near && ((me.x - g.x) * from.x + (me.z - g.z) * from.z) / flat < GATE.beside) : undefined, hole = WALL_HOLES.uHoles.value[2]!;
+    // A little behind the gate, so that all of it is in front of the middle.
+    if (over) hole.set(over.x - from.x / flat * 0.6, ground + GATE.high - from.y / flat * 0.6, over.z - from.z / flat * 0.6, 0);
+    hole.w = GATE.wide * this.gate.frame(Number(!!over), elapsed);
     WALL_HOLES.uFoot.value = ground;
   }
 }

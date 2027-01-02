@@ -13,10 +13,12 @@ import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
 import { HOME } from '../../home';
+import { inFight } from '../../others';
 import { isShutOff, noHomes } from '../../../rules/features/homeward';
 import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
-import { picked, whereNext } from '../../goals';
+import { alsoNext, picked, trackedGoals, whereNext } from '../../goals';
+import { choose, chosenGoals, SEVERAL, unchoose } from '../../tracking';
 import { campWay, leadsOn } from '../../camp-way';
 import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
@@ -27,6 +29,7 @@ import { MapPicture, pointsOf } from './map-picture';
 import { drawIcon } from './map-icons';
 import { drawItemSign, ITEM_SIGN } from './map-item-sign';
 import { itemInfo } from '../../../rules/items';
+import { circled } from '../../mender';
 import { markedOn, newlyMarked, type Marked } from '../../weapon-maps';
 import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
@@ -140,8 +143,13 @@ export const map: StartScreen = app => {
     looksAt = map; explorable = null;
     gently(explorableOn(land), found => { explorable = found; tellShare(); drawnAt = 0; }, () => game.land.map !== map);
   }
+  /** Only the number changes as people walk, and only as the text of a node that is there, because anything put in makes the browser style the whole side of the screen again. */
+  const explored = document.createElement('b'), percent = document.createTextNode(''); explored.append(percent);
   function tellShare() {
-    share.innerHTML = explorable ? `Explored <b>${shareOf(explorable, exploredOf(game))}</b>` : '';
+    if (!explorable) { share.replaceChildren(); return; }
+    const now = shareOf(explorable, exploredOf(game));
+    if (percent.data !== now) percent.data = now;
+    if (!explored.isConnected) share.replaceChildren('Explored ', explored);
   }
   const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -190,7 +198,7 @@ export const map: StartScreen = app => {
     home: ({ x, y, w, h }) => { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), wide = Math.min(w, 61 * rem, innerHeight * 1.45 - 15 * rem), high = Math.min(h, 45 * rem); return { x: x + (w - wide) / 2, y: y + (h - high) / 2, w: wide, h: high }; },
   });
   // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
-  box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const { go: to, track } = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset ?? {}; if (big && track) { if (SEVERAL && chosenGoals().includes(track)) unchoose(track); else choose(track); drawnAt = 0; return; } if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
   HOME.map = grow;
   grow(false);
 
@@ -272,6 +280,7 @@ export const map: StartScreen = app => {
       if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.line ? `<p>${place.line}</p>` : ''}</div>`);
       if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
       if (spot.dataset.go !== place.go) { if (place.go) spot.dataset.go = place.go; else delete spot.dataset.go; }
+      if (spot.dataset.track !== place.track) { if (place.track) spot.dataset.track = place.track; else delete spot.dataset.track; }
       if (spot.style.transform !== at) spot.style.transform = at;
       if (spot.style.width !== `${wide}px`) spot.style.width = spot.style.height = `${wide}px`;
     });
@@ -296,7 +305,7 @@ export const map: StartScreen = app => {
   /** What the big map shows, from the side of the camera: at first all that you have seen, and zoomed out all of the land. */
   function whole(me: Spot, wide: number, high: number) {
     // Also where your weapon maps lead, mostly to land that you haven't seen. Otherwise a map that you have just bought doesn't seem to show anything.
-    const seen = reachOf([me, ...markedOn(game).filter(m => m.step === 'own')], reachSeen()), room = SQUARE * 2.4;
+    const seen = reachOf([me, ...markedOn(game).filter(m => m.step === 'own'), ...[circled(game) ?? []].flat()], reachSeen()), room = SQUARE * 2.4;
     // Room for the clouds above what you have seen of the start, so that people see that there may be something up there.
     // Whoever has only just begun, far below them, still sees their own land large.
     let { top } = seen;
@@ -385,6 +394,8 @@ export const map: StartScreen = app => {
     const less = !big ? 1 : WHOLE ? Math.min(1, (wide < 500 ? 0.62 : 0.8) * Math.sqrt(bigZoom)) : Math.max(0.62, Math.min(1, Math.sqrt(bigZoom)));
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
+      // Weapon maps stay on the big map for good, and on the small one only while you follow them. The puzzle itself still shows there.
+      if (!big && place.shows && !place.wanted) continue;
       const p = inside(spot(place), place.boss ? 14 : place.shows && big ? 24 : 11);
       if (p.out && place.small) continue;
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
@@ -393,8 +404,8 @@ export const map: StartScreen = app => {
       const lies = () => shown.find(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42));
       let over = lies();
       // Where a map leads always shows, because people paid for it. It moves aside instead.
-      if (over && place.shows) { const away = Math.hypot(p.x - over.x, p.y - over.y), by = (over.wide + wide) * 0.43 / (away || 1); p.x = over.x + (away ? p.x - over.x : 1) * by; p.y = over.y + (p.y - over.y) * by; over = lies(); }
-      if (over && !place.shows) continue;
+      if (over && (place.shows || place.over)) { const away = Math.hypot(p.x - over.x, p.y - over.y), by = (over.wide + wide) * 0.43 / (away || 1); p.x = over.x + (away ? p.x - over.x : 1) * by; p.y = over.y + (p.y - over.y) * by; over = lies(); }
+      if (over && !place.shows && !place.over) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
     // The way from you to the place that was asked for.
@@ -407,22 +418,29 @@ export const map: StartScreen = app => {
     }
     // The first ones last, so that they lie on top.
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => (place.shows ? drawItemSign(pen, place.shows.item, place.shows.how) : drawIcon(pen, place.icon, place.faded)));
-    /** Whether one of your weapon maps leads to this place of the picture. Its goal then only shines around the weapon and covers neither it nor its name. */
-    const paid = (p: { x: number; y: number }) => shown.some(o => o.place.shows?.how === 'waits' && Math.hypot(o.x - p.x, o.y - p.y) < 22);
+    /** Whether one of your weapon maps leads to this place of the picture, or the mushroom cook is there. Its goal then only shines around that and covers neither it nor its name. */
+    const paid = (p: { x: number; y: number }) => shown.some(o => (o.place.shows?.how === 'waits' || o.place.over) && Math.hypot(o.x - p.x, o.y - p.y) < 22);
     // Also where nobody has been yet, because it is where you are sent.
     const wim = companionOf(game), found = leadsOn(game.position), next: ReturnType<typeof whereNext> = found ? { ...found, wide: 1, deep: 1, tall: 1, count: 0, sign: undefined } : whereNext(game);
     // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
     // The goal that you clicked is the one to show, and Wim's only while it is the same.
-    const own = picked() !== null && next !== null, isWims = own && wim.leadsTo !== null && Math.hypot(wim.leadsTo.x - next.x, wim.leadsTo.z - next.z) < 3;
+    const follows = trackedGoals(game), own = picked() !== null && next !== null, isWims = own && wim.leadsTo !== null && Math.hypot(wim.leadsTo.x - next.x, wim.leadsTo.z - next.z) < 3;
     if (next && (own ? !isWims : !(wim.here && wim.leading && (!wim.free || wim.toMarket)))) {
-      const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings, color = follows[0]?.color ?? NEXT.blue;
       sign(p, big ? 1.15 : 1, 0, () => {
-        pen.beginPath(); pen.arc(0, 0, (next.sign ? 8 : 5) + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
+        pen.beginPath(); pen.arc(0, 0, (next.sign ? 8 : 5) + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = color; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
         if (next.sign) { drawIcon(pen, next.sign.icon); return; }
-        pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = NEXT.blue; pen.fill();
+        pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = color; pen.fill();
         pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
       });
       if (!paid(p)) shown.push({ place: { ...next, icon: 'shrine', name: found ? 'The open gate' : next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+    }
+    // The others that you follow, smaller and still, each in its color. A weapon has its own sign there.
+    for (const { name: called, color, ...to } of alsoNext(game)) {
+      const p = inside(spot(to), 9);
+      if (paid(p)) continue;
+      sign(p, big ? 1.05 : 0.85, 0, () => { pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = color; pen.fill(); pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill(); });
+      shown.push({ place: { ...to, icon: 'shrine', name: called }, x: p.x, y: p.y, wide: 18 * small });
     }
     const goal = wim.here && (picked() === null || isWims) ? wim.leadsTo : null;
     if (goal) {
@@ -430,11 +448,23 @@ export const map: StartScreen = app => {
       sign(p, big ? 1.5 : 1, 0, () => sparkle(now));
       if (!paid(p)) shown.push({ place: { ...goal, icon: 'shrine', name: 'Wim is leading you here' }, x: p.x, y: p.y, wide: 30 * small });
     }
+    // Somebody drew around this place with a pen: two turns that don't quite meet.
+    const around = big ? circled(game) : null;
+    if (around) sign(spot(around), 1, 0, () => {
+      for (const [color, width] of [[CREAM, 7], ['#b0473f', 3.4]] as const) {
+        pen.beginPath();
+        for (let i = 0; i <= 44; i++) { const a = i / 44 * 11.6 - 2.2, r = 23 + i * 0.09 + 1.4 * Math.sin(a * 1.7); pen.lineTo(Math.cos(a) * r * 1.12, Math.sin(a) * r * 0.92); }
+        pen.strokeStyle = color; pen.lineWidth = width; pen.lineCap = pen.lineJoin = 'round'; pen.stroke(); pen.lineCap = 'butt'; pen.lineJoin = 'miter';
+      }
+    });
     // Once more, over the light of a goal at the same place.
     for (const { place, wide: size, x, y } of shown) {
+      if (place.over) sign({ x, y }, size / 24 / small, 0, () => drawIcon(pen, place.icon));
       if (place.shows?.how !== 'waits') continue;
       const points = big ? isPointed(place) : undefined, ring = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
       if (points) sign({ x, y }, 1, 0, () => { pen.beginPath(); pen.arc(0, 0, 18 + ring * 16, 0, 7); pen.globalAlpha = (1 - ring) * fades; pen.strokeStyle = '#ffc93d'; pen.lineWidth = 4; pen.stroke(); pen.globalAlpha = 1; });
+      const follow = follows.find(goal => goal.name === place.track);
+      if (follow) sign({ x, y }, size / 24 / small, 0, () => { pen.beginPath(); pen.arc(0, 0, 14.5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 5; pen.stroke(); pen.strokeStyle = follow.color; pen.lineWidth = 2.8; pen.stroke(); });
       sign({ x, y }, size / 24 / small * (points ? 1 + 0.35 * fades : 1), 0, () => drawItemSign(pen, place.shows!.item, 'waits'));
       if (points) sign({ x, y }, 1, 0, () => {
         const called = points.all.map(id => itemInfo(id).name).join(' and ');
@@ -512,12 +542,15 @@ export const map: StartScreen = app => {
     const me = game.me;
     if (!me) return;
     let from: { x: number; y: number } | null = null;
-    for (const person of game.people.values()) {
+    const placed: { x: number; y: number; name: HTMLElement; says: string; more: number }[] = [], fights = inFight(), away = (p: Person) => Math.hypot(p.shown.x - me.shown.x, p.shown.z - me.shown.z);
+    // The nearest first, because one arrow stands for all who would lie on it. Whoever has it keeps it until another is clearly nearer, so that the name doesn't flicker.
+    for (const person of [...game.people.values()].map(person => ({ person, far: away(person) - (arrows.get(person.id)?.hidden === false ? 3 : 0) })).sort((a, b) => a.far - b.far).map(one => one.person)) {
       if (person === me) continue;
-      const far = Math.hypot(person.shown.x - me.shown.x, person.shown.z - me.shown.z);
+      const far = away(person);
       let arrow = arrows.get(person.id);
       const near = far < CLOSE.far + (arrow && !arrow.hidden ? CLOSE.more : 0), to = near ? app.onScreen({ x: person.shown.x, y: 0.6, z: person.shown.z }) : null;
-      if (!to || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
+      // Not in a fight: everyone is close then, and on a phone their names lay over it.
+      if (!to || fights || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
       if (!arrow) {
         arrow = document.createElement('div');
         arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg><b></b>';
@@ -529,10 +562,14 @@ export const map: StartScreen = app => {
       from ??= app.onScreen({ x: me.shown.x, y: 0.6, z: me.shown.z });
       // Around an oval, which keeps clear of what lies in the corners, and of the bar.
       const x = to.x - from.x, y = to.y - from.y, middle = { x: innerWidth / 2, y: (innerHeight - 60) / 2 }, wide = middle.x - 52, high = middle.y - 58, share = 1 / Math.hypot(x / wide, y / high);
+      const at = { x: middle.x + x * share, y: middle.y + y * share }, other = placed.find(o => Math.abs(o.x - at.x) < 58 && Math.abs(o.y - at.y) < 40);
+      if (other) { other.more++; arrow.hidden = true; continue; }
+      placed.push({ ...at, name: arrow.querySelector('b')!, says: person.name, more: 0 });
       arrow.hidden = false;
-      arrow.style.transform = `translate(${(middle.x + x * share).toFixed(1)}px, ${(middle.y + y * share).toFixed(1)}px) translate(-50%, -50%)`;
+      arrow.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
       (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(x, -y).toFixed(3)}rad)`;
     }
+    for (const { name, says, more } of placed) { const text = more ? `${says} +${more}` : says; if (name.textContent !== text) name.textContent = text; }
     for (const [id, arrow] of arrows) if (!game.people.has(id)) { arrow.remove(); arrows.delete(id); }
   }
 
@@ -548,7 +585,7 @@ export const map: StartScreen = app => {
       picture?.reveal(m.seen);
     },
     key(code) {
-      if (['Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract'].includes(code)) { zoomBy(code === 'Equal' || code === 'NumpadAdd' ? STEP : 1 / STEP); return true; }
+      if (big && ['Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract'].includes(code)) { zoomBy(code === 'Equal' || code === 'NumpadAdd' ? STEP : 1 / STEP); return true; }
       if (!isFor(code, 'map') && !(code === 'Escape' && big)) return false;
       grow(!big);
       return true;

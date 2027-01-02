@@ -10,6 +10,8 @@
 #wares h2 { margin: 0; text-align: center; font: 600 1.6rem/1.1 Fredoka, sans-serif; color: #fbf3dc; }
 #wares .sub { margin: .1rem 0 .8rem; text-align: center; color: #8fd8c4; }
 #wares .all { display: grid; gap: .8rem; }
+/* Made wider, it shows more of them beside each other. */
+#wares.sized .all { grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr)); }
 #wares article { display: grid; grid-template-columns: 6.6rem 1fr; gap: .5rem 1rem; align-items: center; padding: .8rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #fbf3dc; }
 #wares .art { position: relative; width: 6.6rem; height: 6.6rem; box-sizing: border-box; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 1.3rem 1.3rem 2.2rem 2.2rem; background: #2f7f83; box-shadow: inset 0 .7rem 0 #59b3a4, inset 0 .85rem 0 var(--ink); }
 #wares .art img { width: 5rem; height: 5rem; margin-top: .5rem; object-fit: contain; }
@@ -49,6 +51,16 @@
 #wares .tabs button { min-height: 2.75rem; padding: 0 1.1rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #2f7f83; color: #fbf3dc; font: 600 1.1rem/1 Fredoka, sans-serif; cursor: pointer; }
 #wares .tabs button[aria-pressed=true] { background: #f5e9d2; color: var(--ink); }
 #wares .tabs b { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; margin-left: .4rem; border-radius: 1rem; background: #ffdf86; color: var(--ink); font-size: .95rem; }
+/* They stay at the top, because the list of wares is long. */
+#wares .tabs { position: sticky; top: -.9rem; z-index: 2; margin: 0 -1rem .3rem; padding: .5rem 0; background: var(--l-full, #1f5768); }
+@media (max-width: 400px) { #wares .tabs { gap: .35rem; } #wares .tabs button { padding: 0 .8rem; font-size: 1rem; } }
+/* His name stands beside them on a phone on its side, so that what something costs shows without scrolling. */
+@media (max-height: 559px) and (min-width: 640px) { #wares .in > h2 { float: left; margin: .6rem 0 0 .6rem; } #wares .tabs { margin: 0 0 .5rem; } #wares .tabs button { min-height: 2.5rem; } }
+/* A little tighter there too, so that the button to trade shows whole. */
+@media (max-height: 559px) and (min-width: 640px) {
+  #wares article { gap: .3rem .8rem; padding: .45rem .7rem .6rem; align-content: space-between; } #wares article p { margin: 0; font-size: .84rem; line-height: 1.2; } #wares h3 { font-size: 1.12rem; }
+  #wares .pay { padding-top: .35rem; } #wares .pay button { min-height: 2.5rem; }
+}
 #wares .gift { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem .5rem; margin: 0 0 .7rem; text-align: center; color: #8fd8c4; }
 #wares .gift strong { flex-basis: 100%; color: #fbf3dc; font: 600 1.05rem/1.25 Fredoka, sans-serif; }
 #wares .gift i { display: flex; gap: .25rem; }
@@ -101,3 +113,6 @@
 #wares .pack.small { opacity: .55; }
 /* As large next to each other as they are. */
 #wares .pack:nth-child(1) .art img { width: 62%; height: 62%; } #wares .pack:nth-child(2) .art img { width: 76%; height: 76%; } #wares .pack:nth-child(3) .art img { width: 92%; height: 92%; margin-top: .2rem; }
+
+/* The Spirit Mount fills its picture. */
+#wares .mount .art { overflow: hidden; } #wares .mount .art img { width: 100%; height: 100%; margin: 0; object-fit: cover; }

@@ -1,6 +1,7 @@
 // The fence puzzles beside the road, and the chest that the last one opens.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Fencing } from '../src/client/fencing';
 import { STEP_MS } from '../src/rules/config';
 import { allFences, fenceText, GARDENS, isFence, isFinished, nextCorners, raids, reachOf, GLEN, toLand, type Garden } from '../src/rules/features/puzzle-board';
 import { bramblesOn, toGrove } from '../src/rules/features/grove';
@@ -124,6 +125,14 @@ describe('playing them together', () => {
     expect(ben.last('learned')).toBeUndefined();
     ada.draw(bad); // the same again still shows why
     expect(ben.heard.filter(m => m.t === 'news' && JSON.stringify(m.news).includes('raid')).length).toBe(2);
+  });
+  it('goes on when a friend draws the fence while the hand still shows how', () => {
+    for (const garden of GARDENS) {
+      const fencing = new Fencing(garden), fence = [...allFences(garden.board)].find(f => f.length > 3)!; fencing.open = true;
+      const shows = () => { fencing.show(1000, fence[1]); fencing.show(3500, fence[1]); expect(fencing.shown!.share).toBeGreaterThan(0); expect(fencing.flag).not.toBeNull(); };
+      shows(); fencing.watch(fence.slice(0, 4), 2); expect(fencing.flag).not.toBeNull();
+      fencing.forget(); shows(); fencing.sync({ fence: fenceText(fence.slice(0, 4)) }); expect(fencing.flag).not.toBeNull();
+    }
   });
   it('opens the chest and teaches everyone the recipe once, for good', () => {
     const ada = join('Ada'), ben = join('Ben');

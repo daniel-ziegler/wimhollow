@@ -7,6 +7,7 @@ import { clamp, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
 import { Model, tube } from '../model';
+import { yours } from '../mountain/ground';
 import { ball, Beast, faceOn, hump, join, lathe, O, onFace, past, TAU, type Mood } from './beast';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
@@ -140,6 +141,6 @@ export class MenderFigure extends Beast {
     this.bud.scale.setScalar(swells); this.petals.scale.set(1 + 1.5 * this.open, 1 - 0.25 * this.open, 1 + 1.5 * this.open);
     for (const m of LOOKS) this.faces[m].visible = m === mood;
     this.light(whiteAt(imp, now), 0);
-    if (!this.group.visible) { TIPS.delete(imp.id); TWIRLS.delete(imp.id); } else { this.group.updateMatrixWorld(); this.bud.getWorldPosition(TIP); TIPS.set(imp.id, { x: TIP.x, y: TIP.y, z: TIP.z }); }
+    if (!this.group.visible) { TIPS.delete(imp.id); TWIRLS.delete(imp.id); } else { this.group.updateMatrixWorld(); this.bud.getWorldPosition(TIP); TIPS.set(imp.id, { x: TIP.x, y: TIP.y - yours.lift, z: TIP.z }); }
   }
 }

@@ -143,16 +143,27 @@ function whyNot({ land: { map } }: Adventure, x: number, z: number): string {
   return !map.wild || map.wild.shore(x, z) >= 0 || (on && Math.abs(on.off) < 20) ? 'A canoe goes on the river.' : 'This isn’t the right water for a canoe. Wim knows the way to the big river.';
 }
 
+/** Whoever didn't get to the end stands where they got in, with the canoe. Along the way some banks are too small to walk away from, and no canoe goes into the water there. */
+function backAshore(adventure: Adventure, player: Player, canoe: Thing, { x, z }: Spot) {
+  adventure.remove(canoe); adventure.give(player, { canoe: 1 }); intoBarNow(adventure, player, 'canoe');
+  adventure.moveTo(player, x, z);
+}
+
 export const canoe: Feature = {
   gear: true,
   open(adventure) { for (const thing of adventure.thingsOf('canoe')) if (thing.state.ridden) adventure.change(thing, { ridden: false }); },
-  joined(adventure, player) { tell(adventure, player); },
+  joined(adventure, player) {
+    // The world stopped in the middle of their ride, and they weren't taken off the river.
+    const key = adventure.key(player), left = adventure.thingsOf('canoe').find(t => t.state.afloat && t.state.rider === key);
+    if (left && !ridesIn(adventure).has(player)) backAshore(adventure, player, left, { x: Number(left.state.fromX), z: Number(left.state.fromZ) });
+    tell(adventure, player);
+  },
   left(adventure, player) {
     const ride = ridesIn(adventure).get(player);
     if (!ride) return;
     // In the middle of the river nobody could reach it from the shore, so they have it with them when they are back.
     ridesIn(adventure).delete(player);
-    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 }); intoBarNow(adventure, player, 'canoe');
+    backAshore(adventure, player, ride.canoe, ride);
     tell(adventure);
   },
   step(adventure) {
@@ -184,7 +195,7 @@ export const canoe: Feature = {
       if (!lane) return;
       const { at, off } = onLane(lane, thing.x, thing.z), riders = [...ridesIn(adventure).values()], berth = berthFor(adventure, riders), from = round(at);
       ridesIn(adventure).set(player, { canoe: thing, from, off: round(off), x: round(player.x), z: round(player.z), berth: berth ?? 0, fast: speedFor(adventure, riders, berth ?? 0, from), full: berth === null, began: adventure.now });
-      adventure.change(thing, { ridden: true });
+      adventure.change(thing, { ridden: true, rider: adventure.key(player), fromX: round(player.x), fromZ: round(player.z) });
       tell(adventure);
     },
   },

@@ -6,11 +6,12 @@ import { westBy } from '../moved';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { isMarketDue, isTraderOpen } from './meet-trader';
 
 /** go: they have the piece, and Wim leads them to the market. seen: they have been there. */
 export type MarketStage = 'go' | 'seen';
 /** now: it has just come to that, and they weren't told before. */
-export type MarketNews = { stage: MarketStage | null; now?: true; /** Wim still has to show them how it was there (client/memory.ts). */ remembers?: true };
+export type MarketNews = { stage: MarketStage | null; now?: true; /** Wim still has to show them how it was there (client/memory.ts). */ remembers?: true; /** The story isn't there yet for them (`isMarketDue`), so neither Wim nor the goals speak of it, and Ondalo keeps its gift. */ early?: true; /** Ondalo doesn't talk to them yet (`isTraderOpen`). */ shut?: true };
 
 /** From how far away people can take the gift and use the door, in tiles, with some room for a message that comes late. */
 const NEAR = 8, REACH = 4;
@@ -19,12 +20,21 @@ export const marketStage = (adventure: Adventure, player: Player): MarketStage |
 const memoryOf = (adventure: Adventure, player: Player) => `memory:${adventure.key(player)}`;
 /** They have seen Wim's memory of the market, or are past it. */
 export const hasRemembered = (adventure: Adventure, player: Player) => adventure.remember(memoryOf(adventure, player), true);
+export const sawMemory = (adventure: Adventure, player: Player) => adventure.recall(memoryOf(adventure, player)) === true;
 /** Only on the land with the round temple, which Wim waits in front of. */
-const newsOf = (adventure: Adventure, player: Player, stage: MarketStage | null): MarketNews => ({ stage, ...(stage === 'seen' && adventure.land.map.market === 'large' && adventure.recall(memoryOf(adventure, player)) !== true && { remembers: true }) });
+const newsOf = (adventure: Adventure, player: Player, stage: MarketStage | null): MarketNews => (!isMarketDue(adventure, player) ? { stage, early: true } : { stage, ...(stage === 'seen' && adventure.land.map.market === 'large' && !sawMemory(adventure, player) && { remembers: true }) });
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+/** What each of them was told last of how far the story is for them. */
+const heard = new WeakMap<Player, string>();
+const howFar = (adventure: Adventure, player: Player) => `${isMarketDue(adventure, player)} ${isTraderOpen(adventure, player)}`;
+function tell(adventure: Adventure, player: Player, now = false) {
+  const news = newsOf(adventure, player, marketStage(adventure, player));
+  heard.set(player, howFar(adventure, player));
+  adventure.news('market', { ...news, ...(!isTraderOpen(adventure, player) && { shut: true as const }), ...(now && { now: true as const }) } satisfies MarketNews, player);
+}
 function moves(adventure: Adventure, player: Player, stage: MarketStage) {
   adventure.remember(noteOf(adventure, player), stage);
-  adventure.news('market', { ...newsOf(adventure, player, stage), now: true } satisfies MarketNews, player);
+  tell(adventure, player, true);
 }
 
 /** What Ondalo gives after the first talk with it. */
@@ -46,8 +56,9 @@ export const market: Feature = {
     const { x, z } = doorSpot(westBy(land.map));
     adventure.add('moon_door', x, z);
   },
-  joined(adventure, player) { adventure.news('market', newsOf(adventure, player, marketStage(adventure, player)), player); },
+  joined(adventure, player) { tell(adventure, player); },
   step(adventure) {
+    for (const player of adventure.players.values()) if (heard.get(player) !== howFar(adventure, player)) tell(adventure, player);
     if (!adventure.land.map.market) return;
     const arrived = fromMarket(ARRIVES.r, ARRIVES.u, westBy(adventure.land.map));
     for (const player of adventure.players.values()) {
@@ -63,7 +74,7 @@ export const market: Feature = {
       if (marketStage(adventure, player) === 'seen') hasRemembered(adventure, player);
     } else if (gift === true) {
       const [trader] = adventure.thingsOf('trader');
-      if (trader && far(trader, player) < NEAR) giveMoonPiece(adventure, player);
+      if (trader && far(trader, player) < NEAR && isTraderOpen(adventure, player)) giveMoonPiece(adventure, player);
     } else if (place === true) {
       const [door] = adventure.thingsOf('moon_door');
       if (door && door.state.open !== true && far(door, player) < REACH && adventure.take(player, { moon_piece: 1 })) adventure.change(door, { open: true });

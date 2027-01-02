@@ -6,6 +6,9 @@
 /* While you walk along a trail that lies behind it (steps in goals.ts). The mouse brings it back. */
 #tracks #goals { transition: opacity .25s; }
 #tracks #goals.clear:not(:hover, :focus-within) { opacity: .14; }
+/* After a tap a phone goes on as if the finger still pointed there. */
+.by-touch #tracks #goals.clear:not(:focus-within) { opacity: .14; }
+.by-touch #tracks #goals.clear * { pointer-events: none; }
 /* The whole heading folds it. */
 #tracks #goals h2 button { flex: 1; display: flex; align-items: center; gap: calc(8 * var(--p)); }
 #tracks #goals.folded { width: auto; }
@@ -29,6 +32,10 @@
 #tracks #goals li.done i { background: #dcec8c; border-color: #dcec8c; }
 #tracks #goals li.done span { color: #dcec8c; }
 #tracks #goals li em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* What is still missing, as pictures with a number. Each opens its card. */
+#tracks #goals .still { display: flex; flex-wrap: wrap; gap: calc(3 * var(--p)) calc(11 * var(--p)); margin-top: calc(4 * var(--p)); font: 600 calc(16.5 * var(--p))/1 Fredoka, sans-serif; color: #ffb48e; }
+#tracks #goals .still a { display: flex; align-items: center; gap: calc(3 * var(--p)); text-decoration: none; }
+#tracks #goals .still img { width: calc(24 * var(--p)); height: calc(24 * var(--p)); }
 /* A goal that is reached: its tick jumps in with a ring around it, a line goes through the words, and it fades to green until it goes. */
 #tracks #goals li.done i { animation: goal-done .8s cubic-bezier(.2, 1.6, .4, 1), goal-ring .9s ease-out; }
 #tracks #goals li u { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 56% / 0 max(1.5px, 2 * var(--p)) no-repeat; }
@@ -36,13 +43,36 @@
 #tracks #goals li { position: relative; isolation: isolate; }
 #tracks #goals li::before { content: ""; position: absolute; z-index: -1; inset: calc(-3 * var(--p)) calc(-7 * var(--p)); border-radius: calc(9 * var(--p)); background: transparent; transition: background-color .8s; }
 #tracks #goals li.done::before { background-color: rgb(220 236 140 / .2); transition-duration: .2s; }
-/* The one that both maps show, with a mark like theirs in its circle. A click on another one puts that on top. */
+/* The one that both maps show, with a mark like theirs in its circle. A click on another one puts that on top, and one on this deselects it. Its pin has the color of the mark on the maps. */
 #tracks #goals li.leads::before { background-color: rgb(251 243 220 / .17); box-shadow: inset 0 0 0 max(1px, 1.5 * var(--p)) rgb(251 243 220 / .34); }
 #tracks #goals li.leads i { border-color: #fff; background: radial-gradient(#7fd4ff 0 48%, transparent 52%); }
 #tracks #goals li.can { cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 #tracks #goals li.can::after { content: ""; position: absolute; z-index: -1; inset: calc(-4.5 * var(--p)) calc(-7 * var(--p)); }
 #tracks #goals li.can:is(:hover, :focus-visible)::before { background-color: rgb(251 243 220 / .12); transition-duration: .15s; }
 #tracks #goals li.can:is(:hover, :focus-visible) i { border-color: #fff; }
+#tracks #goals li s { display: none; flex: none; width: calc(15 * var(--p)); height: calc(15 * var(--p)); margin-top: calc(2 * var(--p)); opacity: .75; }
+#tracks #goals li.leads s { display: block; }
+#tracks #goals li.leads:is(:hover, :focus-visible) s { opacity: 1; }
+#tracks #goals li s svg { display: block; width: 100%; height: 100%; fill: #7fd4ff; }
+#tracks #goals li s circle { fill: #1d1830; }
+/* Dismisses a goal for good. The room around it is for fingers. */
+#tracks #goals li .dismiss { position: relative; flex: none; width: calc(18 * var(--p)); height: calc(18 * var(--p)); margin-top: calc(.5 * var(--p)); border-radius: 50%; color: inherit; opacity: .8; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+#tracks #goals li .dismiss::after { content: ""; position: absolute; inset: calc(-5 * var(--p)) calc(-7 * var(--p)) calc(-5 * var(--p)) calc(-5 * var(--p)); }
+#tracks #goals li .dismiss svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; }
+#tracks #goals li .dismiss:is(:hover, :focus-visible) { opacity: 1; background: rgb(251 243 220 / .25); }
+#tracks #goals .undo { margin-top: calc(8 * var(--p)); font-size: calc(14.5 * var(--p)); line-height: 1.2; opacity: .9; }
+#tracks #goals .undo[hidden] { display: none; }
+#tracks #goals .undo button { padding: .25em .4em; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; pointer-events: auto; }
+#tracks #goals .undo button:is(:hover, :focus-visible) { color: #fff; }
+/* The story: a star in place of the circle, and gold. */
+#tracks #goals li.story:not(.done) { color: #ffd45e; }
+#tracks #goals li.story:not(.done)::before { background-color: rgb(255 201 61 / .13); box-shadow: inset 0 0 0 max(1px, 1.5 * var(--p)) rgb(255 201 61 / .38); }
+#tracks #goals li.story.leads:not(.done)::before { background-color: rgb(255 201 61 / .2); box-shadow: inset 0 0 0 max(1px, 1.5 * var(--p)) rgb(255 201 61 / .7); }
+#tracks #goals li.story.can:not(.done):is(:hover, :focus-visible)::before { background-color: rgb(255 201 61 / .28); }
+#tracks #goals li.story:not(.done) i { width: calc(20 * var(--p)); height: calc(20 * var(--p)); margin: calc(-1 * var(--p)) calc(-2 * var(--p)) 0; border: 0; background: none; }
+#tracks #goals li.story:not(.done) i svg { fill: #ffd45e; stroke: none; }
+#tracks #goals .none { margin-top: calc(9 * var(--p)); font-size: calc(14.5 * var(--p)); line-height: 1.2; color: #bfe9ff; }
+#tracks #goals .none[hidden] { display: none; }
 /* One that has just come, in Wim's blue. */
 #tracks #goals li.new::before { background-color: rgb(127 212 255 / .26); transition-duration: .2s; animation: goal-lit 1.2s ease-in-out 2; }
 #tracks #goals li.new i { border-color: #a9e3ff; }
@@ -66,6 +96,16 @@
   #tracks #goals li > span { display: block; }
   #tracks #goals li i { display: grid; width: .75rem; height: .75rem; margin-top: .05rem; }
   #tracks #goals li b { font-size: .72rem; }
+  #tracks #goals li s { width: .7rem; height: .7rem; margin-top: .05rem; }
+  #tracks #goals li .dismiss { width: .95rem; height: .95rem; margin: -.05rem -.1rem 0 0; }
+  #tracks #goals li .dismiss::after { inset: -.35rem -.5rem -.45rem -.45rem; }
+  #tracks #goals li.story:not(.done) i { width: .95rem; height: .95rem; margin: -.05rem -.1rem 0; }
+  #tracks #goals .undo { margin-top: .35rem; font-size: .68rem; }
+  #tracks #goals .none { margin-top: .35rem; font-size: .66rem; line-height: 1.15; }
+  /* It begins below the circle, so that four of them fit in one row. */
+  #tracks #goals .still { gap: .15rem .36rem; margin: .2rem 0 0 -1.3rem; font-size: .74rem; }
+  #tracks #goals .still a { gap: .1rem; }
+  #tracks #goals .still img { width: 1.1rem; height: 1.1rem; }
 }
 /* With three recipes below it there is no room for the names of what they need, above the buttons at the right. */
 @media (min-width: 741px) and (min-height: 501px) and (max-height: 960px) {
@@ -77,6 +117,24 @@
 /* A low phone has the round buttons for fingers right there, so the goals stand beside them. */
 @media (max-width: 660px) and (max-height: 700px) { :where(.by-touch) { #hud:has(#hearts) #tracks { right: 5.8rem; } } }
 @media (max-height: 500px) { :where(.by-touch) { #hud:has(#hearts) #tracks { right: 7rem; } } }
+/* Held sideways, all of them together scroll inside the box, above the round buttons. */
+@media (max-height: 500px) { #tracks #goals.whole ul { max-height: min(4.9rem, 100dvh - 17.2rem); margin: 0 -.35rem; padding: .1rem .35rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; } }
+/* In a fight there (goals.ts), so that the list doesn't cover it. */
+#tracks #goals.fights:not(.whole) .rest { display: none; }
+/* So they do on a small upright phone, and on any while the inventory is open. */
+@media (max-width: 660px) and (min-height: 501px) { #hud.unfolds #tracks #goals.whole ul { max-height: 5.2rem; margin: 0 -.35rem; padding: .1rem .35rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; } }
+@media (max-width: 660px) and (min-height: 501px) and (max-height: 700px) { :where(.by-touch) #tracks #goals.whole ul { max-height: 5.2rem; margin: 0 -.35rem; padding: .1rem .35rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; } }
 /* What a goal names opens there: its recipe, its page or its card. The room around it is for fingers and moves nothing. */
 #tracks #goals li a { margin: 0 -.15rem; padding: .25rem .15rem; text-decoration: underline; text-decoration-thickness: max(1.5px, 2 * var(--p)); text-underline-offset: .18em; text-decoration-color: rgb(251 243 220 / .6); cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 #tracks #goals li a:is(:hover, :focus-visible) { color: var(--button-top); text-decoration-color: currentColor; }
+/* Several goals at once, on trial (client/tracking.ts). Each that you follow has the color that it has on both maps. */
+#tracks #goals li.leads[style*="--mark"] i { background: radial-gradient(var(--mark) 0 48%, transparent 52%); }
+#tracks #goals.several li i { border-radius: calc(5 * var(--p)); }
+#tracks #goals.several li.leads i { border-color: var(--mark); background: var(--mark); box-shadow: inset 0 0 0 calc(2.5 * var(--p)) #1d1830; }
+/* The map that a goal is about, as Burlwick sells it. */
+#tracks #goals li .map-paper { float: right; margin: calc(-2 * var(--p)) calc(-3 * var(--p)) 0 calc(6 * var(--p)); font-size: calc(36 * var(--p)); }
+#tracks #goals li.unpinned { display: none; }
+#tracks #goals .rest { width: 100%; margin-top: calc(8 * var(--p)); padding: calc(5 * var(--p)) 0 0; border-top: 1.5px solid rgb(251 243 220 / .2); color: rgb(251 243 220 / .8); font: 600 max(.7rem, calc(14.5 * var(--p))) / 1.2 Fredoka, sans-serif; text-align: left; cursor: pointer; pointer-events: auto; }
+#tracks #goals .rest:is(:hover, :focus-visible) { color: #fff; }
+#tracks #goals .full { margin: calc(8 * var(--p)) 0 0; color: var(--gold2); font-size: max(.7rem, calc(14.5 * var(--p))); line-height: 1.2; }
+#tracks #goals :is(.rest, .full)[hidden] { display: none; }

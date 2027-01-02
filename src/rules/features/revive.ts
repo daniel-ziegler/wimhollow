@@ -9,6 +9,7 @@ import { revivedOn } from '../waterfall';
 import { stoneFor } from '../waystones';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { passedBy } from './waystones-passed';
 import { GARDENS } from './puzzle-board';
 
 /** From the last heart until they lie beside the waterfall, in milliseconds. By then their screen is all dark. */
@@ -39,31 +40,38 @@ function onTheWay(adventure: Adventure, player: Player): { x: number; z: number 
 }
 /** Whoever falls this close around a camp fell because of it, in tiles: its enemies run a few steps after people. */
 const AROUND = 8;
-/** Where someone wakes up: at the way into the camp where they fell, because the next waystone can be minutes away and their friends still fight. Elsewhere it is the waystone of that area, on land that has any, and otherwise beside the waterfall. */
+/** Where someone wakes up: at the way into the camp where they fell, because the next waystone can be minutes away and their friends still fight. Elsewhere it is the waystone of that area, on land that has any, or the closest one that they have run past, and otherwise beside the waterfall. */
 export function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
   const { land } = adventure, onTrail = isOnOwn(adventure, player), site = onTrail ? null : campAt(land.map, player.x, player.z, AROUND);
   if (site) return besideStone(adventure, player, onSite(site, GROUNDS[site.id].begins));
-  const stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player) : null;
+  const stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player, passedBy(adventure, player)) : null;
   if (stone) return besideStone(adventure, player, stone);
   const near = onTheWay(adventure, player);
   return near ? land.nearestFree(near.x, near.z) : homeAt(adventure, player);
 }
 /** Down and to the right on the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 }, RIGHT = { x: 0.7431, z: -0.6691 };
+/** How far whoever lies there keeps from twigs, stones and plants, in tiles: they would stick out of the body. */
+const LIES = 1;
+/** Whether nothing low lies or grows there. People walk over such things, so `isFree` doesn't know them. */
+function isClear({ land }: Adventure, at: { x: number; z: number }): boolean {
+  for (const { kind, x, z, state } of land.things.values()) if (!state.gone && Math.hypot(x - at.x, z - at.z) < LIES && (kind === 'pickup' || kind === 'loot' || kind === 'gem_plant' || kind.startsWith('wild_'))) return false;
+  return true;
+}
+/** The first of these spots where there is room, rather one where nothing lies. */
+function roomAt(adventure: Adventure, player: Player, spots: readonly { x: number; z: number }[]): { x: number; z: number } | undefined {
+  const { land, players } = adventure, free = spots.filter(at => land.isFree(at.x, at.z) && ![...players.values()].some(p => p !== player && Math.hypot(p.x - at.x, p.z - at.z) < CROWDED));
+  return free.find(at => isClear(adventure, at)) ?? free[0];
+}
 /** In front of a waystone, next to whoever is there already. */
 export function besideStone(adventure: Adventure, player: Player, stone: { x: number; z: number }): { x: number; z: number } {
-  const { land, players } = adventure, spots = [0, 1, -1, 2, -2, 3, -3].map(n => ({ x: stone.x + DOWN.x * 1.7 + RIGHT.x * n * CROWDED * 1.1, z: stone.z + DOWN.z * 1.7 + RIGHT.z * n * CROWDED * 1.1 }));
-  return spots.find(at => land.isFree(at.x, at.z) && ![...players.values()].some(p => p !== player && Math.hypot(p.x - at.x, p.z - at.z) < CROWDED)) ?? land.nearestFree(spots[0]!.x, spots[0]!.z);
+  const { land } = adventure, spots = [0, 1, -1, 2, -2, 3, -3].map(n => ({ x: stone.x + DOWN.x * 1.7 + RIGHT.x * n * CROWDED * 1.1, z: stone.z + DOWN.z * 1.7 + RIGHT.z * n * CROWDED * 1.1 }));
+  return roomAt(adventure, player, spots) ?? land.nearestFree(spots[0]!.x, spots[0]!.z);
 }
 /** Beside the waterfall, next to whoever is there already. */
 export function homeAt(adventure: Adventure, player: Player): { x: number; z: number } {
-  const { land, players } = adventure;
-  for (let n = 0; n < 6; n++) {
-    const at = revivedOn(land.map, n * ASIDE);
-    if (land.isFree(at.x, at.z) && ![...players.values()].some(p => p !== player && Math.hypot(p.x - at.x, p.z - at.z) < CROWDED)) return at;
-  }
-  const { x, z } = revivedOn(land.map);
-  return land.nearestFree(x, z);
+  const { land } = adventure, spots = Array.from({ length: 11 }, (_, n) => revivedOn(land.map, n * ASIDE / 2));
+  return roomAt(adventure, player, spots) ?? land.nearestFree(spots[0]!.x, spots[0]!.z);
 }
 
 export const revive: Feature = {};

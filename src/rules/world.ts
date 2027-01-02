@@ -43,6 +43,8 @@ export interface Player extends Body {
   pulled: [number, number];
   /** How far a lunge may still take them, in tiles, on top of that, and for how many more steps. later: how much of it is for after the first blow. */
   lunge: { left: number; steps: number; later: number };
+  /** A feature lets them be there at once, as soon as their browser says that they are. until: this tick. done: hears where they were. */
+  jump?: { x: number; z: number; story: number; until: number; done: (from: { x: number; z: number; story: number }) => void } | null;
   /** The longest step they may take, 1 for a whole one. Their browser slows down by itself, so this only holds back one that doesn't. */
   stride: number;
   /** What is left of a push: which way, and how many tiles in each of the next steps. */
@@ -51,6 +53,8 @@ export interface Player extends Body {
 
 const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
 const MAX_QUEUE = 20;
+/** So many ticks after a feature let someone jump, their browser may still say that they did. */
+const JUMP_LATE = 10;
 /** A push takes so many steps, and `more` for each tile. */
 const SHOVE = { steps: 3, more: 2 };
 /** A dash may come this much of a charge early, because messages arrive unevenly. It is taken off the next one. */
@@ -112,6 +116,9 @@ export class World {
     this.jumped.add(player);
   }
 
+  /** Something big that moves shoves someone out of its way, to where there is room. Unlike `moveTo` they keep the steps they have taken meanwhile, their dash and a push: without those their browser, which took them long ago, would see them jump back. */
+  shove(player: Player, x: number, z: number) { player.x = x; player.z = z; this.jumped.add(player); }
+
   /** Pushes someone this many tiles, over the next steps: fast at first, then slower. In one step it would look like a jump, to them and to friends. They can still walk and dash meanwhile, and walls and water stop them. */
   push(player: Player, dir: number, tiles: number) {
     const steps = Math.round(SHOVE.steps + SHOVE.more * tiles), all = steps * (steps + 1) / 2;
@@ -127,6 +134,22 @@ export class World {
     this.jumped.add(player);
   }
 
+  /** Lets someone be at this spot in the very moment that their browser says so. Their steps before that are taken first, so that both sides agree on where they were. */
+  mayJump(player: Player, to: { x: number; z: number; story: number }, done: NonNullable<Player['jump']>['done']) { player.jump = { ...to, until: this.tick + JUMP_LATE, done }; }
+  private jumps(player: Player) {
+    const { jump } = player;
+    if (!jump || !player.queue.some(move => move.to)) return;
+    player.jump = null;
+    if (this.tick > jump.until) return;
+    for (let move = player.queue.shift(); move; move = player.queue.shift()) {
+      if (move.to) { const { x, z, story } = player; this.land.stride(player, { dx: 0, dz: 0, to: [jump.x, jump.z, jump.story] }); jump.done({ x, z, story: story ?? 0 }); break; }
+      this.land.stride(player, this.allowed(player, move), (player.boots?.pace ?? 1) * player.quick);
+      player.credit = Math.max(0, player.credit - 1);
+    }
+    player.shoved = null; player.ack = player.received - player.queue.length;
+    this.jumped.add(player);
+  }
+
   /** Queues steps from a player's browser. Steps already seen are skipped. */
   receive(player: Player, seq: number, moves: Move[], face: number | null = null) {
     player.face = face;
@@ -134,6 +157,7 @@ export class World {
     player.queue.push(...moves.slice(-Math.min(moves.length, seq - player.received)));
     player.received = seq;
     if (player.queue.length > MAX_QUEUE) player.queue.splice(0, player.queue.length - MAX_QUEUE);
+    this.jumps(player);
   }
 
   /** Turns someone to where their mouse is. */
@@ -172,6 +196,7 @@ export class World {
 
   /** The step itself, or a plain one where it asks for a dash that isn't ready. */
   private allowed(player: Player, asked: Move): Move {
+    if (asked.to) return { dx: 0, dz: 0 };
     const { pull, run, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && !player.boots?.runs && this.canDash(player);
     if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; player.dashWay = move; return move; }

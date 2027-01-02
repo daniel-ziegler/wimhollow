@@ -65,7 +65,9 @@ bool inForest(float u, float v, vec3 at) { return v > brink(u) && at.z > ${n(FOR
 /** How much the clouds cover the first part of the mountain near the sides of its pictures. Its land goes on past them, and the areas beside it reach under its right side. */
 float sideMist(vec2 at) { float edge = min(at.x - ${n(left)}, ${n(right - BESIDE)} - at.x), high = ${n(top)} + at.y*${n(SIN)}; return 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(at*vec2(.3, .8))*.55); }
 /** Colors of a picture in the light of the day. By day they are as they were painted. */
-vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)); return screen(mountainLight(l, lightOn(at))); }`;
+// Slate is blue already. In the blue light of the night it would turn into a strong royal blue, unlike any other stone, so its own color fades first.
+vec3 slate(vec3 c, vec3 k) { float gray = dot(c, vec3(.3, .6, .1)), blue = (c.b - max(c.r, c.g))/max(c.b, .001); return mix(c, vec3(gray*1.15), smoothstep(.2, .6, blue)*(1. - smoothstep(.12, .4, gray))*smoothstep(0., .4, k.b - k.r)*.75); }
+vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)), k = lightOnLand(at); return screen(mountainLight(slate(l, k), k)); }`;
 
 /** The grass up here is a little bluer than in the forest. Only what is green in the picture changes, and not the trees and flowers. */
 export const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02, .14, c.g - max(c.r, c.b)); return mix(c, vec3(c.r*.80, c.g*.965, c.b + (c.g - c.b)*.34), green); }`;
@@ -73,7 +75,7 @@ export const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02,
 /** The pieces of the painted ground, for what bends and breaks it, see turf.ts. */
 export const painted: { tiles: readonly Tile[] } = { tiles: [] };
 
-interface Tile { readonly sheet: Sheet; readonly number: number; readonly wide: number; readonly tall: number; x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shown: number; loading: Promise<void> | null; ready: boolean }
+interface Tile { readonly sheet: Sheet; readonly number: number; readonly wide: number; readonly tall: number; x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; /** What its paint was last told of `shown`. */ told: number; shown: number; loading: Promise<void> | null; ready: boolean }
 /** The small picture of a whole area: its colors, and how near each spot is. */
 interface Small { readonly color: { value: THREE.Texture | null }; readonly depth: { value: THREE.Texture | null }; readonly has: { value: number }; loading: Promise<void> | null }
 
@@ -156,7 +158,7 @@ ${area ? /* glsl */`
   o = vec4(lit(c, vWorld + uFrom*near*(1. - thick)), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
     const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y, pad / (WIDE * px + pad * 2), base), paint);
     mesh.renderOrder = -3; mesh.visible = false; this.group.add(mesh);
-    return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, loading: null, ready: false };
+    return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, told: 0, loading: null, ready: false };
   }
 
   /** Puts these pictures of a sheet into the uniforms. seen: whether a gap shows until they are there. Returns false if nobody needs them any more. */
@@ -217,7 +219,7 @@ ${area ? /* glsl */`
       else if (far > DROP && tile.ready) this.drop(tile);
       if (far < 0 && !tile.ready) this.missing++;
       tile.shown = tile.ready ? (hurried || far > 0 ? 1 : Math.min(1, tile.shown + elapsed * 2)) : 0;
-      tile.mesh.material.uniforms.uShown!.value = (this.areas.find(a => a.area === tile.sheet)?.flowers ?? this.flowers).shown.value[tile.number] = tile.shown;
+      if (tile.shown !== tile.told) tile.mesh.material.uniforms.uShown!.value = (this.areas.find(a => a.area === tile.sheet)?.flowers ?? this.flowers).shown.value[tile.number] = tile.told = tile.shown;
       tile.mesh.visible = (tile.ready || (this.smalls.get(tile.sheet)?.has.value ?? 0) > 0) && far < 0;
     }
     if (!this.climb) { this.trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += this.trees.missing; }

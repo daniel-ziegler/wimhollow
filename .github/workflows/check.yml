@@ -1,19 +1,16 @@
 name: Check
 # Runs after a merge, so nobody waits for it. If it fails, fix or undo the merge.
-# For dev it runs on pull requests too, before the merge (docs/guide/dev-branch.md).
+# Before a merge into dev only quick.yml runs (docs/guide/dev-branch.md).
 on:
   push:
     branches: [main, prototype, dev]
-  pull_request:
-    branches: [dev]
-    # edited: someone made dev the base of a pull request that was there already.
-    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
-# A newer push to a pull request stops the run of the one before. After a merge every run goes to its end.
+# After a merge to main or prototype every run goes to its end.
+# dev gets many merges in a few minutes, and only 20 machines run at once: there one run always finishes, and only the newest commit waits for it. The ones between show as cancelled.
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: check-${{ github.ref == 'refs/heads/dev' && 'dev' || github.sha }}
+  cancel-in-progress: false
 jobs:
   tests:
     # Every test one after the other took up to 19 minutes, so four machines share them.
@@ -37,8 +34,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: test "${{ needs.tests.result }}" = success
-  # Links to things to test have to open fast, see docs/guide/test-links.md.
+  # What people download, draw and get from the server must not grow by a lot without anybody noticing. It counts and never times, so a slow machine changes nothing.
+  grown:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: npm run grown
+  # Links to things to test have to open fast, see docs/guide/test-links.md. Not on dev, where it found nothing in its last 210 runs: it has its say when dev goes into prototype.
   load-speed:
+    if: github.ref != 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

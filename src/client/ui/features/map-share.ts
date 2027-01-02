@@ -20,7 +20,7 @@ export function* explorableOn(land: Land): Generator<void, Explorable> {
   const isGround = (x: number, z: number) => (land.beyond(x, z) ? land.hasRoom(x, z, 0.1) : land.dry(x, z) && !land.steep(x, z));
   for (let z = EVERY / 2 - past; z < size; z += EVERY) {
     // Asking what the ground is takes long, so a row is done in several parts.
-    for (let x = EVERY / 2 - past, n = 1; x < size; x += EVERY, n++) { const square = squareAt(x, z); if (!squares.has(square) && isGround(x, z)) squares.add(square); if (n % 12 === 0) yield; }
+    for (let x = EVERY / 2 - past, n = 1; x < size; x += EVERY, n++) { const square = squareAt(x, z); if (!squares.has(square) && isGround(x, z)) squares.add(square); if (n % 4 === 0) yield; }
     yield;
   }
   // Rivers, ponds and rocks would show as gaps in it, so whatever lies between two pieces of ground belongs to the shape too.

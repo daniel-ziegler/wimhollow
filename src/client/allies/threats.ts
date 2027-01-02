@@ -177,7 +177,7 @@ export class Threats {
     for (const p of petals) all.push({ key: `p${p.id}`, mark: { shape: 'lane', x: p.x, z: p.z, way: p.dir, long: Math.min(3.4 * (p.strong?.speed ?? BELLSTILT.petal.speed) / BELLSTILT.petal.speed, p.left), wide: hitsAt(p) }, shows: now - 1000, lands: now + 200, until: now + 700, foe: null, harm: 15 });
     for (const boss of bossesOf(adventure)) {
       const id = BOSS_IDS[boss.kind];
-      boss.dangers.forEach(({ mark, since, left, swing }, i) => all.push({ key: since === 99 ? `w${id}:${i}` : `b${id}:${mark.shape}:${Math.round((now - since * 1000) / 100)}`, mark, shows: now - since * 1000, lands: now + left * 1000, until: now + left * 1000 + 100, foe: id, harm: swing ? SWINGS[boss.kind].hurts : 25, ...(swing && { swing }) }));
+      boss.dangers.forEach(({ mark, since, left, swing }, i) => all.push({ key: since === 99 ? `w${id}:${i}` : `b${id}:${mark.shape}:${Math.round((now - since * 1000) / 100)}`, mark, shows: now - since * 1000, lands: now + left * 1000, until: now + left * 1000 + 100, foe: id, harm: swing ? boss.swingHurts : 25, ...(swing && { swing }) }));
     }
     this.toad(all, now);
     return all;
