@@ -98,8 +98,8 @@ export const isItemId = (value: unknown): value is ItemId => typeof value === 's
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). Of the Golden Threads only the first is here, because the others look the same. */
 export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => !isHigherThread(id) && !isOnTrial(id) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
-/** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. Nobody can make or find them. */
-const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>();
+/** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. The hearts of the board on trial (new-board.ts) too. Nobody can make or find them. */
+const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>(['clover_heart', 'firefly_heart', 'dove_heart', 'heavy_heart', 'thorn_heart', 'raven_heart']);
 export const isOnTrial = (id: ItemId) => LAB_ONLY.has(id);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;

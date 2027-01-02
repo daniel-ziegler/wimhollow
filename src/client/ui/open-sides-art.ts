@@ -2,6 +2,7 @@
 // What has a direction is also drawn so that it points: the whole drawing turns with the patch, and only its face stays upright.
 import { WAYS, type Cell, type Element } from '../../rules/patchwork';
 import { infoOf, isSided, sideOf, squaresOf, type Lying, type Side, type SidedId } from '../../rules/open-sides';
+import { patchCloth } from './patch-fabric';
 import { dark, tintedCloth } from './features/patchwork-cloth';
 import { around, SLOT_COLORS } from './kinds';
 import { clothUrl } from './pictures';
@@ -16,7 +17,9 @@ const COLORS: Record<SidedId, string> = {
   quick_feather: '#8fd8c4', firecracker: '#a3c763', woodpecker: '#dba468', echo_shell: '#eda0bd', spirit_bolt: '#4b4fa6',
   ladybird: '#f0634a', cloth_heart: '#e27fa6', fire_patch: '#ff9a68', lucky_penny: '#f2b63d',
   cloud_staff: SLOT_COLORS.weapon, silver_shield: SLOT_COLORS.weapon, healing_patch: '#9fd6a0', turtle: '#7fc2a0', black_cat: '#b9a7d6', queen_bee: '#f4c64a', mosquito: '#d9a0a0', candle: '#f3e2b8', crow_feather: '#a99fd0', shadow_patch: '#8d79cf', radiance_patch: '#ffe27a',
+  bird_bath: '#8fc7d8', star_lantern: '#f6d888', clover_heart: '#9fd6a0', firefly_heart: '#f0a05a', dove_heart: '#f3e2b8', heavy_heart: '#8d79cf', thorn_heart: '#f0634a', raven_heart: '#a99fd0',
 };
+export const colorOf = (id: SidedId, has: readonly Element[] = []): string => (has[0] && DYES[has[0]]) ?? COLORS[id];
 /** What an element does to the cloth of whatever has it. */
 const DYES: { readonly [E in Element]?: string } = { fire: '#ff7a4d', shadow: '#7d66c8', radiance: '#ffd84f' };
 const n1 = (n: number) => n.toFixed(1);
@@ -93,6 +96,16 @@ export function pieceArt(p: Lying, sewn: ReadonlySet<string>, plain: boolean, dy
   const points = !plain && POINTING[p.id], [x, y] = [p.x * Q, p.y * Q];
   const art = points ? `<g transform="translate(${x} ${y}) rotate(${p.turn * 90} 32 32)">${points(p.turn)}</g>` : upright(p, cells);
   return { below: `${loose}${shade}${body}${stitches}${folded}`, above: art };
+}
+/** The same with the finished cloth (patch-fabric.ts). With two elements each has one corner of it, parted from the lower left to the upper right. Gear keeps its own look, in the color of its element. */
+export function wovenArt(p: Lying, sewn: ReadonlySet<string>, has: readonly Element[]): { below: string; above: string } {
+  if (infoOf(p.id).gear) return pieceArt(p, sewn, false, has);
+  const old = pieceArt(p, sewn, false), cells = squaresOf(p);
+  const cloth = (element: Element | null) => patchCloth(cells, element, (x, y, way) => (sideOf(p, way) === 'closed' ? 'closed' : sewn.has(`${x} ${y} ${way}`) ? 'sewn' : 'open'));
+  if (has.length < 2) return { below: cloth(has[0] ?? null), above: has.length ? `<g filter="url(#patch-cut)">${old.above}</g>` : old.above };
+  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), l = Math.min(...xs) * Q - 8, r = (Math.max(...xs) + 1) * Q + 8, t = Math.min(...ys) * Q - 8, b = (Math.max(...ys) + 1) * Q + 8, name = `two-${l}-${t}-${r}-${b}`;
+  const line = `M${l} ${b}L${r} ${t}`;
+  return { below: `<defs><clipPath id="${name}-a"><path d="M${l} ${t}H${r}L${l} ${b}Z"/></clipPath><clipPath id="${name}-b"><path d="M${r} ${b}H${l}L${r} ${t}Z"/></clipPath><clipPath id="${name}-c"><path d="${around(cells, Q, 8, 9)}"/></clipPath></defs><g clip-path="url(#${name}-a)">${cloth(has[0]!)}</g><g clip-path="url(#${name}-b)">${cloth(has[1]!)}</g><g clip-path="url(#${name}-c)"><path d="${line}" stroke="${INK}" stroke-width="6.5"/><path d="${line}" stroke="${THREAD}" stroke-width="3" stroke-dasharray="6 4.5"/></g>`, above: `<g filter="url(#patch-cut)">${old.above}</g>` };
 }
 /** Two pieces sewn together across their gap, on top of both. half: leaves the middle free, for an arrow or for what reaches across. */
 export function seam(x: number, y: number, way: number, half: boolean): string {

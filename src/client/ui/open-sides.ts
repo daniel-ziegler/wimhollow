@@ -4,6 +4,7 @@ import { WAYS, type Cell } from '../../rules/patchwork';
 import { infoOf, sideOf, SIDED, squaresOf, touches, turnedOnce, type Lying, type Side, type SidedId } from '../../rules/open-sides';
 import { halo, linen } from './features/patchwork-cloth';
 import { hands } from '../hands';
+import { isFor } from '../keys';
 import { arrows, pieceArt, Q, seam } from './open-sides-art';
 import './open-sides.css';
 
@@ -136,7 +137,7 @@ export function openSides(): void {
   svg.addEventListener('pointerup', lets); svg.addEventListener('pointercancel', lets);
   svg.addEventListener('contextmenu', e => e.preventDefault());
   svg.addEventListener('wheel', e => { if (turnHeld()) e.preventDefault(); }, { passive: false });
-  window.addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && turnHeld()) { e.preventDefault(); e.stopPropagation(); } }, true);
+  window.addEventListener('keydown', e => { if (isFor(e.code, 'mount') && !e.repeat && !e.ctrlKey && !e.metaKey && turnHeld()) { e.preventDefault(); e.stopPropagation(); } }, true);
   box.addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-arrows]'); if (b) { old = !!b.dataset.arrows; draw(); } });
 
   hud.append(box); document.body.classList.add('tries-sides');

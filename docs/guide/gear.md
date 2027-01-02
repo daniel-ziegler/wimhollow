@@ -387,7 +387,10 @@ In the lab, `/?test=rest&item=new-board` (`&newboard` in the address, off everyw
 - **A pendant with an ability of its own** calls `landedAt(adventure, player, { x, z })` when that lands. Without one, Shift does it where you stand.
 - **Two elements** on one piece take turns, hit by hit.
 - **Limits:** each patch goes off once for each of those four. Without that, two that touch would never stop.
-- `npm run balance -- --new-board` compares layouts in simulated fights.
+- **Hearts:** `/?test=rest&item=new-hearts` (`&newboard=hearts`) has seven kinds on the same board. Each gives health, and most do one thing more. They have no "heart" type and nothing in common that another patch could look for, and the element of one is its own and isn't given on. Their ids are on trial (`LAB_ONLY` in `rules/items.ts`), so nothing else lists them.
+- **How strong a piece is** (`strength` in `readBoard`) counts for the hits of a weapon, for all that boots, pendants and patches set off, and for a heart's health.
+- **The cloth** comes from `client/ui/patch-fabric.ts`, which this board turns on by itself (`WOVEN` in `client/address.ts`).
+- `npm run balance -- --new-board` compares layouts in simulated fights, and `-- --new-board hearts` the hearts: how much damage somebody does until they fall.
 
 ## The three paths, on trial
 
