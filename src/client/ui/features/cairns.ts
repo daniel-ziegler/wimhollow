@@ -142,8 +142,8 @@ export const cairns: StartScreen = app => {
       for (const place of CAIRN_PLACE_IDS) STACKINGS[place].frame(now);
       if (stacking.near !== was) for (const name of ['at-garden', 'at-cairns']) document.body.classList.toggle(name, stacking.near);
       if (stacking.near && cairns) {
-        const n = slabs(), middle = beside(cairns, (slabAcross(0) + slabAcross(n - 1)) / 2, -1.05);
-        app.look({ ...middle, wide: n * CAIRNS.apart + 0.5, deep: stacking.steps.length === stacking.step + 1 ? 7.4 : 6.6 });
+        const n = slabs(), middle = beside(cairns, (slabAcross(0) + slabAcross(n - 1)) / 2, -0.85);
+        app.look({ ...middle, wide: n * CAIRNS.apart + 0.5, deep: stacking.steps.length === stacking.step + 1 ? 7.8 : 7.4 });
       } else if (was) app.look(null);
       buttons.forEach(b => { b.disabled = !stacking.ready || !stacking.count; });
       buttons[0]!.classList.toggle('look', stacking.stuck);

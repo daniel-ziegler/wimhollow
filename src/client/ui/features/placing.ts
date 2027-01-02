@@ -50,7 +50,7 @@ export const placing: StartScreen = app => {
   let refusalWide = 0;
   /** Why it can't go where you point. Or, below a cooking fire that can, that it can't grow there: it would only have to move later. */
   function refuse(now: number) {
-    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined, tight = ghost?.allowed === true && ghost.grows === false;
+    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why ?? ghost.says : undefined, tight = ghost?.allowed === true && ghost.grows === false;
     if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
     const reason = tight ? '' : whyHere(game, why!, ghost!), words = tight ? 'No room for a full kitchen' : ghost!.says ?? `Can’t go here: ${reason}${ghost!.item === 'workbench' && reason !== OUT ? '. Try open ground' : ''}`;
@@ -126,7 +126,7 @@ export const placing: StartScreen = app => {
     },
     offer() {
       const { ghost } = hand, { x, z } = game.position;
-      return ghost?.allowed ? { ...useOfItem(ghost.item), at: above(ghost), far: Math.min(FIRST, Math.hypot(ghost.x - x, ghost.z - z)), through: true, use: place, sign } : null;
+      return ghost?.allowed ? { ...useOfItem(ghost.item), at: above(ghost), far: /* With a mouse you chose the spot, so nothing near you covers its sign. */ app.pointer ? 0 : Math.min(FIRST, Math.hypot(ghost.x - x, ghost.z - z)), through: true, use: place, sign } : null;
     },
     key(code) {
       if (code === 'KeyR') return turn();

@@ -1,9 +1,10 @@
-// Shadow power on the scissors of the Midnight Seamantis: a violet flame around both blades, which flares up when her own shadow is about to repeat what she does.
+// Shadow power on the scissors of the Midnight Seamantis: a flame in her own dark red around both blades, which flares up when her own shadow is about to repeat what she does.
 import * as THREE from 'three';
+import { WINE } from './midnight';
 import { PAINT, rgb } from './wim';
 
 export class BladeGlow {
-  private readonly own = { uTips: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uK: { value: 0 }, uWide: { value: 0.5 }, uTime: { value: 0 }, uHeart: rgb(0xf3e8ff), uMain: rgb(0xa45cff), uDeep: rgb(0x3a1470) };
+  private readonly own = { uTips: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uK: { value: 0 }, uWide: { value: 0.5 }, uTime: { value: 0 }, uHeart: rgb(0xffe6e4), uMain: rgb(0xe0506a), uDeep: rgb(WINE.deep) };
   readonly mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     ...PAINT, uniforms: this.own,
     // A flat piece of the screen around the pivot and both tips. All distances are in tiles, as they look from the camera.
