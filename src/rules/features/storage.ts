@@ -199,14 +199,14 @@ export const storage: Feature = {
   seen: { storage_chest: (adventure, _player, { id, state }) => (isUp(adventure, id) ? { ...state, up: true } : state) },
   left: (adventure, player) => hold(adventure, player.id, null),
   useItem: {
-    storage_chest(adventure, player, { x, z }) {
+    storage_chest(adventure, player, { x, z }, way = 0) {
       const lacks = lacksForRoom(adventure.land, placeFor('storage_chest', x, z));
       if (lacks) { adventure.say(player, onlyInRooms(lacks)); return; }
       const spot = chestSpot(adventure.land, adventure.players.values(), x, z);
       if (!spot) { adventure.say(player, 'There’s no room for a storage chest here.'); return; }
       if (!adventure.take(player, { storage_chest: 1 })) return;
       adventure.clearGround(spot.x, spot.z);
-      adventure.add('storage_chest', spot.x, spot.z);
+      adventure.add('storage_chest', spot.x, spot.z, { turn: way / 2 });
       hasPlaced(adventure, player, 'storage_chest');
       hasPutChest(adventure, player, spot);
     },

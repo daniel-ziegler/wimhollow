@@ -24,8 +24,8 @@ export interface Feature {
   use?: { readonly [K in ThingKind]?: (adventure: Adventure, player: Player, thing: Thing) => void };
   /** Someone just used a thing, whoever it belongs to, and that is done. For what only listens, such as XP. */
   used?(adventure: Adventure, player: Player, thing: Thing): void;
-  /** Someone used an item from their bag on the ground. They have one and are close enough. Taking it is up to you. */
-  useItem?: { readonly [I in ItemId]?: (adventure: Adventure, player: Player, spot: { x: number; z: number }) => void };
+  /** Someone used an item from their bag on the ground. They have one and are close enough. Taking it is up to you. way: how they rotated it, in eighths of a turn, for those in `ROTATES` (placing.ts). */
+  useItem?: { readonly [I in ItemId]?: (adventure: Adventure, player: Player, spot: { x: number; z: number }, way?: number) => void };
   /** Your own message from the browser, for anything that Use can't say. It can hold anything at all, so check every field. */
   ask?(adventure: Adventure, player: Player, ask: Readonly<Record<string, unknown>>): void;
   /** Someone's message to any feature was just dealt with. For what only listens, such as tips. It can hold anything at all. */
