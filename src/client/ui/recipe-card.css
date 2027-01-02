@@ -6,6 +6,8 @@
 #unlocked .dim { position: absolute; inset: 0; background: #12303a; opacity: 0; }
 /* The bar makes room for the words under the card. The bag stays, because the card flies there. */
 #hud:has(#unlocked:not([hidden])) :is(#hotbar, #worn, #menus) { opacity: 0; }
+/* The mouse often rests on the bar as the card comes, and what it says about a slot there would cover what the recipe needs. */
+#hud:has(#unlocked:not([hidden])) #tip { visibility: hidden; }
 #hud #unlocked .card { position: absolute; left: 50%; top: 50%; width: calc(410 * var(--c)); height: calc(560 * var(--c)); margin: calc(-292 * var(--c)) 0 0 calc(-205 * var(--c)); padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; }
 #unlocked .card:focus-visible { outline: none; }
 #unlocked .card:focus-visible .sheet { outline: 4px solid #fff3c0; }
