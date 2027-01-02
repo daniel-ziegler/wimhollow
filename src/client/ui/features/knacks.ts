@@ -9,7 +9,7 @@ import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
 import { sizable } from '../sizable';
 import { levelTable, pickText } from '../level-lines';
-import { hearSkill } from '../skill-up';
+import { hearSkill, tellLost } from '../skill-up';
 import { goingSigns } from './going';
 import './knacks.css';
 import type { StartScreen } from './screen';
@@ -74,7 +74,7 @@ export const knacks: StartScreen = app => {
       else if ('wave' in now) choppingOf(game).quake(now.wave);
       else if ('flow' in now) { setFlow(now.flow); signs.draw(); }
       else if ('learned' in now) { hearSkill(now); grow(); draw(); signs.draw(); }
-      else { if (now.all !== undefined) trades.all = now.all; picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); grow(); draw(); signs.draw(); cookbook.heard(); }
+      else { if (now.all !== undefined) trades.all = now.all; if (now.lost) tellLost(); picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); grow(); draw(); signs.draw(); cookbook.heard(); }
     },
   };
 };
