@@ -47,7 +47,7 @@ export const newBoardTry: StartScreen = app => {
   const meet = () => app.ask('testing', { meet: FOES[foes]![1] });
   function choose() {
     const group = (name: string, all: readonly (readonly [string, boolean, string])[]) => `<div role="group" aria-label="${name}">${all.map(([text, on, does]) => `<button type="button" aria-pressed="${on}" data-do="${does}">${text}</button>`).join('')}</div>`;
-    picks.innerHTML = group('Weapon', ARMS.map(([text, a]) => [text, a === arm, `arm:${a}`])) + group('Layout', ROLES.map(([text, r]) => [text, r === role, `role:${r}`])) + group('Enemies', FOES.map(([text], i) => [text, i === foes, `foes:${i}`])) + group('Friend', [['Friend', friend, 'friend:x']]);
+    picks.innerHTML = `<div class="line">${group('Weapon', ARMS.map(([text, a]) => [text, a === arm, `arm:${a}`]))}${group('Friend', [['Friend', friend, 'friend:x']])}</div><div class="line">${group('Layout', ROLES.map(([text, r]) => [text, r === role, `role:${r}`]))}${group('Enemies', FOES.map(([text], i) => [text, i === foes, `foes:${i}`]))}</div>`;
     knob.textContent = open ? 'Close' : 'Patchwork'; knob.setAttribute('aria-expanded', String(open)); box.hidden = !open; document.body.classList.toggle('new-board-open', open);
   }
 

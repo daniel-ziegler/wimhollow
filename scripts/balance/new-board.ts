@@ -64,7 +64,7 @@ if (does('laid')) for (const role of Object.keys(SETS) as Role[]) for (const arm
 /** The layouts that the page begins with: for each weapon a good one, not the best there is. */
 if (only.includes('make')) for (const role of Object.keys(SETS) as Role[]) for (const arm of ['moonsliver', 'cloud_staff', 'silver_shield'] as const) {
   SETS[role].arm = arm;
-  const readOf = (placed: readonly Placed[]) => readBoard(placed.flatMap(p => lyingOf(p) ?? [])), idle = (placed: readonly Placed[]) => { const read = readOf(placed); return read.pieces.filter((_, i) => !worksAt(read, i)).length; }, score = (placed: readonly Placed[]) => worth(role, placed, 1).score * 0.85 ** idle(placed);
+  const readOf = (placed: readonly Placed[]) => readBoard(placed.flatMap(p => lyingOf(p) ?? [])), idle = (placed: readonly Placed[]) => { const read = readOf(placed); return read.pieces.filter((_, i) => !worksAt(read, i)).length; }, score = (placed: readonly Placed[]) => worth(role, placed, 1).score * 0.85 ** idle(placed) * 0.75 ** short(placed), /** Every piece of gear sets something off, and the weapon more than one. */ short = (placed: readonly Placed[]) => { const { sets } = readOf(placed); return Math.max(0, 2 - (sets.weapon?.length ?? 0)) + Number(!sets.pendant?.length) + Number(!sets.boots?.length); };
   let best = Array.from({ length: 300 }, () => heap(role)).sort((a, b) => idle(a) - idle(b))[0]!, had = score(best);
   for (let i = 0; i < 60; i++) { let to = next(best); for (let t = 0; t < 400 && idle(to) > idle(best); t++) to = next(best); if (idle(to) > idle(best)) continue; const now = score(to); if (now > had) { best = to; had = now; } }
   console.log(`  ${role}_${arm} idle ${idle(best)}: ${draw(best)}`);
