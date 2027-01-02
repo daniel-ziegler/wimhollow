@@ -1,8 +1,8 @@
 // The plants' drawings and the grass strokes, which a worker draws while the land is still on its way (stamp-worker.ts). Where there can't be one, the forest draws them itself, with the same result.
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Sheet, type Stamp } from './stamps';
 
-/** The longest that the forest waits for them, in milliseconds. By then they have been drawn for about as long as they take here. */
-const PATIENCE_MS = 8000;
+/** The longest that the forest waits for the worker to begin, and for all of it, in milliseconds. Once it draws, this page would only begin anew and take longer: on slow computers it threw away drawings that were nearly done. */
+const PATIENCE_MS = { begins: 8000, ends: 40_000 };
 let drawn: readonly Sheet[] | null = null;
 
 /** The textures read their points from a canvas as if this page had drawn them, which an ImageBitmap wouldn't do: the browser leaves its alpha as it is. */
@@ -24,8 +24,11 @@ export function stampsAhead(): Promise<void> {
   if (__TRY__ || typeof OffscreenCanvas === 'undefined') return Promise.resolve();
   return new Promise(go => {
     try {
-      const worker = new Worker(new URL('./stamp-worker.ts', import.meta.url), { type: 'module' }), done = () => { clearTimeout(late); worker.terminate(); go(); }, late = setTimeout(done, PATIENCE_MS);
-      worker.onmessage = ({ data }: MessageEvent<ImageBitmap[]>) => { const [stamps, blades] = data.map(onCanvas); drawn = [withOwn(stamps!), blades!]; done(); };
+      const worker = new Worker(new URL('./stamp-worker.ts', import.meta.url), { type: 'module' }), done = () => { clearTimeout(late); worker.terminate(); go(); }, stuck = () => { late = setTimeout(done, 200); }; // whatever it has sent meanwhile is read first
+      let late = setTimeout(stuck, PATIENCE_MS.begins);
+      worker.onmessage = ({ data }: MessageEvent<ImageBitmap[] | 'begins'>) => {
+        if (data === 'begins') { clearTimeout(late); late = setTimeout(stuck, PATIENCE_MS.ends); return; }
+        const [stamps, blades] = data.map(onCanvas); drawn = [withOwn(stamps!), blades!]; done(); };
       worker.onerror = event => { event.preventDefault(); done(); };
     } catch { go(); }
   });

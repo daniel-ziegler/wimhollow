@@ -96,6 +96,10 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: (l
 const ready = new Map<BossKind, BossFigure>();
 export const BOSSES = [...HIS_PARTS, ...(Object.keys(SIZE) as BossKind[]).map(kind => () => { if (!ready.has(kind)) ready.set(kind, SIZE[kind].make(false)); })];
 /** That one goes to whoever asks first. Later ones are made anew, because each fight changes its own. */
+/** Whether its figure is there already, so that nobody waits for it. */
+const isReady = (kind: BossKind) => ready.has(kind);
+/** The world tells of every boss in its first moment. This close, in tiles, its figure is made if it isn't there yet: well before anybody sees it. */
+const NEARS = 70;
 function bossFigure(kind: BossKind, last: boolean): BossFigure { const had = last ? undefined : ready.get(kind); if (had) ready.delete(kind); return had ?? SIZE[kind].make(last); }
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
@@ -328,7 +332,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   /** The Pandragon is so tall that you would lose sight of yourself behind it, so it opens around you. These points of you count. */
   const OF_YOU = [0.2, 0.6, 1].flatMap(y => [-0.2, 0.2].map(side => [side, y] as const));
   let fade: ReturnType<typeof fading> | null = null, behind = new Opening(); const here = new THREE.Vector3();
+  /** What the world last said of it, while it is far away and has no figure yet. */
+  let waits: Boss | null = null;
   const clear = () => {
+    waits = null;
     if (figure) group.remove(figure.group);
     if (silk) group.remove(silk.group);
     if (twin) group.remove(twin.group);
@@ -613,6 +620,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
+          if (!figure && m.more.last !== true && !isReady(kind) && Math.hypot(m.x - game.position.x, m.z - game.position.z) > NEARS) { waits = m; break; }
           if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); motes = new LightMotes(); dashes = new DashTrail(); group.add(light.mesh, motes.mesh, dashes.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           if (news && performance.now() - heard > 320) again = performance.now();
           // From his round in the world to his yard, or the other way: he is simply there.
@@ -646,6 +654,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
     },
     frame(now, elapsed) {
+      if (waits && (isReady(kind) || Math.hypot(waits.x - game.position.x, waits.z - game.position.z) < NEARS)) this.news!(waits);
       const seconds = Math.min(elapsed, 100) / 1000, home = homeOf(game.land.map, kind), me = game.people.get(game.you)?.shown;
       if (home && me) { const under = heightAt(me.x, me.z), floor = heightAt(home.x, home.z); lift += (under - lift) * (Math.abs(under - lift) > 3 ? 1 : 1 - Math.exp(-elapsed / 70)); group.position.y = floor ? floor + OVER - lift : 0; }
       const roams = news?.more.roams as RoamNews | undefined, doing = roams ? roams.age + Math.min(0.3, (now - heard) / 1000) : 0; if (roams?.out && me) { const floor = heightAt(at.x, at.z); group.position.y = floor ? floor + OVER - lift : 0; }

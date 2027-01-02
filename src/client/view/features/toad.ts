@@ -24,7 +24,7 @@ import { stretch, stripMesh } from './strip';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
 import { Settle } from '../settle';
-import { ToadFigure } from './toad-figure';
+import { hasToad, ToadFigure } from './toad-figure';
 import { lastBlow, lingers } from './last-blow';
 
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
@@ -47,6 +47,8 @@ const ORDER = PLOPS.map((_, i) => i).sort((a, b) => PLOPS[a]! - PLOPS[b]!);
 /** Which way it looks as it goes down: at you. */
 const FALLS = 0.75;
 /** Further away than this it can't be on the screen, in tiles. */
+/** The world tells of it in its first moment. This close, in tiles, it is made if it isn't there yet: well before anybody sees it. */
+const NEARS = 70;
 const SEEN = 40;
 
 /** How far its body reaches from its middle, down where the plants are. */
@@ -207,7 +209,9 @@ function live(game: Game): Scene {
   const heardAt = new Map<string, number>(), sounds = (sound: WartlockSound, x: number, z: number) => { const now = performance.now(); if (now - (heardAt.get(sound) ?? -1e9) < 70) return; heardAt.set(sound, now); fight.note({ t: 'wartlock', sound, x, z }); };
   /** What drifts off it while it is stunned. */
   const dazed = new DazedStars(); group.add(dazed.mesh);
-  const leave = () => { dazed.clear(); charge(null, false, 0); lift(circles); circles = []; endGreat(); lane.visible = false; nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
+  /** What the world last said of it, while it is far away and its shapes are still being made. */
+  let waits: Extract<ToadNews, { t: 'toad' }> | null = null;
+  const leave = () => { waits = null; dazed.clear(); charge(null, false, 0); lift(circles); circles = []; endGreat(); lane.visible = false; nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -219,6 +223,8 @@ function live(game: Game): Scene {
       const m = message as ToadNews;
       switch (m.t) {
         case 'toad':
+          if (!toad && !hasToad() && Math.hypot(m.x - game.position.x, m.z - game.position.z) > NEARS) { waits = m; break; }
+          waits = null;
           if (!toad) { toad = new ToadFigure(); settle = new Settle(toad.group, false); group.add(toad.group); at = { x: m.x, z: m.z, facing: m.facing }; burst('dust', m.x, 0.2, m.z, 18, 2.6, 1.6); }
           news = m; heard = performance.now();
           break;
@@ -253,6 +259,7 @@ function live(game: Game): Scene {
       }
     },
     frame(now, elapsed) {
+      if (waits && (hasToad() || Math.hypot(waits.x - game.position.x, waits.z - game.position.z) < NEARS)) this.news!(waits);
       const seconds = Math.min(elapsed, 100) / 1000;
       claw.visible = false;
       // It lives in one place, so most of the time nobody sees it.

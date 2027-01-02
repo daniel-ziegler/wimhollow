@@ -67,7 +67,9 @@ function shapes(i: number) {
   const arm = (s: number) => { const hand: P = [s * r * 0.55, -r * 0.05, r * 0.35]; return join(new Model().add(tube([[-s * r * 0.1, 0, 0], [s * r * 0.4, -r * 0.1, r * 0.1], hand], () => r * 0.12), SKIN).blob(SKIN, hand, r * 0.18).parts); };
   return { body: join(body.parts), faces: { play: face('play'), angry: face('angry'), slam: face('slam'), sore: face('sore') }, arms: SIDES.map(arm), foot: join(new Model().blob(woods[1], O, [r * 0.26, r * 0.16, r * 0.36]).parts) };
 }
-let made: ReturnType<typeof shapes>[] | null = null;
+const made: ReturnType<typeof shapes>[] = [];
+/** Makes the shapes of all of them ahead, one at a time. */
+export function* totterSlowly(): Generator<void> { for (let n = 0; n < LOOKS.length; n++) { made[n] ??= shapes(n); yield; } }
 
 // Marked like people, so that nobody's see-through version shows on top of it.
 
@@ -109,7 +111,7 @@ class Mushroom {
   joined = -1e9;
   get r() { return LOOKS[this.i]!.r; }
   constructor(private readonly i: number, flash: THREE.Material) {
-    const s = (made ??= LOOKS.map((_, n) => shapes(n)))[i]!, { r } = LOOKS[i]!;
+    const s = (made[i] ??= shapes(i)), { r } = LOOKS[i]!;
     const add = (shape: THREE.BufferGeometry, x = 0, y = 0, z = 0) => {
       const whole = litPart(shape, flash);
       whole.position.set(x, y, z); this.group.add(whole);

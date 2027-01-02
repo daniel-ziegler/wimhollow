@@ -86,8 +86,8 @@ export class Adventuring implements App {
     this.errand = new Errand(game, thing => this.useThing(thing), text => this.say(text));
     this.button.classList.add('now');
   }
-  /** Begins every feature, one after the other, so that the page can answer in between. Call it once, and wait for all of it. */
-  * begin(): Generator<void> {
+  /** Begins every feature, one after the other, so that the page can answer in between. Call it once, and wait for all of it. later: samples of the creatures come after Start (`creaturesLater`). */
+  * begin(later = false): Generator<void> {
     const { game, view } = this;
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
@@ -114,9 +114,11 @@ export class Adventuring implements App {
       all.add(...part.first!()); all.traverse(o => { o.frustumCulled = false; });
       this.figures.push(all); view.prepare(all);
     });
-    for (const make of CREATURES) ahead(() => { if (!make.part()) return false; const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); return true; });
+    if (!later) for (const make of CREATURES) ahead(() => { if (!make.part()) return false; const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); return true; });
     growLater(group => view.prepare(group));
   }
+  /** What `begin` left out with `later`: one of each creature, in small parts. */
+  * creaturesLater(): Generator<void> { for (const make of CREATURES) { while (!make.part()) yield; this.view.prepare(make().group); yield; } }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
   /** Only the creatures of those. */

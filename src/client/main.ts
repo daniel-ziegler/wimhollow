@@ -63,7 +63,7 @@ import type { LookNews } from '../rules/features/look';
 import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { RIDE, steed } from './steed/ride';
-import { solidRadius } from '../rules/things';
+import { solidRadius, type Thing } from '../rules/things';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { isWaiting, standStill, whileWaiting } from './waiting';
 import { madeAhead, playedOn, wasIn } from './land-ahead';
@@ -82,7 +82,7 @@ import { PlayWatch } from './play-watch';
 import { consent } from './consent';
 import { before, lap, nextPicture, startLap } from './laps';
 import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
-import { pieceMs } from './calm';
+import { calm as untouched, isAsked, pieceMs } from './calm';
 import { miningOf } from './mining/mining';
 import { Land } from '../rules/land';
 import { far } from '../rules/numbers';
@@ -104,7 +104,7 @@ import { warmFace } from './ui/features/you';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { ChipTip, guideFor, isCharging } from './ui/chip-tip';
-import { hurry, meanwhile } from './view/ahead';
+import { gently, hurry, meanwhile } from './view/ahead';
 import { BOSSES } from './view/features/bosses';
 import { CREATURES } from './view/features/figures';
 import { stampsAhead } from './view/forest/stamp-maker';
@@ -212,6 +212,8 @@ if (FRIENDS !== null && chosen === null) location.replace(START);
 /** On a tried-out page that a new version replaced: what the old one kept. Asked for at once, because whoever answers may not wait. */
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
+/** Somebody new gets only what their first picture shows before Start. The rest follows while they name their world, listen to Wim and pick a look. */
+const isNewHere = !alone && !wasIn(world);
 await loading.step('Growing the forest…', 0.3, 1);
 const spare = ADVENTURES[world] ? [...CREATURES, ...(APART ? [] : BOSSES)] : [];
 await meanwhile(ahead, spare);
@@ -249,7 +251,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   under: finger => hover?.under(finger) ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
-if (adventuring) for (let from = performance.now(), parts = adventuring.begin(); !parts.next().done;) if (performance.now() - from > pieceMs()) { await breath(); from = performance.now(); }
+if (adventuring) for (let from = performance.now(), parts = adventuring.begin(isNewHere); !parts.next().done;) if (performance.now() - from > pieceMs()) { await breath(); from = performance.now(); }
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
@@ -336,15 +338,24 @@ const inPieces = async (work: Generator<unknown>, share?: number) => {
     if (game.me) return;
     try { if (work.next().done) return; } catch (error) { reportError(error); return; }
     if (performance.now() - from < pieceMs()) continue;
-    if (share) await loading.step('Setting out the world…', share); else { await breath(); await calm(); }
+    if (share) await loading.step('Setting out the world…', share); else { await breath(); await untouched(); }
     from = performance.now();
   }
 };
+/** The bosses for somebody new, who meets none for a long time. Each is one piece of work and stops the picture for a moment, so they wait for the pauses in which Wim says nothing. Until then they are made as somebody comes near. */
+const unmet = isNewHere && !simply && ADVENTURES[world] && !APART ? [...BOSSES] : [];
+function makeUnmet() { for (const from = performance.now(); unmet.length && performance.now() - from < 8;) try { unmet.shift()!(); } catch (error) { reportError(error); } }
 /** What the world shows in its first moment, which used to be made after Start. */
-await inPieces((function* () { for (const job of simply ? [] : spare) { job(); yield; } })(), 0.96);
-if (begins && adventuring) await inPieces(view.things.readies(begins.things), 0.97);
+await inPieces((function* () { for (const job of simply || isNewHere ? [] : spare) { job(); yield; } })(), 0.96);
+let fartherOff: (() => Generator<void>) | null = null;
+if (begins && adventuring) await inPieces((function* () { fartherOff = yield* view.things.readies(begins.things, isNewHere ? landingOn(game.land.map) : null); })(), 0.97);
+/** The round stones of the old puzzles this far from there. */
+function* discs(at: { x: number; z: number }, things: readonly Thing[], from: number, to: number): Generator<void> {
+  const boards = new Set(things.filter(t => t.kind === 'garden').map(t => t.state.board));
+  for (const { garden } of FENCINGS) { const away = far(garden, at); if (isAncient(garden) && boards.has(garden.id) && away >= from && away < to) yield* discEarly(garden); }
+}
 /** The land, the rocks and the first puzzle where new worlds begin. Somebody who was here before probably goes on elsewhere. */
-const startsHere = (share?: number) => inPieces((function* () {
+function* startsHere(): Generator<unknown> {
   const { map } = game.land, last = (front as Front | null)?.lastOne, left = last && !isNewHere ? lastSpot(last, landName) : null, start = left ?? landingOn(map), things = begins?.things ?? [];
   if (left) view.goesTo(left);
   // As the new world will tell of it, or what grows here would have to make room once more.
@@ -356,20 +367,42 @@ const startsHere = (share?: number) => inPieces((function* () {
     adventuring?.foretell('chopping', { bare: left ? asLeft(land, left, bare) : bare });
     view.forest?.reset(land); yield;
   }
-  while (!view.settles()) yield;
+  while (!view.settles(true)) yield;
   if (!adventuring) return;
   yield* miningOf(game).readies(things, start, 40);
+  // The world asks for these in its first step.
+  yield* discs(start, things, 0, 40);
   yield* linedUp(map);
-  if (risesOn(map)) yield* cairnsEarly(map);
   if (hasWaystones(map)) for (const look of ['', 'powered']) { view.things.ready('waystone', look); yield; }
-  const boards = new Set(things.filter(t => t.kind === 'garden').map(t => t.state.board));
-  for (const { garden } of FENCINGS) if (isAncient(garden) && boards.has(garden.id) && far(garden, start) < 80) yield* discEarly(garden);
   for (const { state: { item } } of things) if (typeof item === 'string' && item in ITEM_SHAPES) { shapeOfItem(item as ItemId); yield; }
   yield* view.measures();
-})(), share);
-const isNewHere = !alone && !wasIn(world);
-if (isNewHere) await startsHere(0.99);
+}
+/** What lies around that place and in the puzzles farther on. Once somebody is in the world, the land around them grows as they go. */
+function* startsAround(): Generator<unknown> {
+  const { map } = game.land, things = begins?.things ?? [], last = (front as Front | null)?.lastOne, start = (last && !isNewHere ? lastSpot(last, landName) : null) ?? landingOn(map);
+  while (!game.me && !view.settles()) yield;
+  if (!adventuring) return;
+  if (fartherOff) yield* fartherOff();
+  if (risesOn(map)) yield* cairnsEarly(map);
+  yield* discs(start, things, 40, 80);
+  if (isNewHere) yield* adventuring.creaturesLater();
+}
+/** How long one piece of that may take while the first screen can be used, in milliseconds. */
+const PIECE_MS = 8;
+/** Does it while nobody waits for it: between the pictures of the first screen, not at all on the way into the world, and then a little with each picture. */
+async function goesOn(work: Generator<unknown>) {
+  for (;;) {
+    for (const from = performance.now(); performance.now() - from < PIECE_MS;) {
+      if (game.me) { gently((function* () { for (;;) { if (work.next().done) return; yield; } })(), () => {}, () => false); return; }
+      if (!isAsked()) break;
+      try { if (work.next().done) return; } catch (error) { reportError(error); return; }
+    }
+    await breath(); await untouched();
+  }
+}
+if (isNewHere) await inPieces(startsHere(), 0.99);
 prepared = true;
+if (isNewHere) void goesOn(startsAround());
 
 document.body.classList.toggle('testing-one', APART);
 if (comes) { hud.show(true); void comes.then(who => { loading.say('Walking in…'); connectTogether(who.name); }); }
@@ -392,7 +425,7 @@ else if (alone) {
 } else if (KEEPS) {
   const zoom = zoomBefore();
   if (zoom) view.zoomTo(zoom);
-  if (FRONT) { loading.rest(); (front as Front | null)?.ready(); if (!isNewHere) void startsHere(); }
+  if (FRONT) { loading.rest(); (front as Front | null)?.ready(); if (!isNewHere) void inPieces(startsHere()).then(() => goesOn(startsAround())); }
   void Promise.resolve(chosen).then(world => { if (typeof world === 'object' && world) visit(world); else if (FRIENDS === null) openSolo(world ?? ''); });
 } else {
   const zoom = zoomBefore();
@@ -525,7 +558,7 @@ function begin() {
   const calls = hasWim(game.land.things.values()) && !(TRY && !WAKES);
   waking?.stop(); // Wim may still be talking from the time before
   hud.begins(true);
-  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
+  waking = calls ? new Waking(game, view, () => colors?.wait(), makeUnmet) : null;
   pickLook().open(true, waking);
 }
 /** Says what is wrong until the world is back. After each update it starts again, which takes some seconds. If the front door still answers, it is that and not the network. */
