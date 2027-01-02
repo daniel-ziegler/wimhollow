@@ -1,5 +1,6 @@
 // Where a dirt path meets a bridge. The bridges stand across the water in one of a few painted directions, and the paths under them don't, so most paths would reach the bank beside their bridge.
 // So close to each end of a bridge the path is drawn anew: from where it comes in, in a bend, onto the middle of the bridge. This is only for drawing. The land itself stays as it is, because saved worlds stand on it.
+import { finished } from '../ahead';
 import { isOnBridge } from '../../../rules/brook';
 import { CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
@@ -24,10 +25,13 @@ const toLine = (line: readonly Point[], x: number, z: number) => {
 };
 
 /** The bends at both ends of every bridge that a dirt path leads to. */
-export function bridgeWays(wild: Wild): Way[] {
+export const bridgeWays = (wild: Wild): Way[] => finished(waysSlowly(wild));
+/** The same in small parts, one for each end of a bridge. */
+export function* waysSlowly(wild: Wild): Generator<void, Way[]> {
   const dirt = wild.earthen ?? wild.path, ways: Way[] = [], dry = (x: number, z: number) => wild.shore(x, z) > 0.2 && (wild.coast?.land(x, z) ?? 9) > 0.2;
   for (const deck of wild.decks ?? []) for (const side of [-1, 1]) {
     if (!deck.long) continue;
+    yield;
     const ox = deck.cos * side, oz = -deck.sin * side, x = deck.x + ox * deck.long, z = deck.z + oz * deck.long;
     /** On this bank, and not on the far one. */
     const here = (a: number, b: number) => (a - deck.x) * ox + (b - deck.z) * oz > 1.5 && dry(a, b);
@@ -63,8 +67,8 @@ export function bridgeWays(wild: Wild): Way[] {
 }
 
 /** The same land for drawing, with its dirt paths leading onto the bridges. */
-export function ontoBridges(old: Wild): Wild {
-  const ways = bridgeWays(old), { decks } = old;
+export function ontoBridges(old: Wild, ways = bridgeWays(old)): Wild {
+  const { decks } = old;
   // What stands on a bridge stops nobody (`Land`), so it isn't there.
   const wild: Wild = decks ? { ...old, scenery: (cx, cz) => old.scenery(cx, cz).filter(s => !(s.radius > 0 && isOnBridge(decks, s.x, s.z, s.radius))) } : old;
   if (!ways.length) return wild;

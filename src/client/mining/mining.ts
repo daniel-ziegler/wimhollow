@@ -119,6 +119,10 @@ function ringOf(mesh: THREE.Mesh, inner: number, outer: number) {
 
 const push = (places: Map<ItemId, THREE.Matrix4[]>, item: ItemId, at: THREE.Matrix4) => { const all = places.get(item); if (all) all.push(at); else places.set(item, [at]); };
 
+/** Tiles: farther than any picture reaches. */
+const FAR_OFF = 60;
+const slowKind = (ore: Ore, shape: number) => RockKind.slowly(SEEDS[ore][shape]!, ore, SIZES[ore][shape]!, ore === 'stone' && shape >= HOLLOW);
+
 export class Mining implements Scene {
   readonly group = new THREE.Group(); readonly grounded = true; readonly early = true; readonly nudge = { x: 0, z: 0 };
   /** Bits and sparks know no height, so this moves to the height of the rock that was struck last. */
@@ -244,13 +248,24 @@ export class Mining implements Scene {
   }
   /** Kinds that are being made. */
   private readonly making = new Set<string>();
+  /** Makes the kinds of rock that stand this close to a place, before the land has them. */
+  * readies(things: readonly Thing[], { x, z }: { x: number; z: number }, near: number): Generator<void> {
+    for (const { kind, state, ...at } of things) {
+      if (kind !== 'ore_rock' || !isOre(state.ore) || state.gone || Math.hypot(at.x - x, at.z - z) > near) continue;
+      const shape = Number(state.shape ?? 0) % SIZES[state.ore].length, key = `${state.ore} ${shape}`;
+      if (!this.kinds.has(key)) this.keepKind(key, yield* slowKind(state.ore, shape));
+    }
+  }
+  private keepKind(key: string, made: RockKind) { this.kinds.set(key, made); this.group.add(...made.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...made.shells.map(s => s.batch.group)); }
   /** Builds the shape of a rock when somebody comes near: in small parts, except behind the loading screen. */
   private build(rock: Rock) {
     const key = `${rock.ore} ${rock.shape}`, kind = this.kinds.get(key);
     if (!kind) {
       if (this.making.has(key)) return;
-      const work = RockKind.slowly(SEEDS[rock.ore][rock.shape]!, rock.ore, SIZES[rock.ore][rock.shape]!, rock.ore === 'stone' && rock.shape >= HOLLOW), done = (made: RockKind) => { this.kinds.set(key, made); this.group.add(...made.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...made.shells.map(s => s.batch.group)); };
-      if (document.getElementById('loading')) { done(finished(work)); this.build(rock); } else { this.making.add(key); gently(work, done, () => false); }
+      const work = slowKind(rock.ore, rock.shape), done = (made: RockKind) => this.keepKind(key, made);
+      const { me } = this;
+      // Before the first picture every rock of the world counts as near. Those far away are made in small parts once somebody comes near them.
+      if (document.getElementById('loading')) { if (me && Math.hypot(rock.x - me.shown.x, rock.z - me.shown.z) > FAR_OFF) return; done(finished(work)); this.build(rock); } else { this.making.add(key); gently(work, done, () => false); }
       return;
     }
     rock.kind = kind; this.moved = true;

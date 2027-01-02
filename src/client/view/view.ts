@@ -354,6 +354,9 @@ export class View {
   }
 
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
+  /** Goes on with the land around where a new world begins, while the first screen covers it, and says whether all of it is there. */
+  settles(): boolean { this.draw(null, performance.now(), 0, { x: this.focus.x, z: this.focus.z, tall: this.tall }); return !this.forest?.missing; }
+
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (!this.blind && !this.covered) this.fitCanvas();

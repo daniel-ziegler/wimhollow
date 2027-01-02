@@ -1,8 +1,9 @@
 // Draws wild land a chunk at a time, as you come near it.
+import { shareMs } from '../../calm';
 import { formOf, pathOf } from '../../../rules/wall-forms';
 import * as THREE from 'three';
-import { grassTints, sunUnder } from '../areas/flora';
-import { Heaps } from '../areas/heaps';
+import { grassTints, tintsSlowly, sunUnder } from '../areas/flora';
+import { Heaps, heapsSlowly } from '../areas/heaps';
 import { AreaThings, shadesOf } from '../areas/things';
 import { deckAt } from '../../../rules/decks';
 import { CHUNK, chance, noise } from '../../../rules/forest';
@@ -32,10 +33,11 @@ import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { tideAt } from '../coast/waves';
 import { seaMap } from '../coast/line';
-import { bankMap } from '../coast/bank';
+import { bankMap, bankSlowly } from '../coast/bank';
+import { CoastLine } from '../coast/line';
 import { Drops } from '../coast/drops';
 import { campLight } from './camp-ground';
-import { dirtAt, drawnWild, mapsOf, sizeOf } from './land-maps';
+import { dirtAt, drawnSlowly, drawnWild, mapsOf, sizeOf } from './land-maps';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
@@ -153,12 +155,15 @@ const LIES = 1;
 const SPARSE = 16;
 
 /** What takes longest of a land's view, made one after the other before it, for the next one of this land. */
-let begun: { map: WorldMap; wild: ReturnType<typeof drawnWild>; tints?: THREE.DataTexture; bank?: ReturnType<typeof bankMap> } | null = null;
+let begun: { map: WorldMap; wild: ReturnType<typeof drawnWild>; tints?: THREE.DataTexture; bank?: ReturnType<typeof bankMap>; line?: CoastLine } | null = null;
 export function* beforeForest(map: WorldMap): Generator<void> {
   if (!map.wild) return;
-  const made: NonNullable<typeof begun> = { map, wild: drawnWild(map.wild) }, { margin, along } = sizeOf(map, made.wild); yield;
-  made.tints = grassTints(made.wild, -margin * CHUNK, along * CHUNK, campLight(map)); yield;
-  made.bank = bankMap(made.wild); begun = made; yield;
+  const made: NonNullable<typeof begun> = { map, wild: yield* drawnSlowly(map.wild) }, { margin, along } = sizeOf(map, made.wild); yield;
+  made.tints = yield* tintsSlowly(made.wild, -margin * CHUNK, along * CHUNK, campLight(map)); yield;
+  made.bank = yield* bankSlowly(made.wild); yield;
+  if (made.wild.coast) made.line = yield* CoastLine.slowly(made.wild.coast, map.size);
+  yield* heapsSlowly(map.scenery);
+  begun = made; yield;
 }
 
 export class ForestView implements LandView {
@@ -332,7 +337,7 @@ export class ForestView implements LandView {
       uHigh.value = heights(); uHighFrom.value = cornerOf(this.wild.falls!); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
     }
     if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
-    if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up); this.group.add(this.shore.group); }
+    if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up, had?.line); this.group.add(this.shore.group); }
     if (this.wild.drops) { this.drops = new Drops(this.wild.drops, coast, this.paint.cliffs); this.group.add(this.drops.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread, land.map); this.group.add(this.mountain.group); }
     if (land.map.market) { this.market = new Market(land.map.market); this.group.add(this.market.group); }
@@ -777,9 +782,9 @@ export class ForestView implements LandView {
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    const grown = performance.now() + (this.hurried ? GROW_MS.hurried : Math.max(growFor(missing[0]?.far ?? 0), Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
+    const grown = performance.now() + (this.hurried ? shareMs(GROW_MS.hurried) : Math.max(growFor(missing[0]?.far ?? 0), Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
     for (const { cx, cz, far, chunk } of missing) {
-      const now = far <= 0 || (far <= EDGE && chunk !== undefined);
+      const now = (far <= 0 || (far <= EDGE && chunk !== undefined)) && !(this.hurried && shareMs(Infinity) < Infinity);
       if (!now && performance.now() >= grown) break;
       this.work(chunk ?? this.grow(cx, cz), now ? Infinity : grown);
     }
