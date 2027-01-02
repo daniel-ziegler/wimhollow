@@ -1,8 +1,12 @@
 // What this browser believes about the abilities of pendants on trial (rules/powers.ts): who is hidden, large or in the air, and which banners stand.
 // Your own begin with your press (ui/features/abilities.ts), and what the server says about that press a moment later is the same one.
 import type { PowerNews } from '../rules/features/powers';
-import { LEAPING, VANISHING, type ClothLook, type Power } from '../rules/powers';
+import { LEAPING, POWER_INFO, VANISHING, type ClothLook, type Power } from '../rules/powers';
 import type { Game } from './game';
+import { hands } from './hands';
+
+/** What an ability does, in words for a mouse or for fingers. */
+export const powerSays = (power: Power): string => (hands.touch && POWER_INFO[power].touch) || POWER_INFO[power].says;
 
 export interface Banner { id: number; by: number; x: number; z: number; cloth: ClothLook; at: number; ends: number }
 type Began = Extract<PowerNews, { t: 'on' }>;

@@ -6,6 +6,8 @@ import { sharesOf } from '../../../rules/features/powers';
 import { opensAt, PENDANT_IDS } from '../../../rules/weapon-maps';
 import { standingOf } from '../../levels';
 import { boardNow } from './patchwork';
+import { hands } from '../../hands';
+import { powerSays } from '../../powers';
 import type { StartScreen } from './screen';
 import './powers-try.css';
 
@@ -36,7 +38,7 @@ export const powersTry: StartScreen = app => {
     // Beside the board that sells the maps there is nobody to fight, and the pendants that you make decide what Shift does.
     if (maps) { const { level } = standingOf(app.game); box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `Level ${level} · Change`}</button>` + row('Your level', levels.filter(n => n >= level).map(n => [String(n), n === level, `level:${n}`] as const)); return; }
     box.innerHTML = (told && !open ? `<p>${told}</p>` : '') + `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${POWER_INFO[POWERS.now].name} · Change`}</button>`
-      + row('Shift', POWER_IDS.map(id => [id === 'banner' ? 'Banner' : POWER_INFO[id].name, POWERS.now === id, `power:${id}`] as const));
+      + row(hands.touch ? 'Ability' : 'Shift', POWER_IDS.map(id => [id === 'banner' ? 'Banner' : POWER_INFO[id].name, POWERS.now === id, `power:${id}`] as const));
     // The new patchwork has buttons of its own for the rest, and its patches decide what a banner gives.
     if (NEW.on) { if (POWERS.now === 'banner') box.innerHTML += `<p>${gives()}</p>`; return; }
     box.innerHTML += ''
@@ -48,7 +50,7 @@ export const powersTry: StartScreen = app => {
     const does = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do, [what, to = ''] = does?.split(':') ?? [];
     if (!what) return;
     if (what === 'fold') open = !open;
-    if (what === 'power' && isPower(to)) { POWERS.now = to; app.ask('powers', { power: to }); tell(`${POWER_INFO[to].name}: ${POWER_INFO[to].says}. Ready every ${POWER_INFO[to].wait / 1000} seconds.`); open = false; }
+    if (what === 'power' && isPower(to)) { POWERS.now = to; app.ask('powers', { power: to }); tell(`${POWER_INFO[to].name}: ${powerSays(to)}. Ready every ${POWER_INFO[to].wait / 1000} seconds.`); open = false; }
     if (what === 'cloth' && isCloth(to)) { app.ask('powers', { cloth: to }); POWERS.cloth = to; tell(`${CLOTHS[to].name} banner: ${CLOTHS[to].says}.`); open = false; }
     if (what === 'level') { app.ask('powers', { level: Number(to) }); open = false; }
     if (what === 'foes') { foes = Number(to); app.ask('testing', { meet: FOES[foes]![1] }); open = false; }

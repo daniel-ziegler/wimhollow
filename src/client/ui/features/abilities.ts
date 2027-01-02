@@ -146,7 +146,7 @@ export const abilities: StartScreen = app => {
   const charges = () => { const item = heldIn(game.worn, 'offhand'); return item ? CHARGED[item] ?? null : null; };
   const drop = () => { holding.off = 0; holding.fresh = false; if (fight.charging.delete(game.you)) for (const feature of new Set(Object.values(CHARGED))) app.ask(feature, { hold: false }); };
   /** Nothing is charged while you lie on the ground, sleep, or have a window or a puzzle open. */
-  const unable = () => fight.isDown || app.still || clickless();
+  const unable = () => fight.lies || app.still || clickless();
   const giveUp = () => { holding.down = null; drop(); };
   const begin = (button: string) => { if (!holding.down) Object.assign(holding, { down: button, at: performance.now(), fresh: true, asked: performance.now() }); };
   const charge = (now: number) => { holding.fresh = false; const cut = fight.breakOff(now); fight.charging.set(game.you, now); app.ask(charges()!, { hold: true, ...(cut && { cut }) }); };
@@ -185,8 +185,11 @@ export const abilities: StartScreen = app => {
     const power = powerIn(game.worn.pendant) ?? POWERS.now, me = { ...game.position }, facing = Math.round((fight.looks.get(game.you) ?? me.facing) * 1000) / 1000;
     // Without a mouse a leap goes to whoever is nearest, and lands just before them.
     const near = () => {
-      const [foe] = [...fight.imps.values(), ...(fight.boss ? [fight.boss] : [])].map(({ x, z }) => ({ x, z, far: Math.hypot(x - me.x, z - me.z) })).filter(({ far }) => far < LEAPING.far + 1.5).sort((a, b) => a.far - b.far), part = foe ? Math.max(0, foe.far - 1) / (foe.far || 1) : 0;
-      return foe ? { x: me.x + (foe.x - me.x) * part, z: me.z + (foe.z - me.z) * part } : null;
+      const foe = fight.nearest(me.x, me.z, LEAPING.seeks);
+      if (!foe) return null;
+      // Also toward one that stands right beside you, and never the way you last walked.
+      const far = Math.hypot(foe.x - me.x, foe.z - me.z) || 1, part = Math.max(0.3, far - ('radius' in foe ? foe.radius : 0) - 1) / far;
+      return { x: me.x + (foe.x - me.x) * part, z: me.z + (foe.z - me.z) * part };
     };
     const at = power === 'leap' ? keyAim(app) ?? near() : null, to = leapTo(me, at, facing), cut = power !== 'vanish' && power !== 'banner' && fight.interrupt(now), dir = power === 'leap' ? Math.round(to.dir * 1000) / 1000 : facing;
     if (power === 'leap') { game.stopPull(); game.hurry(); }
@@ -220,7 +223,7 @@ export const abilities: StartScreen = app => {
   const pressShift = () => {
     const now = performance.now(), { surge, drums } = releaseOf(game), ms = energy() === 'blue' && surge && !drums ? 0 : shiftIn(now);
     // Twice in a row is once.
-    if (fight.isDown || now - sent < AGAIN) return;
+    if (fight.lies || now - sent < AGAIN) return;
     if (ms <= 0) { goShift(now); return; }
     if (ms <= REMEMBERS) { shift = now + REMEMBERS + 100; return; }
     refuseShift(now);
@@ -276,7 +279,7 @@ export const abilities: StartScreen = app => {
       if (POWERS.swaps) POWERS.now = powerIn(game.worn.pendant) ?? POWERS.now;
       if (changes && (now > changes || !tunes() || unable())) changes = 0; else if (changes && restsFor(game, now) <= 0) { changes = 0; tune(now); }
       if (follows && (now > follows || unable() || !ghostOut() || follow(now))) follows = 0;
-      if (shift) { if (!energy() || fight.isDown) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }
+      if (shift) { if (!energy() || fight.lies) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }
       if (right) {
         const { until, button } = right;
         if (now > until || unable() || locked() || charges()) right = null;
