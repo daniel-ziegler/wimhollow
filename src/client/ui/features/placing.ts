@@ -78,7 +78,7 @@ export const placing: StartScreen = app => {
   const stop = () => { since = null; };
   function nearest(): Thing | null {
     const { x, z } = game.position;
-    if (app.aimed || wand.out || document.body.matches('.at-pot, .at-table') || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
+    if (app.aimed || wand.out || document.body.matches('.at-pot, .at-table') || fight.isDown || fight.inCombat || fight.nearest(x, z, ANGRY, true)) return null;
     // What E is for right now comes first. Another thing's sign would lie across the button over that one.
     const { using } = app, one = using && ('kind' in using ? using : using.thing !== undefined ? game.land.things.get(using.thing) : undefined);
     if (one && removeWord(one) !== null) return one;
