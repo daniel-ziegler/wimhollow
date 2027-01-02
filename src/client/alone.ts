@@ -187,7 +187,8 @@ export class Alone {
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     if (HUNT && this.helpers && this.adventure) { const { adventure } = this; this.helpers.hunts = friend => readyFriend(adventure, this.you, friend); }
     if (CAMPS && this.helpers && this.adventure) { const { adventure } = this; this.helpers.camps = true; this.helpers.hunts = friend => { adventure.joined(friend); dressForCamps(adventure, friend, this.helpers!.count); }; }
-    COMES.below = hands.touch && innerWidth < innerHeight;
+    // What to try stands at the upper left of a lab page, so there they come from below too.
+    COMES.below = query.has('tank') || (hands.touch && innerWidth < innerHeight);
     this.situation = TEST !== null && this.adventure ? new Situation(this.adventure, this.you, query, isLone(name)) : null;
     this.situation?.prepare();
     if (LADDERS && this.adventure && this.helpers) { const { adventure } = this; prepareLadders(adventure, ladderOf(query.get('ladders'))); this.helpers.hunts = friend => dressFriend(adventure, friend); }

@@ -5,7 +5,7 @@ import { TOUCH, WISP } from '../patch-touch';
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
-import { CHAIN, levelPower, type Element, type Link } from '../patchwork';
+import { CHAIN, ELEMENT_IDS, levelPower, type Element, type Link } from '../patchwork';
 import { round } from '../numbers';
 import type { Player } from '../world';
 import { hurry, setOffBy } from './between';
@@ -19,6 +19,7 @@ import type { Feature } from './feature';
 import { send } from './fireball';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
+import { sourceOr } from './sources';
 import { CRITS } from './keen';
 import type { Imp } from './imps';
 import { canCast, FLIES, SPELLS } from './casts';
@@ -153,7 +154,12 @@ function begin(adventure: Adventure, player: Player, which: (link: Link) => bool
 }
 
 USED.push((adventure, player, slot, left) => { begin(adventure, player, l => l.back === slot, slot, left); });
-KILLED.push((adventure, player) => { const { last } = mineOf(adventure, player); begin(adventure, player, l => l.starts === 'kills', null, undefined, last?.at === adventure.now ? last.dir : null); });
+KILLED.push((adventure, player) => {
+  const { last } = mineOf(adventure, player);
+  // On trial only the weapon that the patch touches counts, with what its element burns. What patches, a dash or Shift beat doesn't.
+  if (TOUCH.on && last?.at !== adventure.now && !ELEMENT_IDS.some(e => e === sourceOr('patch'))) return;
+  begin(adventure, player, l => l.starts === 'kills', null, undefined, last?.at === adventure.now ? last.dir : null);
+});
 // A plate takes one hit, and comes with a Finisher, so nobody has more than three of these at once, and nothing that they set off brings a new plate.
 BROKE.push((adventure, player) => { if (TANK.breaks) begin(adventure, player, l => l.starts === 'breaks'); });
 // What a chain does is never a blow of the main hand, so it has no critical hits of its own and this can't go round in circles.
