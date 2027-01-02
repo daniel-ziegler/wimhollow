@@ -2,9 +2,9 @@
 
 `/?stages` opens the whole game for one person alone, with a menu at the side of every stage from waking up to the last boss. A press begins there, with what somebody would usually have by then: bag, gear, patches, recipes, level, solved puzzles and beaten bosses. `/?stage=canoe` begins at one right away. With `&at=491.6,279.6` it begins at that place instead of the stage's own. It is the real game in every other way, so playing on from there works. Nothing is saved. Only `/?stage=waking` has Wim's call and "Choose your look", every other stage and `/?stages` leave them out.
 
-Every other world of the prototype has the same menu, folded up. Picking a stage there leaves that world as it is, and **Leave** goes back to it. The live game and the pages for trying one thing (`?test=`) don't have it.
+In a world that people play in, dev mode or `?whole` in the address brings the same menu, folded up (`JUMPS` in `client/played.ts`), and `?alone` has it always. Picking a stage there leaves that world as it is, and **Leave** goes back to it. The live game and the pages for trying one thing (`?test=`) don't have it.
 
-**Go to a subbiome**, the button under it (`client/ui/go-to.ts`), jumps to the middle of any subbiome of the world you are in, because Becca wants to look places over without walking there. It is in every world of the prototype and in the stages, and never on the live game. The spots are worked out from the land (`client/subbiomes.ts`), so new land needs nothing. A new island of the mountain needs its name in `ISLANDS` there. In a world that people share it moves you for real, but changes nothing else.
+**Go to a subbiome**, the button under it (`client/ui/go-to.ts`), jumps to the middle of any subbiome of the world you are in, because Becca wants to look places over without walking there. It is wherever that menu is, and never on the live game. The spots are worked out from the land (`client/subbiomes.ts`), so new land needs nothing. A new island of the mountain needs its name in `ISLANDS` there. In a world that people share it moves you for real, but changes nothing else.
 
 **When you add a mission, a boss or an area, add its stage.** It is one entry in `STAGES` in `src/rules/features/stages.ts`, at its place in the order. The menu needs nothing else.
 

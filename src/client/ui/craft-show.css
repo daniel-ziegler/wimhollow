@@ -1,0 +1,18 @@
+/* What shows over the Craft button while it crafts (craft-show.ts). */
+#craft-show { position: fixed; z-index: 29; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+#craft-show > * { position: absolute; left: 0; top: 0; }
+#craft-show > :is(.part, .scrap, .thing) { will-change: transform; }
+#craft-show .part > * { display: block; width: 100%; height: 100%; object-fit: contain; }
+#craft-show svg { display: block; overflow: visible; }
+#craft-show .scrap svg { width: 100%; height: 100%; }
+#craft-show .thing .cloth { position: absolute; inset: -14%; width: 128%; height: 128%; }
+#craft-show .thing > div { position: absolute; inset: 0; filter: drop-shadow(0 3px 0 rgb(67 46 34 / .35)); }
+#craft-show .thing > div > * { display: block; width: 100%; height: 100%; object-fit: contain; }
+#craft-show .thing > b { position: absolute; right: -10%; bottom: -12%; padding: .2rem .4rem; border: 2px solid #432e22; border-radius: .6rem; background: #fdf6e3; color: #432e22; font: 700 .95rem/1 Fredoka, sans-serif; }
+#craft-show .seam i { position: absolute; left: 0; top: 0; width: 30px; height: 9px; offset-anchor: 100% 50%; offset-rotate: auto; }
+
+/* The button itself is a thick piece of sewn cloth: it stands up, and goes in under the finger at once. */
+#hud#hud #bag .makes .deeds > .craft:not(:disabled) { position: relative; --edge: color-mix(in srgb, var(--button) 78%, #7a4a22); box-shadow: inset 0 -4px 0 var(--edge), 0 3px 0 var(--ink); transition: transform .16s cubic-bezier(.3, 1.9, .5, 1), box-shadow .1s, background-color .12s; }
+#hud#hud #bag .makes .deeds > .craft:not(:disabled)::before { content: ''; position: absolute; inset: 3px 4px 6px; border: 1.5px dashed var(--edge); border-radius: 1.2rem; pointer-events: none; }
+@media (hover: hover) { #hud#hud #bag .makes .deeds > .craft:not(:disabled):hover { background: var(--button-top); transform: translateY(-1px); box-shadow: inset 0 -4px 0 var(--edge), 0 4px 0 var(--ink); } }
+#hud#hud #bag .makes .deeds > .craft:not(:disabled):active { transform: translateY(3px) scale(1.01, .95); box-shadow: inset 0 -1px 0 var(--edge), 0 0 0 var(--ink); transition-duration: .03s; }

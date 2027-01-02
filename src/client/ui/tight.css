@@ -53,8 +53,8 @@
 @media (max-height: 480px) { #menu#menu .leave { position: static; padding-bottom: .9rem; margin-bottom: 0; } }
 /* Two columns on a phone on its side, so that the way out shows without scrolling. */
 @media (max-height: 480px) and (min-width: 640px) {
-  #menu#menu section:not(:has(.lists, .with-friends)) { width: min(41rem, 100%); }
-  #menu#menu .in:not(.lists, .with-friends) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; align-content: start; align-items: center; > :is(h2, p, .leave) { grid-column: 1 / -1; } > .leave { padding-block: .6rem .2rem; } > .shut + .row + .row { border-top: 0; } > .row { min-width: 0; } }
+  #menu#menu section:not(:has(.lists, .with-friends, .with-chip)) { width: min(41rem, 100%); }
+  #menu#menu .in:not(.lists, .with-friends, .with-chip) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; align-content: start; align-items: center; > :is(h2, p, .leave) { grid-column: 1 / -1; } > .leave { padding-block: .6rem .2rem; } > .shut + .row + .row { border-top: 0; } > .row { min-width: 0; } }
 }
 /* On a phone the card and the row above the list end where the list does. */
 @container pane (max-width: 640px) { #hud#hud#hud #bag .recipes.gear-top > header { padding-right: 0; } #hud#hud#hud#hud.small-bag #bag .recipes.gear-top .makes { margin-right: 0; margin-left: 0; } }

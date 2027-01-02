@@ -268,6 +268,8 @@ export class Adventuring implements App {
     const { x, z } = this.game.position, fight = fightOf(this.game), near = fight.nearest(x, z, IN_A_FIGHT, true);
     return near !== null && !(near === fight.boss && fight.boss.resting) || fight.busy(this.game.you, now) && fight.nearest(x, z, IN_REACH) !== null;
   }
+  /** Whether nothing has fought you for a while. */
+  get peaceful() { return !this.fighting(performance.now()); }
   private fighting(now: number) { return now - this.fought < CALMS; }
 
   /** Everything that E, a click or a tap uses goes through here. */

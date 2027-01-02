@@ -81,3 +81,12 @@ npm run hitches -- --dir /tmp/readable forest windows
 - Loading, a hidden page, an open bag, the screen for your look and breaks over 10 seconds don't count. Pages made with `npm run try` send nothing.
 - A picture's time is only known when the next one begins, so its place, code time and everything else are remembered from the picture before.
 - `SpeedHost` keeps the reports in a Durable Object of its own (`server/speed-save.ts`), away from every world, so a reset doesn't touch them. Above 8 million letters, well over a hundred hours of play, the oldest go.
+
+## Which graphics chip the game gets
+
+Every canvas in 3D asks for the strong chip (`STRONG` in `client/speed.ts`). Give it to any new one too. What browsers make of it, looked up on 2 January 2027:
+
+- **Macs with two chips:** Chrome changes over by itself, and treats a canvas that doesn't ask as one for the weak chip. Changing over can take the picture away for a moment.
+- **Windows:** Chrome, Edge and Firefox ignore it and take the chip that Windows gives the browser, which on a laptop is mostly the weak one. Only the person can change that, in Windows' graphics settings.
+
+So `client/ui/chip-tip.ts` shows people on Windows a card once, when the game runs on a built-in chip and had to draw less sharply or lost its picture, and anyone whose browser draws without a chip. The menu keeps the guide. `/?alone&chip=built-in` and `&chip=software` show both. Firefox only names an old chip that is alike: "Radeon R9 200 Series" can be a built-in or a separate one, so nobody is told anything there.

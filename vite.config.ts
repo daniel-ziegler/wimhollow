@@ -104,7 +104,10 @@ const landAhead: Plugin = {
     // There is one more of those with every new land, and together they took a minute of each build. A test copy has no old worlds, so it makes only the newest one. FEW_LANDS=1 does the same for a test, which would otherwise run into its time limit.
     const lands = [...new Set<import('./src/rules/lands').LandName>([WORLDS[HOME], WORLDS.intro, WORLDS.divided, STAYED, ...(isCopy || process.env.FEW_LANDS ? MOVING_FROM.slice(-1) : MOVING_FROM)])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
-    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const, ...[WORLDS[HOME], STAYED].map(name => ({ kind: 'maps', name, path: null }) as const)])) {
+    const began = Date.now(), files = await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const, ...[WORLDS[HOME], STAYED].map(name => ({ kind: 'maps', name, path: null }) as const)]), version = bundle['version.json'];
+    // For seeing online whether a build found its lands finished (docs/guide/dev-branch.md): then it is a few seconds, and otherwise a minute or more.
+    if (version?.type === 'asset' && !alpha) version.source = JSON.stringify({ ...JSON.parse(String(version.source)), landsTook: Date.now() - began });
+    for (const [{ kind, name, path }, source] of files) {
       if (path) this.emitFile({ type: 'asset', fileName: path.slice(1), source });
       if (name !== HOME && name !== WORLDS[HOME] && name !== STAYED) continue;
       // The page takes these as well, and the land where worlds stay that are older than the newest one (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.

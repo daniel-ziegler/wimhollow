@@ -1,14 +1,15 @@
 import './old-link';
 import './no-lab';
 import { bossesFor } from '../rules/features/bosses/worlds';
-import { isHalted } from './pace';
+import { halt, isHalted } from './pace';
 import { opensMenu } from './escapes';
 import { drawCursors } from './cursor';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
 import { opensWindow } from './ui/opens-window';
-import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRIES_CHIP, TRY, WORLD } from './address';
+import { JUMPS } from './played';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -65,13 +66,13 @@ import { CHECKS_SPEED, SPEED_PAGE, TEAMS_SPEED } from './address';
 import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
-import { Meter } from './speed';
-import { Behind, Quality } from './quality';
+import { chipName, Meter } from './speed';
+import { Behind, drawsSimply, Quality } from './quality';
 import { Freezes } from './freezes';
 import { SpeedWatch } from './speed-watch';
 import { PlayWatch } from './play-watch';
 import { consent } from './consent';
-import { lap, nextPicture, startLap } from './laps';
+import { before, lap, nextPicture, startLap } from './laps';
 import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { pieceMs } from './calm';
 import { breath, Loading } from './ui/loading';
@@ -79,6 +80,7 @@ import { showUpdate } from './ui/updated';
 import { world as opening } from './ui/start-button';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
+import { ChipTip, guideFor, isCharging } from './ui/chip-tip';
 import { hurry, meanwhile } from './view/ahead';
 import { BOSSES } from './view/features/bosses';
 import { CREATURES } from './view/features/figures';
@@ -134,6 +136,8 @@ const notes = new Notes(() => noted);
 // Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
 // bring it back by themselves, so every press asks for it. First of all listeners, before any of those stops the press.
 window.addEventListener('pointerdown', () => window.focus(), true);
+/** The line to a world on the server, which you go out of while the browser can't draw it. */
+let resting: Connection | null = null;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
 const mouse = new Mouse();
 /** Short breaks, as after an update, are only mentioned when they last longer than this. */
@@ -161,7 +165,9 @@ let prepared = false, loaded = false, waiting: string | null = null;
 /** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
 const failed = () => { if (!prepared) opening.failed(); if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
-const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
+const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; }, OURS);
+/** Whether play is recorded here for whoever ticked the box for it (docs/plays.md): in the alpha, and in the team's shared worlds. */
+const RECORDS = AS_ALPHA || (door !== null && OURS);
 void door?.open();
 /** On the page for fighting the camps together: who somebody is there, asked while the rest loads. */
 const comes = TOGETHER ? askWho() : null;
@@ -216,7 +222,7 @@ hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
 if (WATCHES_DARK) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
-const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, () => ({ points: Math.max(1, innerWidth * innerHeight), ratio: devicePixelRatio }), level => view.fit(level), text => hud.notice(text));
+const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, () => ({ points: Math.max(1, innerWidth * innerHeight), ratio: devicePixelRatio }), level => view.fit(level), text => hud.notice(text), () => view.renderer.info.memory.textures + view.renderer.info.memory.geometries);
 menu.ways.quality = quality;
 menu.ways.pauses = (alone || solo) && !TOGETHER;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
@@ -225,11 +231,18 @@ if (KEEPS) menu.ways.leaves = { label: 'Save and exit to main menu', save: () =>
 // The world that everyone shares isn't in the main menu. It has a first screen of its own, which asks for the name.
 else if (!alone) menu.ways.leaves = { label: 'Save and exit', save: () => saveAndGo(), go: () => location.reload() };
 else if (!__TRY__) menu.ways.leaves = { label: 'Exit to main menu', note: 'Nothing on this page is saved. It is only for trying things.', save: null, go: () => location.assign(MAIN_MENU) };
-if (AS_ALPHA) menu.ways.records = consent;
+if (RECORDS) menu.ways.records = consent;
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone || solo) location.reload(); else reloading = true;
+});
+/** Where the computer may have a better graphics chip than the one in use, the menu says how to change over, and a small card does so once. Not for a program. */
+let chipTip: ChipTip | null = null;
+if (TRIES_CHIP !== null || !navigator.webdriver) void isCharging().then(charging => {
+  const guide = guideFor(TRIES_CHIP === null ? { chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), agent: navigator.userAgent, charging }
+    : { chip: TRIES_CHIP === 'software' ? 'SwiftShader' : 'Intel(R) UHD Graphics', agent: 'Windows NT 10.0 Chrome/140', charging: null });
+  if (guide) chipTip = new ChipTip(guide, menu.addChip(guide));
 });
 if (takesReports()) offerReport(alone || solo, () => ({ x: game.position.x, z: game.position.z, world }), text => hud.notice(text));
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
@@ -252,16 +265,16 @@ const recorder = new Recorder({
   using: () => usingNow(),
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
-// In every world of the prototype, but not on the live game or a page for trying one thing.
-if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === null ? null : game.land.map);
-if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
+// Where the team looks things over, but not in a world that people play in, unless they ask for it, and not on a page for trying one thing.
+if (REST === null && (STAGE !== null || (!TRY && JUMPS))) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && JUMPS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   if (!TOGETHER) notes.offer();
 }
 opensWindow();
-/** In the alpha, and only for whoever ticked the box for it. */
-const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
+/** Only for whoever ticked the box for it. */
+const plays = RECORDS ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); plays?.says(message); return to.send(message); } });
 
@@ -273,10 +286,11 @@ await wake();
 await loading.step('Lighting the fireflies…', 0.92, 2);
 // Browsers build that beside the page, which has time for the bosses then.
 const lit = view.ready(10_000);
-await meanwhile(lit, spare);
+await meanwhile(lit, drawsSimply() ? [] : spare);
 await lit;
-await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
-await hover?.warm(adventuring!.creatures, 5_000);
+const simply = drawsSimply();
+if (!simply) await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
+if (!simply) await hover?.warm(adventuring!.creatures, 5_000);
 if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
@@ -369,14 +383,14 @@ function connect(name: string, friend?: Friend) {
       hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
     },
   }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() });
-  connection = heard(line);
+  connection = heard(line); resting = line;
   saveAndGo = async () => (await line.leave() ? null : 'The world can’t be reached right now, so the game can’t save where you are standing. All that you found and built is safe.');
 }
 
 /** The room for fighting the camps together. The server is the only one that keeps it. */
 function connectTogether(name: string) {
   bossesFor(false);
-  connection = heard(new Connection(world, name, {
+  connection = heard(resting = new Connection(world, name, {
     message: message => { receive(message); if (message.t === 'welcome' && mine.who) connection?.send({ t: 'ask', feature: 'testing', ask: { build: mine.who.build } }); },
     waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
     ended: why => {
@@ -390,6 +404,7 @@ function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${s
 function take(sent: ServerMessage) {
   const message = understood(sent);
   if (!message) return;
+  const goes = message.t === 'left' && message.away ? game.people.get(message.id)?.name : undefined;
   // Before anything else, so that a page which fails at something newer still changes to the new version.
   if (message.t === 'welcome' && !alone && !solo) void reloadIfUpdated();
   // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
@@ -413,7 +428,7 @@ function take(sent: ServerMessage) {
     // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
     case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
       if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
-    case 'left': fightOf(game).left(message.id); break;
+    case 'left': fightOf(game).left(message.id); if (goes) hud.notice(`${goes} is away for a moment`); break;
     case 'safe': case 'tick': case 'bag': case 'learned': break;
   }
 }
@@ -422,10 +437,8 @@ function meetLook({ looks, choose }: LookNews) {
   const own = looks.find(([id]) => id === game.me?.id)?.[1];
   if (own && !alone && !solo) keepOwnLook(own);
   if (!BEGINS) { if (choose) connection?.send({ t: 'ask', feature: 'look', ask: { picks: PLAIN } }); else if (DEV) pickLook(); return; }
-  if (choose || ((WAKES || (!KEEPS && callsAgain())) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
+  if (choose || (WAKES && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
 }
-/** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has solved a puzzle. */
-const callsAgain = () => { const things = [...game.land.things.values()]; return game.intro && hasWim(things) && !things.some(t => t.kind === 'garden' && t.state.solved === true); };
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
@@ -594,8 +607,18 @@ const chip = device(view);
 lost.tell = () => {
   const { info } = view.renderer, { x, z } = game.position;
   return [`World ${world}, at ${x.toFixed(0)}, ${z.toFixed(0)}, ${loaded ? 'playing' : 'loading'}, ${game.people.size} people`,
+    `Longest parts of the last picture: ${before.map(([part, ms]) => `${part} ${ms} ms`).join(', ') || 'none over 2 ms'}`,
+    `New paints lately: ${view.shaders.lately.map(({ at, paint }) => `${paint} ${((performance.now() - at) / 1000).toFixed(1)} s before`).join(', ') || 'none'}`,
     `Drawn: ${info.render.calls} calls, ${info.render.triangles} triangles, ${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? 0} shaders`, ...chip];
 };
+let stood = false;
+lost.went = () => {
+  quality.again();
+  // A server's world goes on, so you go out of it. One's own stands still.
+  if (resting) { online = false; calm(); resting.rest(); }
+  else if (loaded && !isHalted()) { stood = true; halt(true, document.body); }
+};
+lost.back = () => { if (stood) { stood = false; halt(false, document.body); } resting?.again(); };
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone || solo) : null;
 const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
@@ -667,4 +690,5 @@ function picture() {
   watch?.frame(elapsed, performance.now() - now, counts);
   plays?.frame(elapsed, online && loaded && !isHalted(), counts);
   quality.frame(elapsed, counts && !tour, performance.now() - now);
+  chipTip?.frame(elapsed, counts && !tour && (adventuring?.peaceful ?? true), quality.lowered || TRIES_CHIP !== null);
 }
