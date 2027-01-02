@@ -46,7 +46,6 @@ import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { leadCard } from './lead-card';
 import { pickCard } from './pick-card';
-import { craftCard, held as inHands } from './craft-card';
 import { strengthCard } from './strength-card';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
 import { ROLES } from '../../../rules/first-role';
@@ -313,16 +312,6 @@ export const patchwork: StartScreen = app => {
   const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, glows = element.querySelector<SVGSVGElement>('.auras')!, now = part('.now'), sum = part('.sum'), does = part('.does');
   leadCard(element.querySelector('.roles') ?? tray);
   const drawPicks = pickCard(app, element.querySelector('.roles') ?? tray);
-  const drawCraft = craftCard(app, element.querySelector('.roles') ?? tray, () => ({ fights, board }));
-  /** A patch that was just crafted, until the bag has it. Then it is in hand. */
-  let crafted: ItemId | null = null;
-  inHands.take = item => { crafted = item; holdsIt(); };
-  function holdsIt() {
-    if (!crafted || !open || fights || !spare().some(s => s.item === crafted)) return;
-    const item = crafted; crafted = null;
-    take({ what: 'piece', item, from: -1, over: overs.has(item) }); draw();
-    tray.querySelector(`[data-spare="${item}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
   const ghost = document.createElement('div');
   ghost.id = 'piece'; ghost.hidden = true;
   document.getElementById('hud')!.append(ghost);
@@ -848,7 +837,7 @@ export const patchwork: StartScreen = app => {
     showWay(svg, makesRoom);
     made = makesRoom;
     if (lights_ !== drawnLights) glows.innerHTML = drawnLights = lights_;
-    if (!moving) { drawPicks(); drawCraft(); }
+    if (!moving) drawPicks();
     greet(); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_);
@@ -1333,7 +1322,7 @@ export const patchwork: StartScreen = app => {
       const { bag, worn } = game;
       if (seen.bag === bag && seen.worn === worn) return;
       seen = { bag, worn };
-      good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw(); holdsIt();
+      good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw();
     },
     news(news) {
       const m = news as PatchworkNews;
