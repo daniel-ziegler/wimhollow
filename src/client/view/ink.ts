@@ -293,6 +293,15 @@ export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, f
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFrom: { value: from } };
   return paint;
 };
+/** Only what is this far in front of it hides it, in tiles. */
+const LYING_CLEAR = '.2';
+/** What lies on the ground, in its own colors through the leaves and ferns that hide it, for whoever is close: from `reach.from` tiles away it grows clearer until `reach.to`. What is right at its foot, such as grass, doesn't count, and it never shows over people, creatures or things. */
+export const inkLying = (reach: { from: number; to: number }) => {
+  const paint = make(/* glsl */`in vec3 color; uniform vec2 uYou; out vec3 vOwn; out float vClose; void main() { vec4 w = PLACE*vec4(position, 1.); vOwn = color; vClose = smoothstep(${reach.from.toFixed(1)}, ${reach.to.toFixed(1)}, distance(w.xz, uYou)); gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*${LYING_CLEAR}; }`,
+    /* glsl */`in vec3 vOwn; in float vClose; void main() { if (vClose < .01) discard; o = vec4(screen(mix(vOwn, vec3(1.), .12)), .88*vClose); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | SHAPE, stencilWriteMask: 0 });
+  paint.uniforms = { ...INK_VALUES, uYou: { value: new THREE.Vector2(1e6, 1e6) } };
+  return paint;
+};
 /** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. from: nothing shows below this height, because grass always hides a little there. */
 export const HIDDEN = 8;
 /** Marks the whole shape of a figure, hidden or not, for a halo that shows through other creatures too. Shared with forest/unseen.ts, which is done by then. */
