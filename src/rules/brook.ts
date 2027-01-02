@@ -59,8 +59,8 @@ export const sidesOf = (turn: Bridge): (readonly [x: number, z: number, r: numbe
 };
 /** How much of each end of a bridge is a ramp without sides, where people step on from anywhere: as much as is painted without stones along it, and low enough to step up to. */
 const RAMP = 1.6;
-/** One side of a bridge: a straight line through this spot, from `from` to `to` along it. */
-export interface Rail { readonly x: number; readonly z: number; readonly cos: number; readonly sin: number; readonly from: number; readonly to: number }
+/** One side of a bridge: a straight line through this spot, from `from` to `to` along it. Between two stones of a small ruin it is as thick as each of them at its ends: `radius` at 0, and `grows` with every tile. */
+export interface Rail { readonly x: number; readonly z: number; readonly cos: number; readonly sin: number; readonly from: number; readonly to: number; readonly radius?: number; readonly grows?: number }
 /** What stops people on a map, where each circle along a bridge knows the side that it is a part of, so that `Land` can take that for a smooth wall. The dents between the circles held whoever walked along them at a slant.
  * The map has circles along the ramps too, and saved worlds stand on it, so those are left out here. */
 export function bridgeSides({ wild }: WorldMap, solids: readonly Solid[]): (Solid & { rail?: Rail })[] {
@@ -82,10 +82,12 @@ export function bridgeSides({ wild }: WorldMap, solids: readonly Solid[]): (Soli
     return !of ? [s] : farFrom(of.rail, s.x, s.z) < 0.01 ? [{ ...s, rail: of.rail }] : [];
   }), ...added];
 }
-/** The spot on a side of a bridge that is nearest to a place. */
-export function nearestOnRail({ x, z, cos, sin, from, to }: Rail, px: number, pz: number) {
-  const t = Math.max(from, Math.min(to, (px - x) * cos - (pz - z) * sin));
-  return { x: x + t * cos, z: z - t * sin };
+/** The spot on a side of a bridge that is nearest to a place, and how thick it is there. */
+export function nearestOnRail({ x, z, cos, sin, from, to, radius = SIDE.radius, grows = 0 }: Rail, px: number, pz: number) {
+  // Where it gets thicker, its edge is nearest a little further that way.
+  const leans = grows ? Math.abs((px - x) * sin + (pz - z) * cos) * grows / Math.sqrt(1 - grows * grows) : 0;
+  const t = Math.max(from, Math.min(to, (px - x) * cos - (pz - z) * sin + leans));
+  return { x: x + t * cos, z: z - t * sin, radius: radius + grows * t };
 }
 const farFrom = (rail: Rail, x: number, z: number) => { const at = nearestOnRail(rail, x, z); return length(at.x - x, at.z - z); };
 /** Whether something this wide stands on the floor of a bridge, or in the way right at its end. */

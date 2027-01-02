@@ -59,6 +59,25 @@ it('people step onto the ramps of every bridge over a river from both sides, and
   expect(wrong).toEqual([]);
 });
 
+it('nobody catches on the edge of water that they could walk along', () => {
+  const { land } = started('divided').world, { size } = land.map, held: string[] = [], S = Math.SQRT1_2;
+  let seed = 7, tried = 0;
+  const any = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let i = 0; i < 400_000; i++) {
+    const x = any() * size, z = any() * size, [dx, dz] = ([[1, 0], [-1, 0], [0, 1], [0, -1], [S, S], [S, -S], [-S, S], [-S, -S]] as const)[Math.floor(any() * 8)]!;
+    // Right before deep water, with room to go on at 60 degrees to one side.
+    if (!land.canWalk(x, z) || land.canWalk(x + dx * 0.25, z + dz * 0.25) || land.wading(x + dx * 0.25, z + dz * 0.25) < 1) continue;
+    if (![1, -1].some(side => [0.15, 0.3, 0.45, 0.6].every(far => land.canWalk(x + (dx * 0.5 - side * dz * 0.866) * far, z + (dz * 0.5 + side * dx * 0.866) * far)))) continue;
+    const body = { x, z, facing: 0 };
+    for (let step = 0; step < 15; step++) land.walk(body, { dx, dz }, true);
+    tried++;
+    if (Math.hypot(body.x - x, body.z - z) < 0.25) held.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
+  }
+  // A few lie in real corners, as between the water and a rock. Before people slid at any slant, many were held.
+  expect(tried).toBeGreaterThan(200);
+  expect(held.length / tried, held.join(' | ')).toBeLessThan(0.02);
+});
+
 it('a bridge carries everyone from end to end, and enemies after somebody on it never stand in the river beside it', () => {
   let now = 1e12;
   const { world, adventure } = started('divided', () => now), { land } = world, decks = land.map.wild!.decks!.filter(d => d.long > 0), wrong: string[] = [];
