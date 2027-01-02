@@ -12,7 +12,8 @@ import { thrust } from '../wind/thrust';
 import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
 import { offGround } from '../people';
-import { ribbon } from './dash';
+import { shareOf } from '../../others';
+import { TornAir } from '../torn-air';
 
 const FAR = tuned('edelweiss_spear', 'Dash of the right click', { ...LUNGE }, { one: ['How far with one stab, tiles', 0, 8], two: ['How far with two stabs, tiles', 0, 10], three: ['How far with three stabs, tiles', 0, 12], speed: ['Speed, tiles a second', 8, 66], homes: ['Bends towards an enemy, radians', 0, 1], stops: ['Stops this far from an enemy, tiles', 0.4, 3], gap: ['Between two stabs, ms', 50, 400], second: ['Second stab carries you, tiles', 0, 4], last: ['Last stab carries you, tiles', 0, 4], near: ['Carries you this close to an enemy, tiles', 0.3, 3] }, () => { Object.assign(LUNGE, FAR); });
 const LIGHT = tuned('edelweiss_spear', 'Light of the dash', { glow: 0.8, charging: 0.35, flat: 1.15, high: 9, wide: 1, longest: 4, fade: 260, burst: 1.5 }, {
@@ -24,13 +25,14 @@ const POINT = tuned('edelweiss_spear', 'Light of the second and last stab', { lo
   long: ['Length', 0, 3], wide: ['Width', 0, 3], last: ['How much bigger the last is', 0.5, 3], body: ['How bright the body is', 0, 1], stays: ['How long you see it, ms', 0, 400], fade: ['Time to fade, ms', 30, 800], strong: ['Strength', 0, 1],
 });
 const LAST = WEAPONS.edelweiss_spear.moves.length + 2, SHOOTS = 45, RING = 240, STANDS = 110, STILL: More = { side: 0, x: 0, z: 0, give: 0, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [[0, 0, 0, 0], [0, 0, 0, 0]] };
+const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`, GLOW = hex(DAWNLIGHT[0]), CORE = hex(DAWNLIGHT[1]);
 const DAWNING: Tint = [new THREE.Color(DAWNLIGHT[1]), new THREE.Color(DAWNLIGHT[0])];
 /** From its butt to a little past its point, in tiles from the hand. */
 const SHAFT = [-0.85, 1.75] as const;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** ends: when the first stab lands, which ends the dash. from: where they were as it began. */
-interface Run { at: number; ends: number; from: { x: number; z: number } | null; streak: THREE.Group }
+interface Run { at: number; ends: number; from: { x: number; z: number } | null; air: TornAir }
 
 /** at: when the stab lands. */
 interface Point { who: number; at: number; big: number; seed: number }
@@ -43,16 +45,12 @@ class SpearScene implements Scene {
 
   private begin(who: number, now: number) {
     this.end(who);
-    const streak = new THREE.Group();
-    streak.add(ribbon(0.36, DAWNLIGHT[0], 1), ribbon(0.2, DAWNLIGHT[1], 2)); streak.visible = false;
-    this.group.add(streak);
-    this.runs.set(who, { at: now, ends: now, from: null, streak });
+    this.runs.set(who, { at: now, ends: now, from: null, air: new TornAir(this.group) });
   }
   private end(who: number) {
     const run = this.runs.get(who);
     if (!run) return;
-    this.group.remove(run.streak);
-    for (const mesh of run.streak.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    run.air.end();
     this.runs.delete(who);
   }
 
@@ -91,8 +89,8 @@ class SpearScene implements Scene {
       if (!person || over >= 1) { this.end(who); continue; }
       const { x, z, facing } = person.shown, begins = !run.from, from = run.from ??= { x, z }, dx = x - from.x, dz = z - from.z, gone = Math.hypot(dx, dz), was = person.pose, turn = was?.turn ?? facing;
       if (begins && LIGHT.burst > 0) airOf(game).ring({ x, z, far: LIGHT.burst, at: now, ends: now + RING, from: 0.25, early: 3, tint: tintOf('edelweiss_spear', elementsOf(game).edges.get(who)) });
-      const far = Math.min(LIGHT.longest, gone + 0.3) * (1 - over);
-      run.streak.visible = gone > 0.15; run.streak.position.set(x, 0.5, z); run.streak.rotation.y = gone > 0.15 ? Math.atan2(dx, dz) : turn; run.streak.scale.set((1 - over * 0.7) * LIGHT.wide, 1, far);
+      const long = gone > LIGHT.longest ? LIGHT.longest / gone : 1;
+      run.air.show({ x: x - dx * long, z: z - dz * long }, { x, z }, { wide: 1.15 * LIGHT.wide, much: shareOf(who), over, now, speed: gone / Math.max(40, Math.min(ms, run.ends - run.at)) * 1000, high: 0.5, glow: GLOW, core: CORE });
       // The body is flat at once, and stands up again as the first stab lands.
       const up = Math.min(1, ms / 40), k = up * (1 - Math.min(1, Math.max(0, now - run.ends) / STANDS)) ** 2, flat = LIGHT.flat * k, more = was?.more ?? STILL;
       person.pose = { ...was, turn, glow: Math.max(was?.glow ?? 0, LIGHT.glow * up * (1 - over)), lean: mix(was?.lean ?? 0, LIGHT.flat, k), drop: mix(was?.drop ?? 0, 0, k), hop: mix(was?.hop ?? 0, LIGHT.high, k), flies: k,
