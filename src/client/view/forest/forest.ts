@@ -17,6 +17,8 @@ import { solidRadius, thingInfo } from '../../../rules/things';
 import { LAMPLIGHT, LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
 import { Clippings, type Grown } from './clippings';
+import type { Bits } from '../features/bits';
+import { PIECES as LOOSE } from '../../makings/matter';
 import { Flapkins } from './flapkins';
 import { Fireflies, flowerLamp } from './night';
 import type { LandView, Look } from '../land';
@@ -130,6 +132,8 @@ function lowPart(g: THREE.BufferGeometry): Float32Array {
   for (let i = 0; i < many; i += 3) { const own = [0, 1, 2].map(k => index ? index.getX(i + k) : i + k); if (own.every(k => p.getY(k) < 2 && p.getW(k) > 1.5 && p.getW(k) < 2.5) && own.some(k => p.getY(k) > 0.05)) for (const k of own) all.push(p.getX(k), p.getY(k), p.getZ(k)); }
   return new Float32Array(all);
 }
+/** What comes off the ground with something that bursts: earth where nothing grows, and spores in the Mushroom Hollow. */
+const CRUMBS = [0xa88458, 0x8a6a48, 0xc2a06c], SPORES = [0xf0a3c8, 0xb48ae0, 0xfff3c0];
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 /** A rare tree, which is a thing and no scenery. up: on the mountain, where the ground isn't the forest's. */
@@ -1019,6 +1023,19 @@ export class ForestView implements LandView {
       this.clippings.cut(sort === 'petal' ? { ...at, leaf: petal } : sort === 'crumb' ? { ...at, leaf: soil![n % soil!.length]! } : at, all ? Math.atan2(at.x - x, at.z - z) : dir, all ? 0.5 : spread, speed, 0.1, sort);
     }
     return true;
+  }
+  /** Something full of leaves bursts: whole leaves of these colors fly out all around, and some of what lies or grows on the ground here comes along. In the Mushroom Hollow these are spores too. */
+  bursts(x: number, z: number, leaves: number, colors: readonly number[], ground: number, speed: number, wide: number, bits: Bits) {
+    const first = Math.random() * 7;
+    // Clippings are painted like the meadow, which isn't drawn up on the mountain.
+    if (this.land.beyond(x, z)) bits.fling({ ...LOOSE.leaf, size: [0.085, 0.125] }, leaves, x, z, 0, Math.PI, speed, colors, 0.35, wide);
+    else for (let i = 0; i < leaves; i++) {
+      // Evenly around, or a few would leave a gap on one side.
+      const a = first + (i / leaves) * 2 * Math.PI, off = wide * Math.random();
+      this.clippings.cut({ x: x + Math.sin(a) * off, z: z + Math.cos(a) * off, leaf: colors[i % colors.length]! }, a, 0.35, speed, 0.3, 'leaf', 1.25 + 0.5 * Math.random());
+    }
+    bits.throw('dust', ground, x, z, 0, Math.PI, speed * 0.7, CRUMBS, 0.08, wide + 0.35);
+    if (!this.above(x, z) && (this.wild.hollow?.(x, z) ?? 0) > 0.5) bits.throw('spore', Math.ceil(ground / 2), x, z, 0, Math.PI, speed * 0.7, SPORES, 0.35, wide);
   }
   /** The firs of the mountain near a place, which only its drawing knows one by one. */
   firsNear(x: number, z: number, far: number): readonly Scenery[] { return this.mountain?.firsNear(x, z, far) ?? []; }

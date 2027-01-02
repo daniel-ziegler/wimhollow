@@ -14,7 +14,7 @@ const SORTS = {
 export type ClippingSort = keyof typeof SORTS;
 interface Clipping { sort: ClippingSort; tone: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; fromX: number; fromZ: number; age: number; life: number; long: number; wide: number; turn: number; spin: number; bend: number; leaf: THREE.Color | null }
 
-const MOST = 140, STEPS = 5, NUMBERS = 14;
+const MOST = 220, STEPS = 5, NUMBERS = 14;
 /** How much the air holds them back. */
 const DRAG = 2.6;
 /** The paint makes everything lighter, so that grass shows over grass. What has a color of its own is darker before that. */
@@ -50,11 +50,11 @@ export class Clippings {
   /** One to show before the first is cut, so that its paint is ready. */
   sample() { const one = new THREE.Mesh(this.mesh.geometry, this.mesh.material); one.frustumCulled = false; return one; }
 
-  /** Cuts one off. dir and spread: which way it flies, in radians. y: how high it starts. */
-  cut({ x, z, leaf }: Grown, dir: number, spread: number, speed: number, y: number, sort: ClippingSort = 'blade') {
+  /** Cuts one off. dir and spread: which way it flies, in radians. y: how high it starts. big: 1 for as large as a scrap. */
+  cut({ x, z, leaf }: Grown, dir: number, spread: number, speed: number, y: number, sort: ClippingSort = 'blade', big = 1) {
     const own = SORTS[sort];
     if (!fewer(1)) return;
-    const a = dir + (Math.random() * 2 - 1) * spread, v = speed * (0.45 + Math.random() * 0.7), much = small();
+    const a = dir + (Math.random() * 2 - 1) * spread, v = speed * (0.45 + Math.random() * 0.7), much = small() * big;
     if (this.list.length >= MOST) this.list.shift();
     this.list.push({ sort, tone: sort === 'leaf' ? 0.92 + Math.random() * 0.4 : 1, x, y, z, vx: Math.sin(a) * v, vy: within(own.up) * Math.max(1, Math.sqrt(speed / 3)), vz: Math.cos(a) * v, fromX: x, fromZ: z, age: 0, life: within(own.life), long: within(own.long) * much, wide: within(own.wide) * much, turn: Math.random() * 7, spin: (Math.random() < 0.5 ? -1 : 1) * (2.5 + Math.random() * 4), bend: (Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.4), leaf: leaf === null ? null : new THREE.Color(leaf).multiplyScalar(OWN[sort]) });
   }
