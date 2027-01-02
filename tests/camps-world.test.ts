@@ -8,7 +8,7 @@ import { STEP_MS } from '../src/rules/config';
 import { nextNight } from '../src/rules/daytime';
 import { wayTo } from '../src/client/allies/way';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
-import { densOf, heal, hurtPlayer, impsIn } from '../src/rules/features/combat';
+import { densOf, heal, hurtPlayer, impsIn, spawnFoe } from '../src/rules/features/combat';
 import { hasBeaten, type LateKind } from '../src/rules/features/late';
 import { levelOf, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
 import { FALLS, wakesAt } from '../src/rules/features/revive';
@@ -300,4 +300,23 @@ it('lets Brightbeard wander the Giant Trees: he tells people that they are too w
   expect(until(() => told.length > 0, 90)).toBe(true); expect(told[0]).toContain('yard'); w.run(9000);
   expect(far(him(), him().home)).toBe(0); w.run(60_000); expect(far(him(), him().home)).toBe(0);
   for (const p of [ann, bo]) go(adventure, p, 'barracks', [0, 30]); w.run(1000); expect(him().act).toBe('rise');
+}, 120_000);
+
+it('lets Brightbeard beat the enemies that somebody fights, which brings nobody anything, and then tells them what he thinks', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), told: string[] = [], news = adventure.news.bind(adventure), did = new Set<string>();
+  adventure.news = ((feature: string, data: { kind?: string; more?: { roams?: { says?: string; blow?: { act: string } } } }, player?: Player) => { const roams = data.kind === 'knightshift' ? data.more?.roams : undefined; if (roams?.blow) did.add(roams.blow.act); if (roams?.says && !roams.says.startsWith('Hmmm') && told.at(-1) !== roams.says) told.push(roams.says); news(feature as never, data as never, player); }) as never;
+  const fights = (who: Player, lasts: number) => [0, 1, 2, 3, 4].flatMap(i => { const at = adventure.land.nearestFree(who.x + Math.sin(i * 1.25) * 5, who.z + Math.cos(i * 1.25) * 5), foe = spawnFoe(adventure, i % 2 ? 'cub' : 'imp', at.x, at.z, null, 0, lasts); if (foe) foe.target = who.id; return foe ? [foe] : []; });
+  const until = (done: () => boolean, most = 60) => { for (let i = 0; i < most * 10 && !done(); i++) { heal(adventure, ann, 999); w.run(100); } return done(); };
+  openTrail(adventure, 'done'); adventure.moveTo(ann, 102, 450); w.run(1500);
+  const xp = adventure.recall('levels:xp:' + adventure.key(ann)), bag = JSON.stringify(adventure.bag(ann)), foes = fights(ann, 40); expect(foes.length).toBeGreaterThan(3);
+  for (const foe of foes) foe.hitBy.add(adventure.key(ann));
+  expect(until(() => told.length > 0)).toBe(true);
+  expect(foes.every(f => f.hp === 0)).toBe(true); expect(did.size).toBeGreaterThan(1); expect(told[0]).toBe('Ah, you’re too weak to fight!');
+  expect(adventure.recall('levels:xp:' + adventure.key(ann))).toBe(xp); expect(JSON.stringify(adventure.bag(ann))).toBe(bag);
+  // Not again for some minutes, so nobody can have him do their fights.
+  w.run(12_000); const more = fights(ann, 40); did.clear(); until(() => did.size > 0, 30); expect(did.size).toBe(0); expect(more.some(f => f.hp > 0)).toBe(true);
+  // Whoever is strong enough for him is dared, and never called weak.
+  highest(adventure, 'Bo'); const bo = w.join('Bo'); adventure.give(bo, { storm_pearl: 1 }); adventure.moveTo(ann, 20, 20); adventure.moveTo(bo, 102, 450); w.run(3000); w.skip(w.now + 15 * 60_000); told.length = 0; did.clear();
+  for (let i = 0; i < 900 && !told.length; i++) { heal(adventure, bo, 999); if (i % 50 === 0 && !did.size) fights(bo, 40); w.run(100); }
+  expect(did.size).toBeGreaterThan(0); expect(told[0]).toContain('yard'); expect(told[0]).not.toContain('weak');
 }, 120_000);
