@@ -13,6 +13,7 @@ import { canoe } from './canoe';
 import { steedScreen } from './steed';
 import { combat } from './combat';
 import { crags } from './crags';
+import { powersTry } from './powers-try';
 import { chatting } from './chatting';
 import { chopping } from './chopping';
 import { slicing } from './slicing';
@@ -101,4 +102,4 @@ const campScreen: StartScreen = app => {
   const page = (TOGETHER ? togetherTry : islesAlone)(app), gate = watchGate(app);
   return { ...page, welcome() { gate.welcome?.(); page.welcome?.(); }, news(news) { gate.news?.(news); page.news?.(news); }, frame(now, elapsed) { gate.frame?.(now, elapsed); page.frame?.(now, elapsed); } };
 };
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { tough: tankTry, tricks: trickTry, knacks, finds: findSign, rose, thread, isles: campScreen, mist, wading, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, ghostCook: ghostRing, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, weaponMaps, patchPicks, firstRole, ladders, patchTeacher, riddles, homeward, houses, waystones, requests, beachGate, market, mender, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, pulling, combat, fireball, dash, simmer, harp, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, tendrils, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, rally, testing, campGrounds: stageAllies, stumpSpirit, steed: steedScreen, tips };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { tough: tankTry, powers: powersTry, tricks: trickTry, knacks, finds: findSign, rose, thread, isles: campScreen, mist, wading, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, ghostCook: ghostRing, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, weaponMaps, patchPicks, firstRole, ladders, patchTeacher, riddles, homeward, houses, waystones, requests, beachGate, market, mender, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, pulling, combat, fireball, dash, simmer, harp, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, tendrils, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, rally, testing, campGrounds: stageAllies, stumpSpirit, steed: steedScreen, tips };

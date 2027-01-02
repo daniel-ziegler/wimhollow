@@ -12,6 +12,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'patch-ideas': 'Tap Menus, then Patchwork, and move things until the layout points at the top go up. Then close it and land Finishers to feel the difference.',
   'middle-hearts': 'Land a Finisher and watch the heart beat and the bells ring around you. Then tap Menus and Patchwork, and move both: the more goes off beside them, the more they do. In a corner they hardly help.',
   'strong-edge': 'Tap Menus, then Patchwork, and move a patch into the gold notch of your shield, boots or pendant: it works twice as well there. Then swap your weapon with the button at the left and see where its notch is.',
+  'pendant-powers': 'Tap your pendant’s button in the fight, then open “Change” at the left and pick the next ability. Which of the six do you want to press again, and which feel flat?',
   'tank-pendants': 'Hit with the big sword button and tap your pendant’s button. Then swap the pendant with the button at the left.',
   'cat-crits': 'Hold the big sword button. A golden star is a critical hit: it sets off your Seed Pod, and that your Echo Shell. Then tap Menus, then Patchwork, tap the Black Cat, and pack more Shadow around it.',
   'last-blow': 'Hit the dazed Tollstorm once with the big sword button. Does it feel like you just beat a boss?',

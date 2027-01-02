@@ -7,7 +7,7 @@ import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, standUp, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
-import { isChatting } from '../chatting';
+import { isChatting, isHidden } from '../chatting';
 import { bossPage } from '../cooking';
 import { lateGifts, wonLate, type LateKind } from '../late';
 import { gainXp } from '../levels';
@@ -450,7 +450,9 @@ export abstract class Boss {
     if (act === 'chase' || act === 'swing') { this.chase(now); return; }
     if (act !== 'wait' && act !== 'walk') { this.run(now); return; }
 
-    const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near[0];
+    const all = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), near = all.filter(p => !isHidden(this.adventure, p)), who = this.minds(near) ?? near[0];
+    // Whoever it fought is gone from its sight: it stands and looks around, and doesn't go home.
+    if (!who && all.length) { this.bored = 0; if (act !== 'wait') this.begin('wait'); this.face(this.facing + Math.sin(this.step / 9) * 0.6, 0.1); return; }
     if (!who) { this.idle(); return; }
     this.bored = 0;
     const away = far(this, who);
@@ -491,7 +493,7 @@ export abstract class Boss {
   }
   /** Whom it goes after right now: whoever it is angriest at, or else whoever it was after, or whoever is nearest. */
   protected goal(): Player | null {
-    const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near.find(p => p === this.target) ?? near[0] ?? null;
+    const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3 && !isHidden(this.adventure, p)).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near.find(p => p === this.target) ?? near[0] ?? null;
     if (who) this.bored = 0;
     return who;
   }

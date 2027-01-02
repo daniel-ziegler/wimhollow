@@ -364,6 +364,8 @@ export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: n
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 /** Called as a left click begins, before anything of it is worked out. leaves: after how many milliseconds it sends something out, or null for a blade. */
 export const LEFTS: ((adventure: Adventure, player: Player, leaves: number | null) => void)[] = [];
+/** Whether their next attack is the last move of their combo, wherever they are in it (powers.ts). */
+export const AMBUSH: ((adventure: Adventure, player: Player) => boolean)[] = [];
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 /** Ends what somebody's weapon was about to send out, and returns whether there was anything. For every weapon in CASTS, see `interrupt`. */
 export const BROKEN: ((adventure: Adventure, player: Player) => boolean)[] = [];
@@ -679,7 +681,7 @@ class Fight {
     const out = leaps && now < hero.leaps;
     // Presses can arrive unevenly, so one may come a little early.
     if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player)) || EMPTY_HANDED.has(player) || (isAway(adventure, player) && !CATCHES.now(adventure, player))) return;
-    const last = weapon.moves.length - 1, opens = out && hero.opens, kept = on && !opens && hero.kept?.weapon === name && now <= hero.kept.until ? hero.kept : null, was = kept ?? hero, goesOn = kept !== null || !opens && !first && now <= hero.free + chainOf(name, hero.quick) + LATE + (hero.finale && hero.finale < hero.finales ? FINALE.waits : 0), finale = goesOn ? nextFinale(was.move === last, was.finale, hero.finales) : 0;
+    const last = weapon.moves.length - 1, dashed = out && hero.opens, opens = dashed || AMBUSH.some(hides => hides(adventure, player)), kept = on && !opens && hero.kept?.weapon === name && now <= hero.kept.until ? hero.kept : null, was = kept ?? hero, goesOn = kept !== null || !opens && !first && now <= hero.free + chainOf(name, hero.quick) + LATE + (hero.finale && hero.finale < hero.finales ? FINALE.waits : 0), finale = goesOn ? nextFinale(was.move === last, was.finale, hero.finales) : 0;
     const next = opens ? last : finale ? was.move : goesOn ? (was.move + 1) % weapon.moves.length : 0;
     if (!next && !finale && now < hero.again - 120) return;
     this.settle(hero);
@@ -687,13 +689,13 @@ class Fight {
     const points = at && !CASTS[name] && Math.hypot(at.x - player.x, at.z - player.z) < MOST_POINTS ? { x: round(at.x), z: round(at.z) } : null;
     hero.points = points;
     hero.move = next; hero.finale = finale; hero.turned = turned; hero.kept = null; hero.attacks++;
-    const move = moveIn(name, next, finale, finale < hero.finales), into = opens && flows && name !== 'bloom_staff' ? intoOf(move) : 0, quick = hero.quick * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
+    const move = moveIn(name, next, finale, finale < hero.finales), into = dashed && flows && name !== 'bloom_staff' ? intoOf(move) : 0, quick = hero.quick * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
     hero.leaps = 0;
     hero.pace = quick; hero.free = begins + (move.time - into) / quick; hero.again = begins + (Math.max(move.time, weapon.pause ?? 0) - into) / quick;
     hero.look = { dir, x: player.x, z: player.z };
     this.fights(hero);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }), ...(turned && { turned }), ...(points && { points: [points.x, points.z] }) });
-    if (opens) acted(adventure, player, 'grasshopper');
+    if (dashed) acted(adventure, player, 'grasshopper');
     if (finale) acted(adventure, player, 'spinning_top');
     const cast = CASTS[name], { spent } = hero;
     hero.spent = null;

@@ -49,6 +49,8 @@ import { Behind } from './behind';
 import { blowOn, isThere, leadOf, showsAt } from './blow-sync';
 import { freshness, LONGEST, weightOf } from './hit-stop';
 import { dashOf } from './dash';
+import { powersOf } from './powers';
+import type { Power } from '../rules/powers';
 import { CATCH_UP, type Game } from './game';
 
 /** How far behind the news imps are shown, in milliseconds. Hides uneven arrival. */
@@ -183,6 +185,8 @@ export type Happening =
   /** Somebody's shadow has drawn itself all up and cuts through its target, see view/features/shadow-pool.ts. much: from 0 to 1. */
   | { t: 'reaps'; by: number; x: number; z: number; much: number }
   | { t: 'drum'; by: number; x: number; z: number; reach: number }
+  /** An ability on trial (rules/powers.ts) begins, or one of its moments comes. */
+  | { t: 'power'; does: Power | 'appear' | 'yank' | 'pile' | 'slam' | 'huge' | 'ambush' | 'planted'; by: number; x: number; z: number; dir: number; reach: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
   | { t: 'turn'; by: number; x: number; z: number; dir: number; n: number; of: number }
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */
@@ -1322,7 +1326,10 @@ export class Fight {
     if (this.charging.has(you)) { this.wish = null; return null; }
     if (lacksQuiver(this.game.worn)) { this.wish = null; if (now - this.told > 2500) { this.told = now; this.news_.push({ t: 'no-arrows', who: you }); } return null; }
     if (this.flurry || this.away.has(you) || dash.comes(now)) return null;
-    const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts, opens = leaps && !!this.built.get(you)?.opens;
+    const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts, powers = powersOf(this.game), ambush = powers.strikes(you, this.wishes, now);
+    if (now < powers.aloft) { this.wish = now; return null; }
+    if (ambush === null) return null;
+    const dashed = leaps && !!this.built.get(you)?.opens, opens = dashed || ambush;
     const position = this.stand;
     const over = Math.max(this.rests, last ? last.at - (last.lent ?? 0) + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
     if (now < over + this.loosened) return null;
@@ -1331,13 +1338,14 @@ export class Fight {
     const own: Weapon = WEAPONS[this.weapon], kept = !last && !opens && this.kept?.weapon === this.weapon && now <= this.kept.until ? this.kept : null, was = kept ?? last,
       goesOn = kept !== null || last !== undefined && !opens && last.weapon === this.weapon && last.move < own.moves.length && now <= over + this.chain + (last.flows ? FINALE.waits : 0), finale = goesOn ? nextFinale(was!.move === own.moves.length - 1, was!.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = opens ? own.moves.length - 1 : finale ? was!.move : goesOn ? (was!.move + 1) % own.moves.length : 0;
     // Whoever presses while they dash goes right on into the last blow. Holding the button isn't enough.
-    const timed = opens && this.weapon !== 'bloom_staff' && !this.wishes && wish >= dash.began && wish <= dash.ends, into = timed ? intoOf(own.moves[move]!) : 0;
+    const timed = dashed && this.weapon !== 'bloom_staff' && !this.wishes && wish >= dash.began && wish <= dash.ends, into = timed ? intoOf(own.moves[move]!) : 0;
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
     if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - (moveIn(this.weapon, move, finale).contact - into) / this.quickness(leaps))) return null;
     if (!move && !finale && now < this.again) return null;
     // Every blow of a round comes from the side on which the round began.
     const turned = goesOn && (move || finale) ? !!was!.turned : !move && (goesOn || last?.weapon === this.weapon && now < over + TURNED.waits) && beginsOver(this.weapon, this.bladeAt);
     this.wish = null; this.kept = null; this.loosened = 0;
+    if (ambush) powers.hidden.delete(you);
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.
     const seen = (!bow && this.game.me?.shown) || position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
     let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing;

@@ -318,13 +318,14 @@ void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4
 };
 /** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */
 export const inkFlash = (color: number) => {
+  // uVeil: somebody is hidden, and only their rims and a tinge of them show.
   // uGone: how much of it has dissolved, in soft flakes that go from the feet up. The rims of what is left shine.
-  const paint = make(/* glsl */`out vec3 vAt; void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0004*gl_Position.w; }`,
-    /* glsl */`in vec3 vAt; uniform vec3 uColor, uRim; uniform float uFlash, uGone, uFoot;
+  const paint = make(/* glsl */`out vec3 vAt, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSeen = mat3(viewMatrix)*(mat3(place)*normal); gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0004*gl_Position.w; }`,
+    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uColor, uRim; uniform float uFlash, uGone, uFoot, uVeil;
 float h(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
 float flakes(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), vAt.y - uFoot, mod(vAt.z, 64.)); float left = flakes(q*9.)*.45 + clamp(q.y/1.5, 0., 1.)*.55 + .12 - uGone*1.2; if (left < 0.) discard; c = mix(uRim, c, smoothstep(.02, .09, left)); } o = vec4(screen(c), uFlash); }`, { transparent: true, depthWrite: false });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) } };
+void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), vAt.y - uFoot, mod(vAt.z, 64.)); float left = flakes(q*9.)*.45 + clamp(q.y/1.5, 0., 1.)*.55 + .12 - uGone*1.2; if (left < 0.) discard; c = mix(uRim, c, smoothstep(.02, .09, left)); } float much = uFlash; if (uVeil > 0.) { float rim = step(.5, 1. - abs(normalize(vSeen).z)); c = mix(c, vec3(.93, .91, 1.), rim); much = mix(1., mix(.3, .85, rim), uVeil); } o = vec4(screen(c), much); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uVeil: { value: 0 }, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) } };
   return paint;
 };
 /** Light on somebody's own body, for what makes them stronger (body-light.ts). It stays inside their shape, and only the light of protection goes around it (aura.ts). Two kinds can be there at once:
