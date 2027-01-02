@@ -16,6 +16,7 @@ import { clods, flying, spark, topOf } from './ancient';
 import { BrokenGround } from './broken-ground';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Near, Scene } from './scene';
+import { wakeScene } from '../wake-room/scene';
 import { fly, shardShape } from '../../shards';
 
 /** Screen height of a tile of depth and of a tile of height. */
@@ -192,6 +193,7 @@ function one(game: Game, at: Old) {
   };
 }
 function live(game: Game): Scene {
+  if (game.land.map.wake) return wakeScene(game);
   const caves = oldOn(game.land.map).map(at => ({ at, ...one(game, at) })), group = new THREE.Group(), lamps: Lamp[] = [], nudge = { x: 0, z: 0 };
   if (caves.length) {
     group.add(...caves.map(c => c.group));

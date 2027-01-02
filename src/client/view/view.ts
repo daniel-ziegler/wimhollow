@@ -10,6 +10,7 @@ import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfall';
+import { roomHigh } from '../../rules/wake-room';
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import type { Game, Person } from '../game';
@@ -154,7 +155,7 @@ export class View {
     this.people.footing = (x, z, story) => footingAt(land.map, x, z, story);
     const top = landingOn(land.map), high = perchHigh(land.map, top.x, top.z);
     INK_VALUES.uPerch.value.set(top.x, top.z, high > 0 ? 1 : 0);
-    this.people.perch = (x, z) => (isPerched(land.map, x, z) ? high : null);
+    this.people.perch = land.map.wake ? (x, z) => roomHigh({ x, z }) : (x, z) => (isPerched(land.map, x, z) ? high : null);
     if (this.map === land.map) { this.land.reset(land); return; }
     if (this.map) { this.scene.remove(this.land.group); this.land.dispose(); }
     this.map = land.map;

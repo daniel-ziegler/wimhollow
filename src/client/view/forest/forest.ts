@@ -336,7 +336,8 @@ export class ForestView implements LandView {
     lateShadows(this.lateMap);
     const { place, sea, moons } = mapsOf(land.map, this.wild), { hollowAt, coast } = this.wild; this.moons = moons;
     this.fireflies = new Fireflies(this.right, this.up, land.map);
-    this.group.add(this.fireflies.mesh, this.flapkins.group);
+    // No fireflies and nothing with wings in the room under the ground.
+    if (!land.map.wake) this.group.add(this.fireflies.mesh, this.flapkins.group);
     this.brighten();
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;

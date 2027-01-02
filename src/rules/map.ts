@@ -49,6 +49,8 @@ export interface WorldMap {
   places?: Places;
   /** With the cave of the old spirits on land that isn't divided, see cave.ts. */
   cave?: true;
+  /** The cave that new players might wake up in, on trial, see wake-room.ts. */
+  wake?: true;
   /** Nobody lives here by themselves, on land for testing one thing at a time. */
   empty?: true;
   /** Raiders never come, however much lies in a chest. */
