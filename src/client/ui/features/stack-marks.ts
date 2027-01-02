@@ -72,12 +72,12 @@ export class StackMarks {
       Object.assign(row.at, place); row.pin.style.fontSize = `${high.toFixed(1)}px`;
       // Always in the same order, so that nothing changes places.
       all.sort((a, b) => ORDER.indexOf(a.element) - ORDER.indexOf(b.element));
-      for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { const { box, until } = row.marks.get(e)!; row.marks.delete(e); if (VERBS.on && e === 'wind' && until - now > FADES && row.marks.has('fire')) this.fly(box, row.marks.get('fire')!); else if (VERBS.on && e === 'lightning' && until - now > FADES) this.goesOff(box); else box.remove(); }
+      for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { const { box, until } = row.marks.get(e)!; row.marks.delete(e); if (VERBS.on && e === 'wind' && until - now > FADES && (row.marks.has('fire') || row.marks.has('shadow'))) this.fly(box, (row.marks.get('fire') ?? row.marks.get('shadow'))!); else if (VERBS.on && e === 'lightning' && until - now > FADES) this.goesOff(box); else box.remove(); }
       all.forEach(({ element, many, most, until, level, gusts = [] }, i) => {
         const mark = row.marks.get(element) ?? this.mark(row, element);
         if (mark.many !== many || mark.most !== most || mark.level !== level) this.write(mark, element, many, most, level);
         // Each comes and goes by its own time, and the news about them come a little earlier or later.
-        if (element === 'fire' && (mark.box.querySelectorAll('i').length !== gusts.length || Math.abs((gusts.at(-1) ?? 0) - mark.blown) > 400)) this.winds(mark, gusts, now);
+        if ((element === 'fire' || element === 'shadow') && (mark.box.querySelectorAll('i').length !== gusts.length || Math.abs((gusts.at(-1) ?? 0) - mark.blown) > 400)) this.winds(mark, gusts, now);
         mark.until = until; mark.box.style.translate = `${((i - (all.length - 1) / 2) * high * 0.9).toFixed(1)}px ${(-up).toFixed(1)}px`; mark.box.style.opacity = (MARKS.opacity * clamp((until - now) / FADES)).toFixed(3);
       });
     }
@@ -109,7 +109,7 @@ export class StackMarks {
     box.append(document.createElement('b')); row.pin.append(box); row.marks.set(element, mark);
     return mark;
   }
-  /** A small Wind over the flame for each gust that is in it, which empties while its time runs out. */
+  /** A small Wind over the flame, or the Shadow, for each gust that is in it, which empties while its time runs out. */
   private winds(mark: Mark, gusts: readonly number[], now: number) {
     const [light, color] = TINTS.wind!, { most } = ELEMENTALS.wind, full = stackSymbol('wind', most, most, color, light);
     mark.blown = gusts.at(-1) ?? 0;
