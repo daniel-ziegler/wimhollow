@@ -22,6 +22,8 @@ html[data-look=satchel], html:is([data-look=linen], [data-look=cloth]) { --l-pag
   #hud#hud#hud#hud#hud.small-bag :is(#bag .pane, #bench .pane):not(.windowed) {
     .tabs, .tabs.four, .tabs.five { left: 8px; gap: 2px; }
     .tabs button, .tabs.four button { padding-inline: 1.5cqw; font-size: clamp(.7rem, 3.4cqw, .95rem); }
+    /* All five, once there are outfits. */
+    .tabs.five button { padding-inline: 1cqw; font-size: clamp(.64rem, 3.05cqw, .95rem); }
     .shut { right: 8px; width: 2.1rem; height: 2.1rem; }
   }
 }
