@@ -7,6 +7,7 @@ import { infoOf, sideOf, squaresOf, touches, turnedOnce, type Lying } from '../.
 import { FIELD, pack, WAYS, type Cell, type Element as Power } from '../../../rules/patchwork';
 import { WOVEN } from '../../address';
 import { hands } from '../../hands';
+import { KEY } from '../../keys';
 import { wordsFor } from '../new-board-words';
 import { pieceArt, Q, seam } from '../open-sides-art';
 import { CUT } from '../patch-fabric';
@@ -136,7 +137,7 @@ export const newBoardTry: StartScreen = app => {
   const shows = (is: boolean) => { open = is; hand = null; choose(); draw(); };
   window.addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey || (e.target as Element).closest?.('input, textarea')) return;
-    if (e.code === 'KeyP' || e.code === 'Escape' && open && hands.touch) { shows(!open); e.preventDefault(); e.stopPropagation(); } else if (e.code === 'KeyR' && turnHeld()) { e.preventDefault(); e.stopPropagation(); }
+    if (e.code === `Key${KEY.patchwork}` || e.code === 'Escape' && open && hands.touch) { shows(!open); e.preventDefault(); e.stopPropagation(); } else if (e.code === 'KeyR' && turnHeld()) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   knob.addEventListener('click', () => { shows(!open); knob.blur(); });
   picks.addEventListener('click', e => {
