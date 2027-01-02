@@ -167,6 +167,8 @@ export class MagicBolts {
     this.orbs.show(element ?? 'silver', { x: at.x, y: at.y + r * 0.35, z: at.z }, null, r, now * (1 + 0.5 * much), FACING, { light: LOOKS.glow * (0.8 + 0.5 * much + 0.6 * jumps + 0.5 * swells) });
     if (!element && !this.calm() && Math.random() < 0.25 + 0.4 * much) { const a = Math.random() * 6.28, r = 0.45 + 0.35 * much; this.twinkle({ x: at.x + Math.sin(a) * r, y: at.y + (Math.random() - 0.3) * r, z: at.z + Math.cos(a) * r, vx: -Math.sin(a) * r * 3.4, vy: 0, vz: -Math.cos(a) * r * 3.4, at: now, lasts: 280, size: 0.1 }, SPARKLES); }
   }
+  /** Light that gathers at a point, such as the tip of a spear that is drawn back. Call it in each picture. */
+  gathers(at: Spot, element: Element | null, r: number, now: number, light = 1, flares = 0) { if (r > 0.01) this.orbs.show(element ?? 'silver', at, null, r, now * 1.3, FACING, { light: LOOKS.glow * light, flares }); }
   frame(now: number, ms: number) {
     this.flowers.frame(now);
     this.suns = this.suns.filter(({ x, z, from, ends, quiet }) => {

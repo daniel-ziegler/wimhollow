@@ -304,6 +304,12 @@ export class Effects {
     for (let i = Math.round(5 * l.embers); i > 0; i--) this.spark(e, at);
     if (is(e, 0)) this.soot(e, x + on.x * 0.3, z + on.z * 0.3, 0.62 * size, 1700, 90);
   }
+  /** One small bang of many: a flash, a short tongue of flame and a few embers. All of it is as small as the bang, and the ground stays as it is. */
+  snap(e: Element, at: End, size: number) {
+    this.field.flash(at, 1.5 * size, 0.24);
+    for (let i = few(e, 16); i > 0; i--) { const a = Math.random() * 6.283, v = 1.1 * size * Math.random(); this.field.jet({ x: at.x + Math.sin(a) * 0.1, y: at.y, z: at.z + Math.cos(a) * 0.1 }, Math.sin(a) * v, 0.6 + 2.4 * Math.random(), Math.cos(a) * v, 0.85 + 0.55 * size, 0.7); }
+    for (let i = 2; i > 0; i--) this.spark(e, at);
+  }
   /** Burnt ground, without flames of its own. */
   private soot(e: Element, x: number, z: number, r: number, life: number, wait: number) {
     const l = LOOK[e]; r *= l.pool; life *= l.last; const s = this.skin('pool', e, 1, { opacity: 0.4, colors: [l.ground, l.ground, l.ground, l.ground] }); s.box(-r, r, -r, r);
