@@ -240,7 +240,7 @@ it('takes a camp along that stands elsewhere now, and leaves what people built w
   // The other camps stay as they were.
   expect(ofCamp(after, 'beds')).toEqual(ofCamp(before, 'beds'));
 }, 120_000);
-it.each([['divided-14', 'divided-16'], ['camped-20', 'camped-35'], ['camped-34', 'camped-35']] as const)('a base on %s where the Boulder Brook now comes in from the sea goes beside it in one piece', (from, to) => {
+it.each([['divided-14', 'divided-16'], ['camped-20', 'camped-35'], ['camped-23', 'camped-35']] as const)('a base on %s where the Boulder Brook now comes in from the sea goes beside it in one piece', (from, to) => {
   new WildSave(db, from); new Save(db); const before = new AdventureSave(db), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => before.thing({ id, kind, x, z, state });
   put(90_001, 'floor', 337.5, 672.5); put(90_002, 'wall', 337, 672.5, { turn: 1 }); put(90_003, 'storage_chest', 338.5, 673.5); put(90_004, 'floor', 480.5, 90.5);
   const next = start(goesOn(from, WORLDS.divided)), { things } = next.adventure.load(), at = (id: number) => things.find(t => t.id === id)!, map = LANDS[to](), by = { x: at(90_001).x - 337.5, z: at(90_001).z - 672.5 };
