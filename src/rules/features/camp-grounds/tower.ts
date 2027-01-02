@@ -5,7 +5,7 @@ export const tower: Camp = {
   idea: 'Totterstacks in every group, and two big ones together at the end.',
   name: 'The Totterstacks', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'A clearing full of Totterstacks. Each group has one, and at the end two big ones slam at the same time, with a Snare imp behind them. Mushrooms that you knock off climb back on, so finish them while they are down.',
-  gives: { blue_silk: 4, golden_acorn: 1, glowcap: 4 }, rare: true,
+  gives: { blue_silk: 4 }, rare: true,
   build(s: OnStage) {
     s.put('capsign', 2.8, -24.4, FRONT); s.put('logseat', -4.4, -18.4, FRONT + 0.2); s.put('caps', 4.6, -17); s.put('capgate', 0, -2.4, FRONT);
     s.put('deadwood', -11.4, -10.4, FRONT + 0.3); s.put('drygrass', 11.6, -10.6); s.put('toadseat', -3, 23.4, FRONT); s.put('toadseat', 3, 23.6, FRONT);

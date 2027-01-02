@@ -9,7 +9,7 @@ export const watch: Camp = {
   idea: 'They sleep. Wake as few at once as you can.',
   name: 'The Sleeping Watch', people: 'Two to four', size: 'medium', group: 4, level: 5, kind: 'struggle',
   line: 'Imps have built a small village on top of a cliff, and most of it sleeps. Climb to the ledge and on to the gate. The guard there runs for the horn by the stairs if it sees you. Go up group by group: the kitchen, the sleepers, then the chief. Whoever still sleeps when the chief fights comes to help.',
-  gives: { blue_silk: 1, golden_acorn: 1, gem_seed: 1, thistle_tuft: 2 },
+  gives: { blue_silk: 1 },
   build(s: OnStage) {
     // The way up the cliff: a totem at its foot, a ledge with a rail and a hoist for whatever is too heavy to carry, and a palisade along the top.
     s.put('totem', -4, -31.6, FRONT); s.put('totem', -11.2, -30.4, FRONT + 0.2); s.put('crates', 4, -32.6, FRONT); s.put('cliffcloth', 1.6, -32.4, FRONT); s.put('cliffcloth', 4.8, -22.9, FRONT); s.put('cliffcloth', -4.8, -22.9, FRONT);

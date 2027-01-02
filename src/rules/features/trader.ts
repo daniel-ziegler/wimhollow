@@ -8,6 +8,7 @@ import type { WorldMap } from '../map';
 import type { Spot } from '../spots';
 import type { FROM_TRADER } from '../teaches';
 import type { Player } from '../world';
+import { campsGive, isTreasure, swapsFor, type Treasure } from './camp-grounds/treasures';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isTraderOpen } from './meet-trader';
@@ -19,11 +20,11 @@ export const WARES = {
   homeward_button: [{ glow_gem: 3, glowcap: 5 }],
 } as const satisfies { readonly [I in ItemId]?: readonly Items[] };
 /** Its three backpacks. Tobias wants people to be able to skip to the best one right away, and each to be much harder to get than the one before. So flax from the brook behind its beach is in all of them, and above the first one the rarer drops of strong enemies (RARE_DROPS in drops.ts) are what takes long: a mane from the forest, an eye from the Hollow, a heart from the mountain.
- * By "npm run balance:farm", hunting only for these takes somebody alone about 4 hours for the second and 9 for the third, and each of four people about 1 and 2 hours. Most are manes, because the Barkguard, the one rare enemy that somebody alone can beat, gives one for sure every night (18 minutes): with it that is about 2 and 5 hours alone. The first takes one Bellstilt, whose first petal is sure. */
+ * The big camps give all three for sure, one or two each night and camp (camp-grounds/treasures.ts), so the second is four camps or so and the third nine. The first takes one Bellstilt, whose first petal is sure. */
 export const PACK_PRICES: Readonly<Record<Pack, Items>> = {
   flax_backpack: { brook_flax: 8, branch: 12, bell_petal: 1 },
-  amber_backpack: { brook_flax: 14, amber: 8, golden_mane: 2, whirl_eye: 1 },
-  golden_backpack: { brook_flax: 28, golden_wood: 6, golden_mane: 4, whirl_eye: 1, mountain_heart: 1 },
+  amber_backpack: { brook_flax: 14, amber: 8, golden_mane: 2, whirl_eye: 2 },
+  golden_backpack: { brook_flax: 28, golden_wood: 6, golden_mane: 3, whirl_eye: 3, mountain_heart: 3 },
 };
 /** Whether this backpack is larger than what someone has, so that they can still use it. */
 export const isLarger = (pack: Pack, bag: Readonly<Items>) => PACKS[pack] > backpacks(bag);
@@ -86,6 +87,12 @@ function teach(adventure: Adventure, player: Player, recipe: Lesson & RecipeId) 
   if (adventure.take(player, LESSONS[recipe])) adventure.learnFor(player, recipe);
 }
 
+/** One treasure of the camps for two of another land, or for a lot of what people gather. way: which of those prices. Only where camps give them. */
+function swap(adventure: Adventure, player: Player, item: Treasure, way: unknown) {
+  const price = typeof way === 'number' ? swapsFor(item)[way] : undefined;
+  if (price && campsGive(adventure.land.map) && besideTrader(adventure, player) && adventure.take(player, price)) adventure.give(player, { [item]: 1 });
+}
+
 /** On trial (`HAS_STALL`): a patch, once. */
 function sew(adventure: Adventure, player: Player, patch: StallPatch) {
   if (!HAS_STALL.has(adventure) || !besideTrader(adventure, player) || adventure.bag(player)[patch]) return;
@@ -103,9 +110,10 @@ export const trader: Feature = {
     adventure.add('trader', at.x, at.z);
   },
   joined: changeOld,
-  ask(adventure, player, { trade: ware, has, learn, patch, backpack }) {
+  ask(adventure, player, { trade: ware, has, learn, patch, backpack, treasure, way }) {
     if (isDown(adventure, player)) return;
     if (isWare(ware)) trade(adventure, player, ware, has);
+    else if (isTreasure(treasure)) swap(adventure, player, treasure, way);
     else if (isPack(backpack)) pack(adventure, player, backpack);
     else if (isLesson(learn)) teach(adventure, player, learn);
     else if (isStallPatch(patch)) sew(adventure, player, patch);

@@ -15,6 +15,7 @@ import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { DREAD } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
+import { treasureIn } from '../camp-grounds/treasures';
 import { BALL, cameFor, FRONT, keepsOut, Squad, type Camp, type Gate, type IsleNews, type Who } from '../camp-grounds/stage';
 
 type Spot = { readonly x: number; readonly z: number };
@@ -229,7 +230,7 @@ export class Stage {
   finish(says = 'Camp cleared. It is full again tomorrow night.') {
     if (this.done) return;
     this.done = true; this.says = says + (this.leads && ` ${this.leads}`);
-    const all: Partial<Record<ItemId, number>> = { ...this.camp.gives };
+    const all: Partial<Record<ItemId, number>> = { ...treasureIn(this.id), ...this.camp.gives };
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
     this.give(all, this.camp.rare);
   }

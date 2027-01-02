@@ -21,5 +21,5 @@ export function paceNow(adventure: Adventure, player: Player): number {
   if (!swing) return 1;
   if (kinOf(name) === 'willow_bow' && swing.move >= 0) return bowPace(name, swing.move, swing.ms < moveIn(name, swing.move).contact);
   const shines = name === 'bloom_staff' ? beamsOn(adventure, player) : name === 'cloud_staff' && swing.move >= 0 && isLit(adventure, player, weapon.moves[swing.move]!.reach ?? weapon.reach, swing.move);
-  return (shines ? weapon.beams : undefined) ?? weapon.walks ?? PACES.swing;
+  return (shines ? weapon.beams : undefined) ?? (swing.move >= 0 ? moveIn(name, swing.move).walks : undefined) ?? weapon.walks ?? PACES.swing;
 }

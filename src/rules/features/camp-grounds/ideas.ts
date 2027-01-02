@@ -10,7 +10,7 @@ export const shields: Camp = {
   idea: 'One holds the shields in front, the others hit them from behind.',
   name: 'The Shield Wall', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'Three Barkguards stand shoulder to shoulder between the rocks, and blows on their shields do next to nothing. They turn to whoever is after them. So one of you holds their attention in front, and the others take the narrow ways around and hit them in the back. A healer mends them from behind, and a Bellstilt shoots petals over their heads.',
-  gives: { blue_silk: 4, golden_acorn: 1, moon_moss: 2 },
+  gives: { blue_silk: 4 },
   build(s: OnStage) {
     for (const [r, u] of [[-3.2, -15.6], [3.4, -15.8]] as const) s.put('totem', r, u, FRONT);
     for (const [r, u] of [[-9.6, -9], [9.8, -3], [-6.4, 13.6], [7, 6.6], [2.4, -19.6]] as const) s.put('drygrass', r, u, r);
@@ -50,7 +50,7 @@ export const well: Camp = {
   name: 'The Sunken Chest', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'struggle', fewer: true,
   line: 'Imps have found something heavy at the bottom of the lake, and nearly have it up. Send them away and wind it up yourselves: it rises as long as one of you stands in the ring and no enemy does. More of them come over the three bridges, from another side each time. Decide who holds the ring and who meets them on the planks.',
   xp: 450,
-  gives: { blue_silk: 4, golden_acorn: 1 }, rare: true,
+  gives: { blue_silk: 4 }, rare: true,
   build(s: OnStage) {
     s.put('hoist', -1.9, 0.5, FRONT); s.put('windring', 0, 0, FRONT);
     const water = s.put('pool0', 0, 0, FRONT);
@@ -93,7 +93,7 @@ export const brothers: Camp = {
   idea: 'Both have to fall together. Split up, or bring both low first.',
   name: 'The Two Brothers', people: 'Four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Two old Grumpeaks, each on a rock of his own, and neither goes without the other. When one falls, a circle fills around him, and once it is full he gets up again, unless his brother has fallen too by then. Split up and beat both at the same time, or bring both low before you finish the first. A bridge joins the rocks for whoever is needed on the other side.',
-  gives: { violet_silk: 1, golden_acorn: 1, moon_moss: 2 }, rare: true,
+  gives: { violet_silk: 1 }, rare: true,
   build(s: OnStage) {
     for (const [r, u] of [[-3.8, -14], [4, -13.6], [-16.6, 0.6], [17, 0], [-9.8, 11.4], [10.2, 11]] as const) s.put('drygrass', r, u, r);
     s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, -2, FRONT);
@@ -132,7 +132,7 @@ export const beds: Camp = {
   idea: 'Everything grows back until the one with the water is gone. Get to it first.',
   name: 'The Watered Garden', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'Somebody planted a garden that fights back. Whatever falls in a bed grows again, as long as the Drizzlepot behind it still waters the bed. So don’t stay with the flowers in front: get through to the one with the water first, and only then clear the bed. There are three beds, each one step higher than the last.',
-  gives: { blue_silk: 1, golden_acorn: 1, gem_seed: 3, moon_moss: 2 },
+  gives: { blue_silk: 1 },
   build(s: OnStage) {
     s.put('flowerarch', 2, -18.4, FRONT); s.put('crates', 6.6, -20.6, FRONT); s.put('fishbarrel', -9, -12.4, FRONT); s.put('honeysign', -1.4, -18.6, FRONT);
     for (const [r, u] of [[3.4, -9.8], [7, -10.6], [5.2, -7.6], [-4.4, 4.8], [-7.6, 5.6], [-3.4, 7.8], [-6.8, 8.4], [2.4, 16.8], [-2.6, 17], [0, 19.6]] as const) s.put('flowerbed', r, u, FRONT + r * 0.02);

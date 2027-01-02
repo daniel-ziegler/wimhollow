@@ -3,3 +3,7 @@
 .hard-marks svg { display: block; height: 1.25rem; width: auto; }
 .hard-marks path { stroke: #b3a9ae; stroke-width: 2; stroke-linecap: round; }
 .hard-marks path.on { stroke: #ff6a45; stroke-width: 3; filter: drop-shadow(0 0 1.6px #ff3b2e); }
+/* What its last chest holds, under the marks. */
+.camp-treasure { display: flex; align-items: center; gap: .35rem; margin: .1rem 0 .15rem; }
+.camp-treasure img { width: 1.7rem; height: 1.7rem; object-fit: contain; }
+.camp-treasure b { font: 600 1rem/1.15 Fredoka, sans-serif; }
