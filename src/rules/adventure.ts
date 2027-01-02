@@ -68,6 +68,8 @@ export interface Host {
   moment?(): number;
   /** A stopwatch in milliseconds, where the rules run in the same page as the picture. Long jobs then stop in time for the next picture, however slow the computer is. Nothing else may depend on it. */
   watch?(): number;
+  /** Only one person ever plays here: a world that their browser keeps, or a page for trying things. */
+  readonly solo?: boolean;
   /** Hears of an error inside one feature, and the others go on. Without it such an error goes up to whoever runs the world, as in tests. */
   failed?(what: string, error: unknown): void;
 }
@@ -116,6 +118,7 @@ export class Adventure {
   get moment() { return this.host.moment?.() ?? this.now; }
   /** Only for talks.ts. */
   get think() { return this.host.think; }
+  get solo() { return this.host.solo === true; }
   get land(): Land { return this.world.land; }
   get players(): ReadonlyMap<number, Player> { return this.world.players; }
   /** Whether their next steps begin a dash. */
