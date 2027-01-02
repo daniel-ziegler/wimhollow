@@ -12,7 +12,7 @@ export const pocketsAt = (level: number) => 1 + level;
  * level: they are at least at that one. has: what they own by then. */
 interface Opening { says: string; short: string; level?: number; has?: ItemId; needs?: ItemId }
 export const TRIGGERS = {
-  needle: { says: 'You get the Needle, right after the Seamantis', short: 'the Needle', level: 1 },
+  needle: { says: 'You beat the Seamantis', short: 'the Seamantis', level: 1 },
   used: { says: 'You have used the step before', short: 'using the step before' },
   shrine: { says: `Your first shrine, with ${pocketsAt(2)} pockets`, short: 'your first shrine', level: 2 },
   level3: { says: `Level 3, with ${pocketsAt(3)} pockets`, short: 'level 3', level: 3 },

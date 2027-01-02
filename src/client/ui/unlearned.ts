@@ -32,7 +32,7 @@ function whereToLearn(id: RecipeId, intro: boolean, cook: boolean, map: WorldMap
   if (cook && id === 'cooking_fire') return 'Somebody in the Mushroom Hollow gives it to you.';
   if (cook && BEDS.includes(id)) return 'You learn it once you can cook and have harvested a plant for that.';
   if (id in MOMENTS) return MOMENTS[id as keyof typeof MOMENTS];
-  if (intro && id === 'cloth_heart') return 'You learn it once your first patch is sewn on.';
+  if (intro && id === 'cloth_heart') return 'You learn it once you have beaten the Seamantis.';
   if (id === 'pale_silk') return whereToLearn('blue_silk', intro, cook, map);
   if (intro && ON_TRAIL.has(id)) return 'You learn it along the first trail.';
   const parts = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).filter(([, teaches]) => teaches.includes(id)).map(([part]) => [part, manyOf(part)] as const);

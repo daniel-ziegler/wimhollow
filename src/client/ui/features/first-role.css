@@ -52,6 +52,22 @@
 #roles .shut { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: grid; place-items: center; width: 46px; height: 46px; padding: 10px; border: 3px solid var(--ink); border-radius: 50%; background: linear-gradient(var(--button-top) 50%, var(--button) 50%); color: var(--ink); cursor: pointer; }
 #roles .shut:hover { background: linear-gradient(#fbf3dc 50%, var(--button-lit) 50%); }
 #roles .shut svg { width: 100%; height: 100%; }
+/* Its first patch comes onto the board beside it, and a seam runs around it. */
+#roles .sews { display: flex; flex-direction: column; align-items: center; width: min(calc(640 * var(--r)), 100vw - 20px); padding-top: calc(66 * var(--r)); }
+#roles .board { width: calc(430 * var(--r)); height: calc(360 * var(--r)); }
+#roles .board svg { width: 100%; height: 100%; overflow: visible; }
+#roles .board .comes-on { transform-box: fill-box; transform-origin: center; transform: translate(90px, -130px) rotate(24deg) scale(1.5); opacity: 0; }
+#roles .board.sewn .comes-on { transform: none; opacity: 1; transition: transform .55s .4s cubic-bezier(.3, 1.3, .5, 1), opacity .2s .35s; }
+#roles .board .lit-edge { fill: none; stroke: #a2f3e0; stroke-width: 7; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+#roles .board.sewn .lit-edge { stroke-dashoffset: 0; transition: stroke-dashoffset .8s .95s ease-in-out; }
+#roles .says { box-sizing: border-box; width: min(100%, 26rem); margin-top: calc(18 * var(--r)); padding: .7rem 1.1rem .8rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: #fbf3dc; text-align: center; animation: reward-up .4s 1s backwards; }
+#roles .says h2 { position: static; translate: none; width: auto; height: auto; }
+#roles .says .why { margin: .15rem 0 .3rem; color: #7a5130; }
+/* Only the first thing it does. What it likes and what else it helps is for later, in its tooltip. */
+#roles .says > p:not(.why) { justify-content: center; }
+#roles .says > p:not(.why) ~ p { display: none; }
+#roles .sews .later { animation: reward-up .4s 1.2s backwards; }
+#roles .sews .go { animation-delay: 1.3s; }
 /* It is made: only you with it are left to look at. */
 #roles.made { pointer-events: none; }
 #roles.made :is(.later, .shut, .costs) { visibility: hidden; }
@@ -76,6 +92,13 @@
   #roles .costs em { display: none; }
   #roles .go { margin-top: calc(14 * var(--r)); min-width: calc(290 * var(--r)); font-size: calc(21 * var(--r)); }
 }
-@media (prefers-reduced-motion: reduce) { #roles, #roles * { animation: none !important; transition: none !important; } }
+/* Low and wide, such as a phone on its side: the words beside the board. */
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) {
+  #roles .sews { display: grid; grid-template-columns: auto 1fr; align-content: center; justify-items: center; column-gap: 18px; width: min(660px, 100vw - 20px); padding: max(34px, calc(66 * var(--r))) 22px 14px; }
+  #roles .sews .board { grid-row: 1 / 4; width: min(270px, 38vw); height: min(250px, 100dvh - 130px); }
+  #roles .sews .says { margin: 0; }
+  #roles .sews .go { margin-top: 10px; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #roles .board * { opacity: 1 !important; transform: none !important; } #roles, #roles * { animation: none !important; transition: none !important; } }
 /* Everything else on the screen makes room for it. */
 #hud.at-roles > :not(#roles, #roles-leaves) { opacity: 0 !important; }

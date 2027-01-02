@@ -17,6 +17,7 @@ import type { Feature } from './feature';
 import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
+import { hasBeatenMantis } from './did';
 import { ownStep, type GuideStep } from './guide-steps';
 import { hasOpened, hasSolved, puzzleFor } from './own-puzzles';
 import { isMissing } from './puzzle-places';
@@ -91,7 +92,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (!row[0]) return says('puzzle1');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('putBench') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
-  if (bag.golden_thimble && !bag.needle) return says('thimble');
+  if (bag.golden_thimble && !hasBeatenMantis(adventure, player)) return says('thimble');
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
     const first = [ROLES[roleNow(adventure, player)].first, 'ladybird' as const].find(id => adventure.hasLearned(player, id));

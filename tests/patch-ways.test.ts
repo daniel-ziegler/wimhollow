@@ -35,7 +35,7 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   adventure.joined(you); run(2000);
   let known = new Set<RecipeId>();
   const fresh = () => { const has = Object.keys(RECIPES).filter(isRecipeId).filter(id => isPatch(RECIPES[id].makes) && adventure.hasLearned(you, id)), out = has.filter(id => !known.has(id)).sort(); known = new Set(has); return out; };
-  expect(fresh()).toEqual(['cloth_heart', 'ladybird', 'quick_feather']);
+  expect(fresh()).toEqual(['cloth_heart', 'ladybird']);
   const pick = (patch: ItemId) => patchPicks.ask!(adventure, you, { pick: patch }), owns = (patch: ItemId) => adventure.bag(you)[patch] ?? 0;
   // One waits from the start, and their first level brings another.
   pick('lightning_patch'); expect([fresh(), owns('lightning_patch')]).toEqual([['lightning_patch'], 1]);

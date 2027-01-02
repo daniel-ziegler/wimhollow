@@ -303,6 +303,8 @@ export abstract class Boss {
     return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [rare]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[rare].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
   }
   private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
+  /** They have just got their part. */
+  protected rewarded(_p: Player) {}
   /** `missed`: they weren't there when it fell. */
   private reward(p: Player, missed = false) {
     if (!this.owed.delete(p)) return;
@@ -310,7 +312,7 @@ export abstract class Boss {
     this.parts.delete(p);
     if (adventure.recall(note)) adventure.remember(note, null);
     if (this.late) wonLate(adventure, p, this.late);
-    adventure.give(p, items);
+    adventure.give(p, items); this.rewarded(p);
     for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
     const words = `You beat ${this.name.replace('The', 'the')}! ${says}`;
     if (this.farewell.gives || (!this.speaks && missed)) this.words.set(p, words); else if (this.speaks) adventure.say(p, words);
