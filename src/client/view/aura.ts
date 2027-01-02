@@ -27,8 +27,8 @@ const target = (size: number) => new THREE.WebGLRenderTarget(size, size, { depth
 let halfway: THREE.WebGLRenderTarget | null = null, shape: THREE.WebGLRenderTarget | null = null;
 
 /** How one looks now. shown: how much of it, up to 1. covers: how far down it has come, in tiles from the top. shell: 1 for the firm one and 0 for the soft one. */
-export interface Glow { colors: readonly string[]; shown: number; covers: number; shell: number }
-type Shared = Record<'uFoot' | 'uCovers' | 'uGuard' | 'uGuards' | 'uShell', THREE.IUniform>;
+export interface Glow { colors: readonly string[]; shown: number; covers: number; shell: number; /** How far it reaches, where 1 is as usual. */ size?: number }
+type Shared = Record<'uFoot' | 'uCovers' | 'uGuard' | 'uGuards' | 'uShell' | 'uSize', THREE.IUniform>;
 /** The body alone, in one color, as far down as the light has come. */
 const covered = ({ uFoot, uCovers }: Shared) => {
   return custom('out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }',
@@ -41,9 +41,9 @@ const melted = ({ uFoot, uCovers, uGuard, uGuards, uShell }: Shared) => { // Lin
     { uOf: { value: null }, uMiddle: { value: new THREE.Vector3() }, uFoot, uCovers, uGuard, uGuards, uShell }, { side: THREE.BackSide, transparent: true, depthWrite: false });
 };
 /** Over everything that isn't a person. It lies a little nearer than they do, so that the ground doesn't cut off its lower edge. */
-const light = ({ uGuard, uGuards, uShell }: Shared) => {
+const light = ({ uGuard, uGuards, uShell, uSize }: Shared) => {
   return custom(`out vec2 vAt; uniform vec3 uMiddle; void main() { vAt = uv; vec4 v = viewMatrix*vec4(uMiddle, 1.); v.xy += position.xy*${WIDE.toFixed(2)}; v.z += .8; gl_Position = projectionMatrix*v; }`,
-    /* glsl */`in vec2 vAt; uniform sampler2D uOf; uniform vec3 uGuards[3]; uniform float uGuard, uTime, uSeed, uShell;
+    /* glsl */`in vec2 vAt; uniform sampler2D uOf; uniform vec3 uGuards[3]; uniform float uGuard, uTime, uSeed, uShell, uSize;
 float cut(vec2 p) { p = fract(p*vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.); }
 float puffs(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(cut(i), cut(i + vec2(1,0)), f.x), mix(cut(i + vec2(0,1)), cut(i + vec2(1,1)), f.x), f.y); }
 float far(vec2 at) { return texture(uOf, at).r*${REACH.toFixed(2)}; }
@@ -52,8 +52,8 @@ void main() {
   // Tongues of it climb: each point asks what is below it, and the noise that says how far moves up.
   float n = puffs(vec2(p.x*4.2, p.y*2.2 - uTime*1.5))*.65 + puffs(vec2(p.x*8. + 5., p.y*4. - uTime*2.4))*.35;
   float lift = .42*smoothstep(.3, .85, n), low = far(vAt - vec2(0., lift*.8/${WIDE.toFixed(2)})) + lift*.2, k = clamp(.5 + (d - low)/.16, 0., 1.), e = max(0., mix(d, low, k) - .08*k*(1. - k));
-  float core = exp(-d*d/.0042), coat = 1. - smoothstep(.02, .2, e), haze = pow(1. - smoothstep(0., ${(REACH - 0.06).toFixed(2)}, e), 2.);
-  float a = max(core*.92, coat*.62 + haze*.3)*(1. - smoothstep(${(REACH - 0.1).toFixed(2)}, ${(REACH - 0.01).toFixed(2)}, d))*min(1., uGuard*1.15);
+  e /= uSize; float core = exp(-d*d/.0042), coat = 1. - smoothstep(.02, .2, e), haze = pow(1. - smoothstep(0., ${(REACH - 0.06).toFixed(2)}, e), 2.);
+  float a = max(core*.92, coat*.62 + haze*(.3 + .35*max(0., uSize - 1.)))*(1. - smoothstep(${(REACH - 0.1).toFixed(2)}, ${(REACH - 0.01).toFixed(2)}, d))*min(1., uGuard*1.15);
   vec3 tone = mix(uGuards[1], uGuards[2], core*.6 + coat*.15);
   if (uShell > .5) {
     // The shell: a thin pane of light, and around it its edge, which is the brightest of all. A gleam goes slowly around it, as on glass.
@@ -63,7 +63,7 @@ void main() {
   }
   if (a < .004) discard;
   o = vec4(screen(tone), a); }`,
-    { uOf: { value: null }, uMiddle: { value: new THREE.Vector3() }, uTime: { value: 0 }, uSeed: { value: 0 }, uGuard, uGuards, uShell },
+    { uOf: { value: null }, uMiddle: { value: new THREE.Vector3() }, uTime: { value: 0 }, uSeed: { value: 0 }, uGuard, uGuards, uShell, uSize },
     { transparent: true, depthWrite: false, stencilWrite: true, stencilWriteMask: 0, stencilRef: 0, stencilFuncMask: PERSON, stencilFunc: THREE.EqualStencilFunc });
 };
 
@@ -79,7 +79,7 @@ export class Aura {
   private far: THREE.WebGLRenderTarget | null = null; private readonly own: Shared;
   /** of: the `inkBody` of the same person, which it follows. */
   constructor(of: THREE.ShaderMaterial, seed: number) {
-    this.own = { uFoot: of.uniforms.uFoot!, uCovers: { value: 0 }, uGuard: { value: 0 }, uGuards: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uShell: { value: 0 } };
+    this.own = { uFoot: of.uniforms.uFoot!, uCovers: { value: 0 }, uGuard: { value: 0 }, uGuards: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uShell: { value: 0 }, uSize: { value: 1 } };
     this.paint = covered(this.own); this.mesh = new THREE.Mesh(SQUARE, light(this.own)); this.line = melted(this.own); this.line.uniforms.uMiddle = this.mesh.material.uniforms.uMiddle!; this.line.uniforms.uOf = this.mesh.material.uniforms.uOf!; this.body.matrixWorldAutoUpdate = false;
     this.mesh.material.uniforms.uSeed!.value = seed % 17; this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2.6;
     this.mesh.onBeforeRender = (renderer, _, camera) => this.look(renderer, camera as THREE.OrthographicCamera);
@@ -90,7 +90,7 @@ export class Aura {
   edge(mesh: THREE.Mesh) { mesh.renderOrder = 2.7; mesh.visible = this.mesh.visible; this.edges.push(mesh); return mesh; }
   /** glow: null for none. */
   frame(glow: Glow | null, at: THREE.Vector3, seconds: number) {
-    const shows = !!glow; this.mesh.visible = shows; if (glow) { const { uGuard, uCovers, uShell, uGuards } = this.own; uGuard.value = glow.shown; uCovers.value = glow.covers; uShell.value = glow.shell; (uGuards.value as THREE.Color[]).forEach((c, i) => c.set(glow.colors[i]!)); }
+    const shows = !!glow; this.mesh.visible = shows; if (glow) { const { uGuard, uCovers, uShell, uGuards, uSize } = this.own; uSize.value = glow.size ?? 1; uGuard.value = glow.shown; uCovers.value = glow.covers; uShell.value = glow.shell; (uGuards.value as THREE.Color[]).forEach((c, i) => c.set(glow.colors[i]!)); }
     for (const mesh of this.edges) mesh.visible = shows; if (!shows) return;
     const u = this.mesh.material.uniforms; (u.uMiddle!.value as THREE.Vector3).copy(at).y += MIDDLE; u.uTime!.value = seconds % 1000;
   }

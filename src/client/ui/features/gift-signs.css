@@ -1,0 +1,4 @@
+/* Like a sign of food (food.css), in the gold of Radiance. */
+#fed > #given .ring .left { stroke: #ffd65c; }
+#fed > #given .ring circle:not(.left) { fill: #5a4630; }
+#fed > #given.stays i { display: none; }

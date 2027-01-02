@@ -5,7 +5,7 @@ import { CREAM, GOLD } from './damage-colors';
 
 export type Letters = Source | 'strong' | /** Health that somebody gets, not harm of the element Life. */ 'heal';
 /** One number, with a few pictures side by side for those that move. In points, where a letter is EM high. */
-export interface Drawn { sheet: HTMLCanvasElement; wide: number; high: number; frames: number }
+export interface Drawn { sheet: HTMLCanvasElement; wide: number; high: number; frames: number; /** Draws one of its pictures, if it isn't there yet. Only the first is drawn at once, because each takes a slow computer about 10 milliseconds. Call it before you use another. */ make(frame: number): void }
 export const EM = 72;
 const PAD = 30, FRAMES = 3, KEPT = 400, FONT = `400 ${EM}px Fredoka, Nunito, sans-serif`;
 /** So much wider than the font's own is every line of a digit: about half a step towards the next bolder cut, 500. */
@@ -36,6 +36,16 @@ function edges(ink: CanvasRenderingContext2D, w: number, h: number) {
   return { top, low };
 }
 
+/** The line of ink is the shape itself, drawn so many times around where it stands. These are most of the work of a number, so there are no more than anyone can see. */
+const AROUND = 8;
+/** What something grows out of, in all directions. */
+const GROWS: ReadonlySet<Letters> = new Set<Letters>(['fire', 'shadow', 'simmer', 'life', 'radiance']);
+/** The part of the picture that the letters are in. Nothing else has to be drawn so often. */
+function boxOf(top: Int16Array, low: Int16Array, as: Letters, w: number, h: number) {
+  const from = top.findIndex(y => y >= 0), to = top.findLastIndex(y => y >= 0), x = Math.max(0, from - 3), y = Math.max(0, top.reduce((a, b) => b >= 0 ? Math.min(a, b) : a, h) - 3);
+  return GROWS.has(as) || from < 0 ? { x: 0, y: 0, w, h } : { x, y, w: Math.min(w, to + 4) - x, h: Math.min(h, low.reduce((a, b) => Math.max(a, b), 0) + 4) - y };
+}
+
 /** Whether the font is there. What is drawn before is drawn again. */
 export const lettersReady = () => ready;
 export function lettersFor(text: string, as: Letters): Drawn {
@@ -57,9 +67,11 @@ function draw(text: string, as: Letters): Drawn {
   l.font = FONT; l.fillStyle = '#fff'; l.lineJoin = 'round';
   l.setTransform(1, 0, lean, 1, -lean * base, 0); l.fillText(text, PAD, base); l.strokeStyle = '#fff'; l.lineWidth = EM * BOLDER; l.strokeText(text, PAD, base); l.setTransform(1, 0, 0, 1, 0, 0);
   if (as === 'food') { l.globalCompositeOperation = 'destination-out'; for (const [dx, dy, r] of [[-0.02, -0.66, 0.15], [-0.17, -0.74, 0.1], [0.06, -0.5, 0.1]] as const) { l.beginPath(); l.arc(PAD + long + dx * EM, base + dy * EM, r * EM, 0, 7); l.fill(); } l.globalCompositeOperation = 'source-over'; }
-  const { top, low } = edges(l, w, h), digits = [...text].map((_, i) => PAD + long * (i + 0.5) / text.length), one = long / text.length;
+  const { top, low } = edges(l, w, h), box = boxOf(top, low, as, w, h), digits = [...text].map((_, i) => PAD + long * (i + 0.5) / text.length), one = long / text.length;
 
-  for (let f = 0; f < frames; f++) {
+  const there = new Set<number>(), make = (f: number) => {
+    if (there.has(f)) return;
+    there.add(f);
     const grown = canvas(w, h), g = grown.getContext('2d')!, turn = f / frames * Math.PI * 2;
     g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round';
     g.drawImage(letters, 0, 0);
@@ -95,8 +107,9 @@ function draw(text: string, as: Letters): Drawn {
     const whole = canvas(w, h), o = whole.getContext('2d')!, line = EM * LINE / 2;
     // A line of ink around all of it, a little thicker below: the shape itself in that color, moved around in a circle.
     const ink = canvas(w, h), k = ink.getContext('2d')!; k.drawImage(grown, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = inkOf(as); k.fillRect(0, 0, w, h);
-    for (let a = 0; a < 16; a++) o.drawImage(ink, Math.cos(a * Math.PI / 8) * line, Math.sin(a * Math.PI / 8) * line);
-    for (let a = 1; a < 8; a++) o.drawImage(ink, Math.cos(a * Math.PI / 8) * line, Math.sin(a * Math.PI / 8) * line + EM * FOOT);
+    const { x: bx, y: by, w: bw, h: bh } = box, put = (x: number, y: number) => o.drawImage(ink, bx, by, bw, bh, bx + x, by + y, bw, bh);
+    for (let a = 0; a < AROUND; a++) put(Math.cos(a / AROUND * Math.PI * 2) * line, Math.sin(a / AROUND * Math.PI * 2) * line);
+    for (let a = 1; a < AROUND / 2; a++) put(Math.cos(a / AROUND * Math.PI * 2) * line, Math.sin(a / AROUND * Math.PI * 2) * line + EM * FOOT);
     o.drawImage(paint, 0, 0);
     if (as === 'lightning') {
       // A jagged line runs through it, and what is above has slipped to the side.
@@ -105,6 +118,7 @@ function draw(text: string, as: Letters): Drawn {
       to.save(); to.beginPath(); jag(to, x); to.lineTo(x + w, h); to.lineTo(x, h); to.clip(); to.drawImage(whole, x - slip / 2, EM * 0.02); to.restore();
       to.save(); to.beginPath(); jag(to, x); to.lineTo(x + w, 0); to.lineTo(x, 0); to.clip(); to.drawImage(whole, x + slip / 2, -EM * 0.03); to.restore();
     } else to.drawImage(whole, w * f, 0);
-  }
-  return { sheet, wide: w, high: h, frames };
+  };
+  make(0);
+  return { sheet, wide: w, high: h, frames, make };
 }

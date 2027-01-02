@@ -6,7 +6,7 @@ import { FIRST } from './one-list';
 
 export const ON_PHONE: Readonly<Record<string, string>> = {
   'shadow-burst': 'Hold the big sword button and watch the shadow climb up the enemy with each hit, and sink as it fades. At the end of the combo your own shadow towers up and cuts. Does that feel huge? “With a chain” stacks fastest.',
-  'light-shared': 'Hold the big sword button in the middle of the group and watch the light grow. You and your friend get a buff when it touches you. Does it feel good to light up a whole crowd?',
+  'light-shared': 'Hold the big sword button in the middle of the group and watch the light grow. You and your friend get a buff when it touches you, and glow more the stronger it is. Does it feel good to light up a whole crowd?',
   'fire-ten': 'Hold the big sword button until enemies wear a crown of flames: those are full. Then keep as many as you can at full. Is it fun to keep them burning?',
   'three-builds': 'Hold the big sword button and watch the flames jump with each Finisher. Then tap “Fire · Change” and pick Shadow: after a Finisher, dash through the enemy with the boots button. Then Radiance, against Ten. Do they feel like three different ways to play?',
   'element-bases': 'Pick an element at the left, then one of its three forms. Which form of each do you want to keep playing?',
