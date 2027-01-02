@@ -1,5 +1,6 @@
 // The places on gear where patches connect (rules/patch-spots.ts). Nothing counts them or marks one as used: a patch that is connected is part of the weapon there, and that is all one sees. Two ways to draw it are on trial in the lab (spots-try.ts).
-import { cellsOf, edgeOf, elementOf, FIELD, spotsAt, WAYS, wornIn, type Cell, type Placed, type Working } from '../../../rules/patchwork';
+import { STRONG } from '../../../rules/strong-edge';
+import { cellsOf, edgeOf, elementOf, FIELD, spotsAt, strongAt, WAYS, wornIn, type Cell, type Placed, type Working } from '../../../rules/patchwork';
 import { SLOT_COLORS } from '../kinds';
 import { clothFor, dark, gearCloth, LINE } from './patchwork-cloth';
 
@@ -33,13 +34,38 @@ export interface Drawn { readonly below: string; readonly over: string; readonly
 const NONE: Drawn = { below: '', over: '', moves: new Map(), has: new Set() };
 const colorOf = (p: Placed) => SLOT_COLORS[wornIn(p.item)!];
 
+// ---- the strong place ----
+const STAR = 'M0 -6.500L1.900 -2.100L6.600 -1.700L3 1.400L4.100 6L0 3.500L-4.100 6L-3 1.400L-6.600 -1.700L-1.900 -2.100Z';
+/** A golden notch with a star, so that one sees at a glance where a patch works twice as well. Once it is filled, the patch has a golden tab there. */
+const gold = (fill: string, star: string) => `<path d="${tab(3)}" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/><path d="${STAR}" transform="translate(-10 0) scale(.95)" fill="${star}" stroke="${LINE}" stroke-width="1.200" stroke-linejoin="round"/>`;
+const NOTCH: Readonly<Record<State, string>> = {
+  free: gold('#c99a2e', '#fff0b8'), shut: gold('#8d7f6a', '#cfc4ad'), joined: gold(GOLD, '#fffbe6'),
+  invites: `<path d="${tab(3)}" fill="none" stroke="#fff3c9" stroke-width="10" stroke-linejoin="round"/>${gold(GOLD, '#fffbe6')}`,
+};
+/** On trial (rules/strong-edge.ts): the cloth of each piece of gear grows below all patches that do something for it, and its strong place is a golden notch. */
+function strongOnes(pieces: readonly Placed[], does: Working, good: ReadonlySet<number>, owner: (c: Cell) => number | undefined): Drawn {
+  const below: string[] = [], over: string[] = [];
+  const helps = (from: number, to: number) => does.arrows.some(a => a.from === from && a.to === to && a.state === 'on') || does.currents.some(c => c.from === from && c.to === to);
+  pieces.forEach((piece, id) => {
+    const s = strongAt(piece);
+    if (!s) return;
+    for (const [n, p] of pieces.entries()) if (!wornIn(p.item) && helps(n, id)) below.push(gearCloth([...cellsOf(piece), ...cellsOf(p)], colorOf(piece)));
+    const outside: Cell = [s.x + WAYS[s.way]![0], s.y + WAYS[s.way]![1]], there = s.edge < 0 ? undefined : owner(outside);
+    const state: State = does.strong.get(id) === there && there !== undefined ? 'joined' : s.edge < 0 || there !== undefined ? 'shut' : good.has(outside[1] * FIELD + outside[0]) ? 'invites' : 'free';
+    over.push(put({ x: s.x, y: s.y, way: s.way, state }, NOTCH[state]));
+  });
+  return { below: below.join(''), over: over.join(''), moves: new Map(), has: new Set() };
+}
+
 /** Those of a piece that lies nowhere yet. */
 export function loopsAlone(placed: Placed): { below: string; over: string } {
+  if (STRONG.on) { const s = strongAt(placed); return { below: '', over: s ? put({ x: s.x, y: s.y, way: s.way, state: 'free' }, NOTCH.free) : '' }; }
   const places = (spotsAt(placed) ?? []).map(({ x, y, way }): Place => ({ x, y, way, state: 'free' }));
   return JOINS.as === 'cloth' ? { below: places.map(p => put(p, flap(colorOf(placed), false))).join(''), over: '' } : { below: '', over: places.map(p => put(p, CUT.free)).join('') };
 }
 /** good: the squares where what is in hand would work. */
 export function loopsOf(pieces: readonly Placed[], does: Working, good: ReadonlySet<number>, owner: (c: Cell) => number | undefined): Drawn {
+  if (STRONG.on) return strongOnes(pieces, does, good, owner);
   if (!pieces.some(p => spotsAt(p))) return NONE;
   const below: string[] = [], over: string[] = [], moves = new Map<number, number>(), has = new Set<number>();
   pieces.forEach((piece, id) => {

@@ -64,6 +64,8 @@ function build() {
     // After the slider or button itself has done its part.
     const uses = (e: Event) => { if (used === at || !under || under.hidden || !(e.target as Element).closest('.inside')) return; used = at; keptHere.write(USED, at); show(); };
     stack.addEventListener('input', uses); stack.addEventListener('click', uses);
+    // On a phone it covers the fight, so it goes away once something in it is picked.
+    if (at === 'left') stack.addEventListener('click', e => { if (small.matches && (e.target as Element).closest('.inside button')) setTimeout(() => openSide(at, false)); });
     panel.hidden = small.matches || kept.read(OPEN[at]) === false;
     // Nothing scrolls before the game shows and its sections are there, so it goes back to where it was once it can.
     const scrolled = `feel-scroll-${at}`, far = keptHere.read<number>(scrolled) ?? 0;

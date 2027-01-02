@@ -1,7 +1,12 @@
 // The page for a tank whose Turtle goes off (rules/tank-trial.ts): the switch between new and old, of the Turtle, of Radiance or of critical hits, and whom you fight, at the edge of the screen.
 import { FLASH } from '../../../rules/element-verbs';
-import { PENDANTS, TANK } from '../../../rules/tank-trial';
+import { EDGE_BOARDS, PENDANTS, TANK } from '../../../rules/tank-trial';
 import type { Energy } from '../../../rules/spirit';
+import type { ItemId } from '../../../rules/items';
+import { STRONG } from '../../../rules/strong-edge';
+import { boardNow } from './patchwork';
+import { boardWith } from '../../../rules/features/build';
+import { pack } from '../../../rules/patchwork';
 import type { StartScreen } from './screen';
 import './tank-try.css';
 
@@ -11,25 +16,31 @@ const FOES = [['Veterans', 'imp.veteran*4,cub.veteran'], ['One strong', 'cub.eli
 /** The pendants to swap, in the words of PENDANTS. */
 const KINDS = ['blue', 'yellow', 'white'] as const;
 
+/** Some whose gold notch is somewhere else. */
+const ARMS = [['Shield', 'acorn_shield'], ['Sword', 'moonsliver'], ['Hammer', 'bellringer'], ['Wand', 'cloud_staff']] as const satisfies readonly (readonly [string, ItemId])[];
+
 export const tankTry: StartScreen = app => {
   if (!TANK.on) return {};
   const box = document.createElement('div'); let foes = TANK.cat ? 3 : 0, /** On a phone the buttons would cover the fight, so there they open from one. */ open = false;
   box.id = 'tank-try';
+  const /** The board of each weapon as they left it. */ left = new Map<ItemId, ReturnType<typeof pack>>(), wields = () => app.game.worn.weapon ?? app.game.worn.offhand;
   const draw = () => {
     const row = (name: string, all: readonly (readonly [string, boolean, string])[]) => `<div><b>${name}</b>${all.map(([text, on, does]) => `<button type="button" aria-pressed="${on}" data-do="${does}">${text}</button>`).join('')}</div>`;
-    const now = TANK.pendants ? PENDANTS[KINDS.find(kind => app.game.worn.pendant === `${kind}_pendant`) ?? 'blue'].name : FOES[foes]![0];
+    const now = TANK.edge ? ARMS.find(([, item]) => item === wields())?.[0] ?? 'Weapon' : TANK.pendants ? PENDANTS[KINDS.find(kind => app.game.worn.pendant === `${kind}_pendant`) ?? 'blue'].name : FOES[foes]![0];
     box.classList.toggle('open', open);
-    box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${now} · Change`}</button>${TANK.pendants ? row('Shift', KINDS.map(kind => [PENDANTS[kind].name, app.game.worn.pendant === `${kind}_pendant`, `wear${kind}`] as const)) : TANK.cat ? row('Critical hits', [['Set off patches', TANK.crits, 'new'], ['Only damage', !TANK.crits, 'old']]) : TANK.radiant ? row('Extra Glow', [['Flashes', FLASH.on, 'new'], ['Does nothing', !FLASH.on, 'old']]) : row('Turtle', [['New', TANK.breaks, 'new'], ['Old', !TANK.breaks, 'old']])}${row('Enemies', FOES.map(([name], i) => [name, i === foes, `foes${i}`] as const))}`;
+    box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${now} · Change`}</button>${TANK.edge ? row('Gold notch', [['Twice as strong', STRONG.on, 'edgenew'], ['Without', !STRONG.on, 'edgeold']]) + row('Weapon', ARMS.map(([name, item]) => [name, wields() === item, `arms${item}`] as const)) : TANK.pendants ? row('Shift', KINDS.map(kind => [PENDANTS[kind].name, app.game.worn.pendant === `${kind}_pendant`, `wear${kind}`] as const)) : TANK.cat ? row('Critical hits', [['Set off patches', TANK.crits, 'new'], ['Only damage', !TANK.crits, 'old']]) : TANK.radiant ? row('Extra Glow', [['Flashes', FLASH.on, 'new'], ['Does nothing', !FLASH.on, 'old']]) : row('Turtle', [['New', TANK.breaks, 'new'], ['Old', !TANK.breaks, 'old']])}${row('Enemies', FOES.map(([name], i) => [name, i === foes, `foes${i}`] as const))}`;
   };
   box.addEventListener('click', e => {
     const does = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
     if (!does) return;
     if (does === 'fold') { open = !open; draw(); return; }
+    if (does.startsWith('edge')) { STRONG.on = does === 'edgenew'; app.ask('testing', { places: 'off' }); draw(); (document.activeElement as HTMLElement | null)?.blur(); return; }
+    if (does.startsWith('arms')) { const to = does.slice(4) as ItemId, now = boardNow(), held = wields(); if (now && held) left.set(held, pack(now)); app.ask('patchwork', { board: left.get(to) ?? pack(boardWith(EDGE_BOARDS[to]!)) }); (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (does.startsWith('wear')) { app.ask('gear', { wear: `${does.slice(4)}_pendant` }); app.say(`Shift: ${PENDANTS[does.slice(4) as Energy].says}.`); (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (does === 'new' || does === 'old') { if (TANK.cat) TANK.crits = does === 'new'; else if (TANK.radiant) FLASH.on = does === 'new'; else TANK.breaks = does === 'new'; } else { foes = Number(does.slice(4)); app.ask('testing', { meet: FOES[foes]![1] }); }
     draw(); (document.activeElement as HTMLElement | null)?.blur();
   });
   draw(); document.getElementById('hud')!.append(box);
-  let worn = app.game.worn.pendant;
-  return { frame() { if (TANK.pendants && app.game.worn.pendant !== worn) { worn = app.game.worn.pendant; draw(); } } };
+  let worn = app.game.worn.pendant, held = wields();
+  return { frame() { if (TANK.edge && wields() !== held) { held = wields(); draw(); } if (TANK.pendants && app.game.worn.pendant !== worn) { worn = app.game.worn.pendant; draw(); } } };
 };

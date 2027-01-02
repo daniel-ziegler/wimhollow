@@ -133,7 +133,7 @@ function live(game: Game): Scene {
       for (const d of drops) {
         const ms = now - d.at; if (ms < 0) continue; hush(d.quiet);
         if (d.rises) at.set(d.x, 1.1, d.z).addScaledVector(d.way, ms * 0.036); else at.set(d.x, -0.12, d.z).addScaledVector(d.way, -SKY * (1 - clamp(ms / FALLS)));
-        if (!d.hit && ms >= FALLS) { d.hit = true; if (Math.random() < 0.35) airOf(game).ring({ x: d.x, z: d.z, far: 0.42, from: 0.1, at: now, ends: now + 130, tint: tintOf('ramhorn_bow', d.look) }); if (Math.random() < 0.5) fight.note({ t: 'bow', does: 'stick', by: 0, x: d.x, z: d.z, dir: 0, n: 1 }); }
+        if (!d.hit && ms >= FALLS) { d.hit = true; if (Math.random() < 0.6) fight.note({ t: 'bow', does: 'stick', by: 0, x: d.x, z: d.z, dir: 0, n: 0 }); }
         const shiver = ms > FALLS ? Math.sin(ms / 14) * 0.16 * Math.exp(-(ms - FALLS) / 90) : 0, left = d.rises ? 1 : 1 - clamp((ms - FALLS - STANDS) / SHRINKS), big = RAINS.size, way = d.way.clone().add(new THREE.Vector3(shiver, 0, shiver)).normalize();
         if (shot >= 220) break;
         const back = at.clone().addScaledVector(way, -LONG * big * left);

@@ -46,6 +46,8 @@ export function trainAs(adventure: Adventure, player: Player, asked: { get(key: 
   return [...crafts.map(([name]) => name).filter(name => !isCraft(name)), ...picks.filter(name => !isKnack(name))];
 }
 
+/** below: enemies come from down the screen instead. On a phone its top is covered. */
+export const COMES = { below: false };
 export class Situation {
   private foes: (Imp | null)[] = [];
   private readonly hurt = new WeakMap<Imp, { hp: number; at: number }>();
@@ -173,7 +175,7 @@ export class Situation {
         const back = i >= front, many = back ? comers.length - front : front, side = ((back ? i - front : i) - (many - 1) / 2) * (back ? 2.7 : 2.9), up = back ? 3.4 : -2;
         return this.come(comer, x + (side - up) * Math.SQRT1_2, z + (-side - up) * Math.SQRT1_2);
       }
-      const way = -2.356 + (i - (comers.length - 1) / 2) * Math.min(0.42, 5 / comers.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
+      const way = (COMES.below ? 0.785 : -2.356) + (i - (comers.length - 1) / 2) * Math.min(0.42, 5 / comers.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
       return this.come(comer, x + Math.sin(way) * far, z + Math.cos(way) * far);
     });
     if (this.boss === 'wartlock') { wakeToad(adventure, { x: x - 4, z: z - 4 }, true); if (this.half) halveToad(adventure); } else if (this.boss) callBoss(adventure, this.boss, { x: x - 4, z: z - 4 });
