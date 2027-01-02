@@ -6,13 +6,13 @@ import { canoeSpot } from '../rules/features/canoe';
 import { lacksForRoom, onlyInRooms } from '../rules/rooms';
 import { chestSpot, placeFor } from '../rules/features/building-plan';
 import { benchSpot, whyNotStand } from '../rules/features/crafting';
-import { emptyPlanterAt, fitSpot, goldenSpot, growingSpot, needsPlanter, planterSpot, plotSpot, rowSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
+import { emptyPlanterAt, fitSpot, goldenSpot, growingSpot, needsPlanter, planterSpot, plotSpot, rowAngle, rowSpot, rowWays, shadeSpot, whyNotHere } from '../rules/features/farming';
 import { hasRoom } from '../rules/features/cooking';
 import { ROTATES } from '../rules/features/placing';
 import { chainSpot } from '../rules/features/rain-chain';
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
-import { FITS, ROW_IDS } from '../rules/planters';
+import { FITS, isRow, ROW_IDS } from '../rules/planters';
 import type { Thing } from '../rules/things';
 import type { Spot } from '../rules/spots';
 import { STATION } from '../rules/station';
@@ -25,8 +25,8 @@ export const placing: { ghost: Ghost | null; /** Where it is drawn, see `glide`.
 /** How each item that people rotate is turned, in eighths. Only they turn it, and the next one of its kind stands the same way. */
 const ways: { [I in ItemId]?: number } = {};
 export const wayOf = (item: ItemId) => ways[item] ?? 0;
-export const canRotate = (item: ItemId) => ROTATES.includes(item);
-export const rotate = (item: ItemId) => { ways[item] = (wayOf(item) + 1) % 8; };
+export const canRotate = (item: ItemId) => ROTATES[item] !== undefined;
+export const rotate = (item: ItemId) => { ways[item] = (wayOf(item) + (ROTATES[item] ?? 0)) % 8; };
 
 /** How quickly it catches up after a hop to another spot, in milliseconds. */
 const FOLLOWS = 90;
@@ -90,7 +90,7 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
   rain_chain: (game, x, z) => chainSpot(game.land, peopleIn(game), x, z),
-  ...Object.fromEntries(ROW_IDS.map(item => [item, (game: Game, x: number, z: number) => rowSpot(game.land, peopleIn(game), at(game), x, z, item)])),
+  ...Object.fromEntries(ROW_IDS.map(item => [item, (game: Game, x: number, z: number) => rowSpot(game.land, peopleIn(game), at(game), x, z, item, wayOf(item))])),
 };
 /** What says why it can't go somewhere. Seeds and shade covers only need a planter, and say what is wrong with one. */
 const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'lantern', 'spirit_lamp', 'storage_chest', 'planter', 'garden_plot', ...ROW_IDS];
@@ -104,14 +104,14 @@ const REACH = USE_REACH - 0.05;
 /** Toward a point on the ground, but never further than you reach. */
 export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
-  const turned = canRotate(item) && { way: wayOf(item) * Math.PI / 4 };
+  const turned = canRotate(item) && { way: isRow(item) ? rowAngle(rowWays(me, to, wayOf(item))[0]!) : wayOf(item) * Math.PI / 4 };
   if (game.position.story) return { item, ...to, ...turned, allowed: false, wish: to, why: 'it needs the ground' };
   const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, goes = PLACES[item]?.(game, to.x, to.z, last);
   // Nobody plants through a wall.
   const shut = goes && needsPlanter(item, game.gear) && !game.land.reaches(game.position, goes), spot = shut ? null : goes;
   const planter = shut ? 'a wall is in between' : !spot && needsPlanter(item, game.gear) ? whyNotHere(game.land, to.x, to.z, item) : null;
   const lacks = !spot && item === 'storage_chest' ? lacksForRoom(game.land, placeFor('storage_chest', to.x, to.z)) : null;
-  return { item, ...(spot ?? to), ...turned, allowed: Boolean(spot), ...(lacks && { says: onlyInRooms(lacks) }), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
+  return { item, ...turned, ...(spot ?? to), allowed: Boolean(spot), ...(lacks && { says: onlyInRooms(lacks) }), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
 }
 /** In front of you, or beside you when there is no room. */
 export function ghostAhead(game: Game, item: ItemId): Ghost {

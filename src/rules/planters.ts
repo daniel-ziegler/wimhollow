@@ -47,6 +47,7 @@ export const hangsOn = (planter: Thing, trinket: TrinketId): boolean => planter.
 export const ROWS = { planter_row: 3, long_planter: 6 } as const satisfies { readonly [I in ItemId]?: number };
 export type RowId = keyof typeof ROWS;
 export const ROW_IDS = Object.keys(ROWS) as RowId[];
+export const isRow = (item: ItemId): item is RowId => Object.hasOwn(ROWS, item);
 export const DOWN_ROW = 3;
 /** The item that puts it on the ground, all of its bed. */
 export const itemOf = ({ state }: Thing): ItemId => (state.long ? ROW_IDS.find(id => ROWS[id] === state.long)! : state.bed ? 'garden_plot' : 'planter');

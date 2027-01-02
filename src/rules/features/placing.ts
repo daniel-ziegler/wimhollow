@@ -9,11 +9,15 @@ import { isDown } from './combat';
 import { packed } from './cooking';
 import type { Feature } from './feature';
 import { planterWord, takeBack } from './farming';
+import { ROW_IDS } from '../planters';
 import { HARVEST, READY } from './plants';
 import { stored } from './storage';
 
-/** What people rotate before they put it down, by 45 degrees each time. Their kinds have a `turn` in their state, in quarter turns. They are round to walk around, so it is only for looks. Lamps always face the camera, and planters and the cooking station lie along the grid. */
-export const ROTATES: readonly ItemId[] = ['workbench', 'storage_chest'];
+/**
+ * What people rotate before they put it down, and by how many eighths of a turn each time. A workbench and a chest are round to walk around, so it is only for looks, and their kinds keep it as `turn`, in quarter turns.
+ * Rows of planters lie on the squares of the grid, so they only turn by 90 degrees (`rowSpot` in farming.ts). Single planters, plots and lamps look the same from each side, and the cooking station has one way to stand (station.ts).
+ */
+export const ROTATES: { readonly [I in ItemId]?: number } = { workbench: 1, storage_chest: 1, ...Object.fromEntries(ROW_IDS.map(item => [item, 2])) };
 
 /** The word for taking it back, or null for anything that stays. */
 export const removeWord = (thing: Thing): string | null => { const { kind } = thing; return kind === 'planter' ? planterWord(thing) : kind === 'rain_chain' ? 'Take down' : kind === 'gem_plant' ? 'Dig up' : kind === 'workbench' || kind === 'lantern' || kind === 'spirit_lamp' || (kind === 'cooking_fire' && !thing.state.mix) || (kind === 'storage_chest' && !stored(thing)) || (kind === 'canoe' && thing.state.afloat && !thing.state.ridden) ? 'Pack up' : null; };
