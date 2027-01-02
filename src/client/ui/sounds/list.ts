@@ -221,6 +221,7 @@ const USUAL: readonly Entry[] = [
   you('boom', 'Patches', 'A fireball goes off', '', g => ({ t: 'boom', ...at(g), by: g.you }), null),
   you('bolt.small', 'Patches', 'A lightning bolt', '', g => ({ t: 'bolt', by: g.you, ...at(g), dir: 0, n: 1 }), null),
   you('bolt.large', 'Patches', 'A lightning bolt that jumps on', '', g => ({ t: 'bolt', by: g.you, ...at(g), dir: 0, n: 3 }), null),
+  you('reaps', 'Patches', 'Your shadow, grown large, cuts through its target', 'A heavy blade far down, and air.', g => ({ t: 'reaps', by: g.you, ...at(g), much: 0.6 }), null),
   you('drum', 'Patches', 'A wave of energy around you', '', g => ({ t: 'drum', by: g.you, ...at(g), reach: 3 }), null),
   ...IMP_KIND_IDS.map(kind => you(`beaten.${kind}`, 'Enemies', `${plainOf(kind).one} falls`, 'Comes on top of the last blow.', g => ({ t: 'beaten', by: g.you, imp: -1, kind, ...at(g), dir: 0, weapon: SWORD }), { does: 'combo', meet: kind, feel: sword })),
   you('tuft', 'Enemies', 'It leaves something behind', 'Comes a moment after it is beaten.', g => ({ t: 'tuft', who: g.you, ...at(g), item: 'thistle_tuft' }), null),

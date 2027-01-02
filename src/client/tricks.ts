@@ -2,13 +2,17 @@
 import { GLOOM } from '../rules/element-tricks';
 import { cloneBlow } from '../rules/features/bosses/clones';
 import { isWeapon, moveIn, WEAPONS } from '../rules/features/combat';
+import { clamp, smooth } from '../rules/numbers';
 import { kindOf } from '../rules/features/kinds';
 import type { TricksNews } from '../rules/features/tricks';
 import { fightOf, msOf, type Fight } from './fight';
 import type { Game } from './game';
 import { soloOf } from './view/features/combat';
 
-interface One { x: number; z: number; since: number }
+/** drawn: how much of the shadow on the ground it has drawn up into itself for a big blow, from 0 to 1. */
+interface One { x: number; z: number; since: number; drawn: number }
+/** From so many stacks on it grows for a big blow, which does so many times the harm of the first one. least, more: how much larger it gets, with few stacks and with many on top. stays: how long after it lands, and goes how fast it is itself again, in milliseconds. */
+const GROWS = { from: 4, full: 20, harm: 1.4, least: 0.5, more: 0.55, out: 0.55, stays: 200, goes: 110 } as const;
 export interface Tricks { now: TricksNews; ones: Map<number, One>; before: number }
 const known = new WeakMap<Game, Tricks>();
 export const NOTHING: TricksNews = { t: 'now', shadows: [] };
@@ -25,13 +29,15 @@ export function standing(game: Game, now: number): Fight['shades'] {
   for (const s of mine.now.shadows) {
     const owner = game.people.get(s.by); if (!owner) continue;
     const at = targetOf(game, s), swing = fight.swings.get(s.by), weapon = owner.holds && isWeapon(owner.holds) ? owner.holds : null, own = swing && swing.weapon === weapon && swing.move < WEAPONS[weapon].moves.length ? swing : null;
-    const goal = { x: at.x + Math.sin(s.base) * (at.wide + 0.95), z: at.z + Math.cos(s.base) * (at.wide + 0.95) };
     // A new one comes out of its owner.
-    let one = ones.get(s.by); if (!one) ones.set(s.by, one = { x: owner.shown.x, z: owner.shown.z, since: now });
+    let one = ones.get(s.by); if (!one) ones.set(s.by, one = { x: owner.shown.x, z: owner.shown.z, since: now, drawn: 0 });
+    const ms = own ? msOf(own, now - GLOOM.late) : -1, all = weapon ? WEAPONS[weapon].moves : [], big = !!own && s.many >= GROWS.from && all[own.move]!.damage >= all[0]!.damage * GROWS.harm, falls = big ? soloOf(weapon!, own.move).contact : 0;
+    if (big && ms >= 0 && ms < falls + GROWS.stays) one.drawn = Math.max(one.drawn, smooth(clamp(ms / falls))); else one.drawn *= Math.exp(-past / GROWS.goes);
+    const strong = clamp((s.many - GROWS.from) / (GROWS.full - GROWS.from)), away = at.wide + 0.95 + GROWS.out * one.drawn, goal = { x: at.x + Math.sin(s.base) * away, z: at.z + Math.cos(s.base) * away };
     const ease = 1 - Math.exp(-past / 55), moves = Math.hypot(goal.x - one.x, goal.z - one.z) > 0.6; one.x += (goal.x - one.x) * ease; one.z += (goal.z - one.z) * ease;
-    const ms = own ? msOf(own, now - GLOOM.late) : -1; let t = -1;
+    let t = -1;
     if (own && weapon && ms >= 0 && ms < moveIn(weapon, own.move).time) { const { contact } = soloOf(weapon, own.move), { lands } = cloneBlow(weapon, own.move); t = ms < contact ? lands * (ms / contact) ** (1 / 1.6) : lands + (ms - contact) / 1000 * 1.2; }
-    out.push({ id: 5_000_000 + s.by, of: s.by, x: one.x, z: one.z, facing: Math.atan2(at.x - one.x, at.z - one.z), age: (now - one.since) / 1000 * 3, swing: t, hurt: 9, health: 1, full: 1, weapon, move: own?.move ?? 0, runs: false, dashes: moves, size: Math.min(1.5, 0.85 + s.many * 0.025) });
+    out.push({ id: 5_000_000 + s.by, of: s.by, x: one.x, z: one.z, facing: Math.atan2(at.x - one.x, at.z - one.z), age: (now - one.since) / 1000 * 3, swing: t, hurt: 9, health: 1, full: 1, weapon, move: own?.move ?? 0, runs: false, dashes: moves, size: Math.min(1.85, 0.8 + 0.19 * Math.sqrt(s.many)) * (1 + (GROWS.least + GROWS.more * strong) * one.drawn) });
   }
   for (const by of ones.keys()) if (!mine.now.shadows.some(s => s.by === by)) ones.delete(by);
   return out;
