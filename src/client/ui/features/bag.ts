@@ -2,7 +2,7 @@
 import { onForget } from '../../firsts';
 import { switchOff } from '../over-windows';
 import { isFor, KEY } from '../../keys';
-import { OURS, TEST } from '../../address';
+import { OURS, query, TEST } from '../../address';
 import { hasCook } from '../../../rules/cook';
 import { hintOf, placesOf, shortOf } from '../item-effects';
 import { toolRow } from '../tool-row';
@@ -390,6 +390,8 @@ export const bag: StartScreen = app => {
   const isPlain = (n: News) => game.gear && n.item !== undefined && n.now === undefined && itemInfo(n.item).group === 'materials' && !WHAT_NOW[n.item];
   /** Whatever you unlock comes up big, wherever it came from. Recipes and pages that friends unlocked are only one quiet line, which stays out of the way. Anything else you were given is a small moment. */
   function sayAll() {
+    // The page for the three paths (ladders.ts) says by itself what came, and a card on top of its cards would be in the way.
+    if (TEST !== null && query.has('ladders')) { news.length = 0; return; }
     const all = news.splice(0).filter(n => !(n.recipe && n.mine && shownByRole(game, n.recipe))), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
     for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n) || isPlain(n)) landed = n.item!; else small.push(n); }
