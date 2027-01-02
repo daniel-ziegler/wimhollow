@@ -60,6 +60,10 @@ function head(s: number): { skin: Shape; hair: Shape[] } {
   return { skin: join(S), hair };
 }
 
+/** His head in each stage, made once. One takes as long as several pictures, so they can also be made one at a time. */
+const STAGES = [1, 2, 3], headsMade = new Map<number, ReturnType<typeof head>>();
+const headOf = (s: number) => { const h = headsMade.get(s) ?? head(s); headsMade.set(s, h); return h; };
+
 // ---- His body ----
 /** The finger that he points with, straight out of his right fist along +z. */
 const finger = (light: boolean): Shape => { const skin = light ? 0xffdf7e : TAN, all = tube([[-0.07, 0.118, 0.03], [-0.062, 0.122, 0.19], [-0.05, 0.124, 0.36]], t => 0.056 - 0.012 * t, skin, 14, 14); return light ? all : even(all, 0.3); };
@@ -182,7 +186,7 @@ export const fallenShape = () => put(arrow(), [0, 2, 0], [Math.PI / 2, 0, 0]);
 export const thrownShape = () => put(raySpear(), [0, 0, 0], [Math.PI / 2, 0, 0]);
 
 const PARTS = {
-  heads: () => [1, 2, 3].map(head),
+  heads: () => STAGES.map(headOf),
   body: () => ({ chest: join([...chest(false), strap()]), chestLight: join([...chest(true), bare(blob([0, 0.36, 0.12], [0.28, 0.2, 0.17], RAY2))]), cracks: cracks(), girdle: girdle(), kilt: kilt(), tail: tail(), plates: [-1, 1].map(plate) }),
   limbs: () => ({
     finger: [finger(false), finger(true)] as const, fists: [-1, 1].map(q => [fist(q, false), fist(q, true)] as const), upper: [upper(false), upper(true)], fore: [fore(false), fore(true)], thigh: [thigh(false), thigh(true)], shin: [shin(false), shin(true)], foot: [foot(false), foot(true)],
@@ -193,7 +197,7 @@ type Parts = { [K in keyof typeof PARTS]: ReturnType<(typeof PARTS)[K]> };
 const parts: Partial<Parts> = {};
 const partOf = <K extends keyof Parts>(key: K): Parts[K] => (parts[key] ??= PARTS[key]() as Parts[K])!;
 /** Each makes a part of him ahead. */
-export const HIS_PARTS = (Object.keys(PARTS) as (keyof Parts)[]).map(key => () => { partOf(key); });
+export const HIS_PARTS = [...STAGES.map(s => () => { headOf(s); }), ...(Object.keys(PARTS) as (keyof Parts)[]).map(key => () => { partOf(key); })];
 const make = () => { const heads = partOf('heads'); return { face: heads[0]!.skin, hair: heads.map(h => h.hair), ...partOf('body'), ...partOf('limbs'), ...partOf('weapons') }; };
 let made: ReturnType<typeof make> | null = null;
 export const shapesOfHim = () => made ??= make();

@@ -100,8 +100,8 @@ CASTS.willow_bow = CASTS.ramhorn_bow = CASTS.emberwood_crossbow = CASTS.emberwoo
   } });
 };
 
-/** The Emberwood Greatbow, see greatbow.ts. harder: how much more an arrow does for each one that it has gone through. most: for so many of them. sees: beyond so many tiles from whoever shot it, it only hits those who are fighting somebody already, or one arrow would wake half of the land and people could beat enemies that never answer. */
-export const GREAT = { harder: 0.2, most: 5, sees: 12 };
+/** The Emberwood Greatbow, see greatbow.ts. harder: how much more an arrow does for each one that it has gone through. most: for so many of them. */
+export const GREAT = { harder: 0.2, most: 5 };
 /** Where somebody aims by now with a right click that follows the mouse. It is forgotten as they begin one. */
 export const aimedBy = (adventure: Adventure, player: Player) => stateOf(adventure).aims.get(player);
 export const aimsAnew = (adventure: Adventure, player: Player) => { const state = stateOf(adventure); state.aims.delete(player); state.later = state.later.filter(l => l.by !== player); };
@@ -143,17 +143,14 @@ function strike(adventure: Adventure, a: Arrow, who: Enemy, pulls?: Pull) {
   if (first) for (const heard of SWUNG) heard(adventure, { player, damage, dir: a.dir, move });
   burst(adventure, a, who);
 }
-/** Whom an arrow of the Emberwood Greatbow, or the roots behind it, may hit so far from whoever shot it. */
-const minds = (who: Enemy, far: number) => far <= GREAT.sees || ('kind' in who ? who.target !== null : (who.left ?? 1) < 1);
 /** An arrow of the Emberwood Greatbow goes on through everybody. */
 function greatly(adventure: Adventure, a: Arrow) {
-  const far = Math.hypot(a.x - a.by.x, a.z - a.by.z);
-  for (const who of enemiesNear(adventure, a, BOW.heavy.wide)) if (!a.hit.has(who) && alive(adventure, who) && minds(who, far)) strike(adventure, a, who);
+  for (const who of enemiesNear(adventure, a, BOW.heavy.wide)) if (!a.hit.has(who) && alive(adventure, who)) strike(adventure, a, who);
 }
 /** Everyone beside the way of such an arrow, from where it left to where it ended. Of a large one a part of its body is enough. */
 export function besideWay(adventure: Adventure, { x, z, dir, far }: { x: number; z: number; dir: number; far: number }, wide: number): Enemy[] {
   const sin = Math.sin(dir), cos = Math.cos(dir), on = (o: Enemy) => (o.x - x) * sin + (o.z - z) * cos;
-  return enemiesNear(adventure, { x: x + sin * far / 2, z: z + cos * far / 2 }, far / 2 + wide).filter(o => alive(adventure, o) && on(o) > 0 && on(o) < far + 0.5 && Math.abs((o.x - x) * cos - (o.z - z) * sin) <= wide + ('kind' in o && isLarge(o) ? kindOf(o).target : 0) && minds(o, on(o)));
+  return enemiesNear(adventure, { x: x + sin * far / 2, z: z + cos * far / 2 }, far / 2 + wide).filter(o => alive(adventure, o) && on(o) > 0 && on(o) < far + 0.5 && Math.abs((o.x - x) * cos - (o.z - z) * sin) <= wide + ('kind' in o && isLarge(o) ? kindOf(o).target : 0));
 }
 /** The roots of such an arrow drag somebody along. Whom the arrow hit already stands on its way, and isn't hurt again. */
 export const drag = (adventure: Adventure, a: Arrow, who: Enemy, pulls: Pull) => { if (alive(adventure, who) && !a.hit.has(who)) strike(adventure, a, who, pulls); };
