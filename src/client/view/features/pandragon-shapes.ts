@@ -90,7 +90,9 @@ export const cheekShapes = (s: number): Shape[] => [
   bare(even(tube([[s * 0.84, -0.34, 1.07], [s * 1.02, -0.56, 1.1], [s * 1.1, -0.8, 0.98]], t => 0.15 * Math.sin(Math.PI * (0.25 + 0.6 * t)), FUR_DARK, 10, 8), 0.85)),
 ].map(g => put(g, [-s * CHEEK_AT[0], -CHEEK_AT[1], -CHEEK_AT[2]]));
 /** The head without its eyes and mouth. leaves: the mane, which small pandas don't have. The big one's cheeks (`cheekShapes`) and muzzle (`muzzle`) move, so those are apart. */
-export function headShapes(leaves = true): Shape[] {
+/** The big one's head, and apart from it its leaves and its mohawk, which come along a little late. */
+export const headParts = (): [Shape[], Shape[]] => { const mane: Shape[] = []; return [headShapes(true, mane), mane]; };
+export function headShapes(leaves = true, mane?: Shape[]): Shape[] {
   const S: Shape[] = [even(blob([0, 0, 0], EGG.size as P, FUR), 0.6)];
   for (const s of [-1, 1]) {
     if (!leaves) S.push(...cheekShapes(s).map(g => put(g, [s * CHEEK_AT[0], CHEEK_AT[1], CHEEK_AT[2]])));
@@ -98,7 +100,8 @@ export function headShapes(leaves = true): Shape[] {
   }
   if (!leaves) S.push(even(blob([0, -0.52, 1.02], [0.5, 0.36, 0.38], CREAM), 0.7), even(blob([0, -0.36, 1.36], [0.135, 0.09, 0.08], SOCK), 0.5));
   if (leaves) {
-    for (const [n, r, z, l, c, off] of [[14, 1, -0.5, 0.95, LEAF, 0], [13, 0.94, -0.74, 1.2, LEAF_PALE, 0.5]] as const) for (let i = 0; i < n; i++) { const a = (i + off) / n * TAU; if (Math.cos(a) > 0.93) continue; S.push(sheet([Math.sin(a) * r * 1.15, Math.cos(a) * r - 0.1, z], [Math.sin(a), Math.cos(a), -0.45], [0, 0, 1], l, 0.3, c, { bend: 0.1 })); }
+    const M = mane ?? S;
+    for (const [n, r, z, l, c, off] of [[14, 1, -0.5, 0.95, LEAF, 0], [13, 0.94, -0.74, 1.2, LEAF_PALE, 0.5]] as const) for (let i = 0; i < n; i++) { const a = (i + off) / n * TAU; if (Math.cos(a) > 0.93) continue; M.push(sheet([Math.sin(a) * r * 1.15, Math.cos(a) * r - 0.1, z], [Math.sin(a), Math.cos(a), -0.45], [0, 0, 1], l, 0.3, c, { bend: 0.1 })); }
     // A mohawk of soft locks, pointed like scales, from its forehead over the top to its neck. Towards the back it gets greener, where the spikes take over.
     const ROWS = 9;
     for (let i = 0; i < ROWS; i++) {
@@ -108,7 +111,7 @@ export function headShapes(leaves = true): Shape[] {
         const q = (i + later) / (ROWS - 1); if (q > 1) continue;
         const a = lerp(0.52, -1.3, q), c = Math.cos(a), d = Math.sin(a), l = (0.6 + 0.5 * Math.sin(Math.PI * (0.1 + 0.7 * q))) * share, foot: P = [x, c * 1.24 - Math.abs(x) * 0.12, d * 1.17], up: P = [lean, c + 0.25, d * 0.75 - 0.45];
         const stops = [[0, FUR], [0.3, tone(q, FUR_DARK, 0xa8642c)], [0.62, tone(q, FUR_PALE, LEAF)], [1, tone(q, 0xffc685, LEAF_PALE)]] as const;
-        S.push(even(shade(sheet(foot, up, [0, 0.45, 1], l, 0.27 * (0.6 + share * 0.4), FUR, { bend: 0.34, cup: 0.22, tip: 1.05, rows: 6, cols: 4, thick: 0.09 }), foot, up, l, stops), 0.55));
+        M.push(even(shade(sheet(foot, up, [0, 0.45, 1], l, 0.27 * (0.6 + share * 0.4), FUR, { bend: 0.34, cup: 0.22, tip: 1.05, rows: 6, cols: 4, thick: 0.09 }), foot, up, l, stops), 0.55));
       }
     }
   }

@@ -31,7 +31,7 @@ export const over = (t: number, from: number, to: number) => ease((t - from) / (
 
 /** Follows a number like something on a spring: late at first, and then a little too far. */
 export class Springy {
-  private speed = 0;
+  speed = 0;
   constructor(public at = 0, private readonly stiff = 130, private readonly damp = 9) {}
   to(goal: number, seconds: number) { for (let left = Math.min(seconds, 0.1); left > 0; left -= 0.016) { const s = Math.min(left, 0.016); this.speed += ((goal - this.at) * this.stiff - this.speed * this.damp) * s; this.at += this.speed * s; } return this.at; }
 }
