@@ -1,4 +1,4 @@
-// In the canoe: nothing you press moves you, and the view looks a little ahead down the river.
+// In the canoe: nothing you press moves you, the view looks a little ahead down the river, and no sign asks you to try something (`in-canoe` on the page).
 import type { RideNews } from '../../../rules/features/canoe';
 import type { StartScreen } from './screen';
 
@@ -9,11 +9,11 @@ export const canoe: StartScreen = app => {
   const { game } = app;
   let rides = false, last = { x: 0, z: 0 }, ahead = { x: 0, z: 0 };
   return {
-    welcome() { if (rides) app.look(null); rides = false; },
+    welcome() { if (rides) app.look(null); rides = false; document.body.classList.remove('in-canoe'); },
     news(news) {
       const now = (news as { rides: readonly RideNews[] }).rides.some(([who]) => who === game.you);
       if (now === rides) return;
-      rides = now; last = { ...game.position }; ahead = { x: 0, z: 0 };
+      rides = now; document.body.classList.toggle('in-canoe', now); last = { ...game.position }; ahead = { x: 0, z: 0 };
       if (!rides) app.look(null);
     },
     frame(_now, elapsed) {

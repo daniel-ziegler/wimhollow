@@ -29,6 +29,7 @@ import { askCards, asks, canBring, wishesNow } from '../asks';
 import { windowed } from '../pane';
 import { furnitureCards, packCard } from '../furniture-cards';
 import { picture } from '../pictures';
+import { showing } from '../showing';
 import { sizable } from '../sizable';
 import type { StartScreen } from './screen';
 import { overWim } from './wim-bubble';
@@ -126,7 +127,7 @@ export const trader: StartScreen = app => {
     if (gift) { gives = performance.now() + PAUSE_MS; given = false; bubble.innerHTML = `<h3>Ondalo</h3><p>${GIFT}</p>`; }
   }
   function take() { if (!given) { given = true; app.ask('market', { gift: true }); } }
-  function close() { gives = null; after = null; naming.close(); if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
+  function close() { gives = null; after = null; showing.after = 0; naming.close(); if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
   /** The mount waits beside it until you have your own. */
   function calls() {
     const at = traderIn(game);
@@ -137,6 +138,8 @@ export const trader: StartScreen = app => {
   handOver.begin = () => {
     speak(['All yours! This whistle calls your mount, wherever you are.', 'It has no name yet. What will you call it?'], () => naming.open());
     moments.got('spirit_whistle', 'It calls your mount');
+    // The whistle comes up once people have read what it is, and not over those words.
+    showing.after = performance.now() + speaksFor(lines[0]!) - 300;
   };
   handOver.renames = () => { close(); naming.open(); };
   function show() {
@@ -289,9 +292,11 @@ export const trader: StartScreen = app => {
       if (naming.isOpen && (away() > LEAVES || fight.isDown)) naming.close();
       if (since === null && !open) return;
       if (!at || away() > LEAVES || fight.isDown) { leave(); return; }
-      if (since !== null && !open && now - since > speaksFor(lines[line]!) && !moments.own) goOn();
+      // While a card lies over the middle it waits with the next line, and its bubble makes room.
+      const covered = (showing.big && now >= showing.after) || document.getElementById('gift')?.hidden === false;
+      if (since !== null && !open && now - since > speaksFor(lines[line]!) && !moments.own && !covered) goOn();
       // Beside its wares there is only room for what it said on a larger screen.
-      if (since !== null && (!open || windowed())) overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z }); else app.pin(bubble, null);
+      if (since !== null && (!open || windowed()) && !covered) overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z }); else app.pin(bubble, null);
     },
     offer() {
       const at = traderIn(game), far = away();
