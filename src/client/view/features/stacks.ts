@@ -102,7 +102,9 @@ const WRAP = tuned('shadow_patch', 'Shadow on whoever takes more', { least: 0.4,
 const REGION = 0.85;
 const MOST_POOLS = 24;
 /** One flat square for each. aPool: how full they are, how much of it is there, and a number of its own. */
-export function pools(order = 1) {
+/** red: the Midnight Seamantis's own Shadow (midnight.ts), black over wine to rose instead of violet. */
+export function pools(order = 1, red = false) {
+  const [night, main, hem] = red ? ['.1, .025, .06', '.5, .11, .22', '.93, .52, .56'] : ['.045, .02, .1', '.4, .13, .62', '.93, .62, .95'];
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), own = new THREE.InstancedBufferAttribute(new Float32Array(MOST_POOLS * 3), 3), uniforms = { uTime: { value: 0 }, uDark: { value: 0 }, uRim: { value: 0 } };
   flat.setAttribute('aPool', own);
   const mesh = new THREE.InstancedMesh(flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms,
@@ -115,7 +117,7 @@ float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); retu
 void main() { float r = length(vAt), t = uTime + vPool.z*7.; vec2 way = vAt/max(r, .001);
   float n = cloud(way*3.4 + r*1.2 + vec2(0., -t*.35) + vPool.z)*.6 + cloud(way*7.5 + vec2(r*2. - t*.8, vPool.z))*.4;
   float d = r/(.62 + .62*n), there = 1. - smoothstep(.84, 1., d), pale = smoothstep(.58, .86, d), mid = smoothstep(.3, .72, d);
-  vec3 c = mix(mix(vec3(.045, .02, .1), vec3(.4, .13, .62), mid), vec3(.93, .62, .95), pale*uRim);
+  vec3 c = mix(mix(vec3(${night}), vec3(${main}), mid), vec3(${hem}), pale*uRim);
   float o = there*mix(uDark, uDark*.75, pale)*(.75 + .25*vPool.x)*vPool.y; if (o < .004) discard; gl_FragColor = vec4(c, o); }` }), MOST_POOLS);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = order;
   return { mesh, own, uniforms };
