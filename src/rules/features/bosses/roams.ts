@@ -1,18 +1,25 @@
 // Brightbeard out in the world, for everyone who meets him long before they can fight him. Tobias asked for it: he wanders the Giant Trees. Once he sees somebody he draws a weapon, dashes up to them as a body of light and is about to strike. Then he has a closer look, tells them that they are too weak, walks off a few steps and dashes away.
 // It is the same Brightbeard as in his yard behind the barracks (knightshift.ts), before a fight. Out here nothing hurts him, he hurts nobody, and nobody can bump into him.
+// Whoever is in the middle of a fight with ordinary enemies he helps first, without being asked: he destroys them with his own attacks out of his fight (WATCH in knightshift.ts), which harm nobody else here. What he beats brings nobody anything, see `fell` in combat.ts. Then he walks up, his hands on his hips, and has the same opinion.
 // To whoever is ready he says so too, and then he dashes off to his yard, where there is room for his weapons.
 import type { Adventure } from '../../adventure';
 import { far, round } from '../../numbers';
 import type { Player } from '../../world';
 import { isChatting } from '../chatting';
-import { inCombat } from '../in-combat';
+import { campAt } from '../../camps-land';
+import { densOf, fell, impsIn, mindsIn, toss } from '../combat';
+import type { Imp } from '../imps';
+import { COMBAT, inCombat } from '../in-combat';
+import { endOf } from '../kinds/thrown';
+import { isRare } from '../rares';
 import { hasBeaten, lateHome, lateOpen } from '../late';
 import { levelOf, MOST_LEVEL } from '../levels';
 import { isSolving } from '../solving';
 import { hasStorm } from '../tower';
 import { goOn, HOMEWARD, steps, turned, viaTo, type Via } from './alike';
 import { straight } from '../way';
-import { ahead, wayTo, type Spot } from './marks';
+import { WATCH } from './knightshift';
+import { ahead, inLane, isIn, wayTo, type Mark, type Spot } from './marks';
 
 /** In seconds and tiles. */
 export const ROAMS = {
@@ -35,6 +42,10 @@ export const ROAMS = {
   flies: 60,
   /** After so many seconds without anybody near he goes to another part of the woods, where somebody is. */
   turnsUp: 25,
+  /** Among somebody's enemies: how much faster than in his own fight he is, how near to them he stops being light, which of them he goes for around that person, how many blows he has at most, and how much wider than in his fight each of them cuts. */
+  hastes: 1.55, lands: 6, fells: 13, blows: 6, wider: 0.7,
+  /** Then he walks up to them, this fast, and for so long at most. */
+  nears: 3.4, nearing: 5, /** How long he then stands there with his fists on his hips, before he bends down. */ stands: 0.7,
   /** In his yard he waits while anybody is this near, and for so many minutes after he dared somebody. */
   yard: 60, waits: 4,
 } as const;
@@ -61,11 +72,23 @@ export function groupOf(adventure: Adventure, p: Player): Group {
   return level >= MOST_LEVEL ? (storm ? 'ready' : 'storm') : storm ? 'young' : level >= 7 ? 'soon' : 'weak';
 }
 
-type Does = 'walks' | 'looks' | 'spots' | 'dashes' | 'looms' | 'peers' | 'points' | 'dares' | 'strides' | 'flies';
+/** What he says instead after he has beaten somebody's enemies for them. The others say what they still lack, as always. */
+export const AFTER: { readonly [G in Group]?: readonly string[] } = {
+  weak: ['Ah, you’re too weak to fight!', 'Those? Those gave you trouble? Ah, too weak. Much too weak!', 'I was only stretching! And you? Too weak to fight. Gaaahh!'],
+  soon: ['Hm. You held out. But no. Still too weak to fight!'],
+  ready: ['HA! Enough of the small ones. You’re strong! To my yard, in the far west!'],
+  again: ['Why do you play with those? Fight ME again! You know where!'],
+};
+/** One of his own attacks, among somebody's enemies. from: where in it he begins, in seconds of his fight. */
+type Act = 'dashes' | 'bounds' | 'slices';
+const ACTS = { dashes: { weapon: 'sword', from: 0 }, bounds: { weapon: 'hammer', from: 0 }, /** Only its last blow, all the way around. */ slices: { weapon: 'sword', from: 2.1 } } as const;
+export interface Blow { readonly act: Act; readonly weapon: 'sword' | 'hammer'; /** Between which two seconds of it he is in the air. */ readonly air: readonly [number, number] | null }
+
+type Does = 'walks' | 'looks' | 'spots' | 'dashes' | 'fells' | 'nears' | 'looms' | 'peers' | 'points' | 'dares' | 'strides' | 'flies';
 /** What he says while he looks closer. */
 const HMM = 'Hmmm…?';
 /** What the browsers hear. age: for how long he has done it. says: which line, while he says one. */
-export interface RoamNews { does: Does; age: number; says?: string; /** He isn't in his yard. */ out: boolean }
+export interface RoamNews { does: Does; age: number; says?: string; /** He isn't in his yard. */ out: boolean; /** His attack, while he `fells` somebody's enemies. Then `age` is how far he is in that. */ blow?: Blow; /** He has just done that, so he needs no weapon for a closer look. */ fought?: true }
 /** Whether he is a body of light right now, which goes straight through the woods. */
 export const isLight = ({ does, age }: RoamNews) => does === 'dashes' || (does === 'flies' && age >= ROAMS.crouches);
 
@@ -79,6 +102,7 @@ export class Roaming {
   private who: Player | null = null; private says = ''; private stuck = 0; private unseen: number = ROAMS.turnsUp; private waits = 0;
   /** Where he dashes off to, and whether that is his yard. */
   private off: Spot | null = null; private offHome = false;
+  private blow: Blow | null = null; private blows = 0; /** How many this blow may still beat, and whom it has met. */ private left = 0; private hits = new Set<Imp>(); private fought = false; private leap: { from: Spot; to: Spot } | null = null;
   /** Until when he lets somebody be, and how often he met them, by name. */
   private readonly lets = new Map<string, number>(); private readonly met = new Map<string, number>();
   private readonly round: readonly Spot[];
@@ -89,10 +113,10 @@ export class Roaming {
     this.round = !lateHome(land.map, 'knightshift') ? [] : ROUND.flatMap(([x, z]) => { const at = land.nearestFree(x, z); return far(at, { x, z }) < 4 ? [at] : []; });
   }
 
-  get news(): RoamNews | null { return this.out || this.does === 'points' ? { does: this.does, age: round(this.age / steps(1)), out: this.out, ...(this.says && { says: this.says }) } : null; }
+  get news(): RoamNews | null { return this.out || this.does === 'points' ? { does: this.does, age: round(this.does === 'fells' ? this.inBlow : this.age / steps(1)), out: this.out, ...(this.does === 'fells' && this.blow && { blow: this.blow }), ...(this.fought && { fought: true as const }), ...(this.says && { says: this.says }) } : null; }
   private begin(does: Does) { this.does = does; this.age = 0; this.says = does === 'peers' ? HMM : ''; }
   private people(at: Spot, within: number) { return [...this.adventure.players.values()].filter(p => far(p, at) < within); }
-  private isFree(p: Player) { const { adventure } = this; return !p.story && !inCombat(adventure, p) && !isChatting(adventure, p) && !isSolving(adventure, p, 0); }
+  private isFree(p: Player) { const { adventure } = this; return !p.story && (!inCombat(adventure, p) || this.smallFry(p).length > 0) && !isChatting(adventure, p) && !isSolving(adventure, p, 0); }
 
   /** One step before a fight. Whether he is busy with this, so that nothing wakes him. people: whoever isn't down. */
   tick(people: readonly Player[]): boolean {
@@ -132,11 +156,14 @@ export class Roaming {
   // ---- Out in the world ----
   private wander(people: readonly Player[]) {
     const { body, adventure } = this, now = this.age / steps(1);
+    if (this.does === 'walks') this.fought = false;
     switch (this.does) {
       case 'spots': this.look(this.who); if (now >= ROAMS.spots) this.begin('dashes'); return;
       case 'dashes': this.dash(people, now); return;
+      case 'fells': this.fells(); return;
+      case 'nears': this.nears(people, now); return;
       case 'looms': this.keep(); if (now >= ROAMS.looms) this.begin('peers'); return;
-      case 'peers': this.keep(ROAMS.peersFrom); if (now >= ROAMS.peers) { if (this.who && people.includes(this.who) && far(this.who, body) < ROAMS.sees) this.tells(this.who); else this.begin('walks'); } return;
+      case 'peers': this.keep(this.fought && now < ROAMS.stands ? ROAMS.stops : ROAMS.peersFrom); if (now >= ROAMS.peers + (this.fought ? ROAMS.stands : 0)) { if (this.who && people.includes(this.who) && far(this.who, body) < ROAMS.sees) this.tells(this.who); else this.begin('walks'); } return;
       case 'points': this.look(this.who); this.backs(); if (now >= ROAMS.points) this.turnsAway(false); return;
       case 'dares': if (now < 2.4) this.look(this.who); else body.facing = turned(body.facing, wayTo(body, this.home), 0.2); if (now >= ROAMS.dares) { this.turnsAway(true); this.begin('flies'); } return;
       case 'strides': { const at = { x: body.x, z: body.z }; this.go(this.off!, ROAMS.walks); if (now >= ROAMS.strides || (now > 0.5 && far(at, body) < 0.01)) this.begin('flies'); return; }
@@ -166,10 +193,92 @@ export class Roaming {
   private dash(people: readonly Player[], now: number) {
     const { who, body } = this;
     if (!who || !people.includes(who) || !this.isFree(who) || now > ROAMS.tries || far(who, body) > ROAMS.sees * 2) { if (who) this.lets.set(this.adventure.key(who), this.adventure.now + 45_000); this.who = null; this.begin('walks'); return; }
-    const to = this.before(who);
+    const foe = this.smallFry(who).sort((a, b) => far(a, body) - far(b, body))[0];
+    if (foe && far(foe, body) < ROAMS.lands && straight(this.adventure.land, body, foe)) { this.blows = 0; this.fought = true; this.strikes(); return; }
+    const to = foe ?? this.before(who);
     if (far(to, body) > 0.5) { this.go(to, Math.min(ROAMS.dashes, far(to, body) * steps(1))); return; }
     body.facing = wayTo(body, who); this.begin('looms');
   }
+  // ---- Among somebody's enemies ----
+  /** The ordinary enemies that somebody or a friend beside them fights right now. None if anything else is among them: a boss, a rare one, a camp or a stronghold, whose prize is for whoever beats it. Those fights are theirs alone. */
+  private smallFry(p: Player): Imp[] {
+    const { adventure } = this, { map } = adventure.land, near = new Set(this.people(p, COMBAT.friend).map(q => q.id)), foes = [...impsIn(adventure).values()].filter(i => i.target !== null && near.has(i.target) && !i.returning && i.state !== 'dead' && i.state !== 'sprout' && far(i, p) < ROAMS.fells);
+    if (!foes.length || mindsIn(adventure).some(m => far(m, p) < COMBAT.boss)) return [];
+    return foes.every(i => this.isSmall(i) && !campAt(map, i.home.x, i.home.z, 6)) ? foes : [];
+  }
+  private isSmall(imp: Imp) {
+    if (imp.orders || isRare(imp.kind) || imp.dropsAs !== undefined || imp.eased !== undefined) return false;
+    const dens = imp.troupe.band ? densOf(this.adventure) : null, den = dens?.all.find(d => d === imp.troupe.band);
+    return !den || (!den.rare && !den.post && !dens!.strong(den));
+  }
+  /** How far he is in his attack, in seconds of his fight. */
+  private get inBlow() { return (this.blow ? ACTS[this.blow.act].from : 0) + this.age / steps(1) * ROAMS.hastes; }
+  private did(what: string, { x, z }: Spot, way?: number) { const news = { t: 'did', kind: 'knightshift', what, x: round(x), z: round(z), ...(way !== undefined && { way: round(way) }) }; for (const p of this.people({ x, z }, ROAMS.seen)) this.adventure.news('bosses', news, p); }
+  /** The next attack: one that reaches most of them, and not the same one twice as long as another does. Or he is done here. */
+  private strikes() {
+    const { body, who } = this, foes = who ? this.smallFry(who) : [], last = this.blow?.act;
+    this.blow = null; this.leap = null;
+    if (!foes.length || this.blows >= ROAMS.blows) { this.via = null; this.begin(who ? 'nears' : 'walks'); return; }
+    // He needs a few blows for many, so that they see what he can do. Whoever else is in the way of one flies aside.
+    this.blows++; this.left = Math.ceil(foes.length / Math.max(1, 4 - this.blows)); this.hits.clear();
+    const close = foes.filter(f => far(f, body) < WATCH.slices.spin), act: Act = close.length && last !== 'slices' && (close.length === foes.length || close.length > 2) && this.blows > 1 ? 'slices' : last === 'dashes' ? 'bounds' : 'dashes';
+    this.blow = { act, weapon: ACTS[act].weapon, air: null }; this.begin('fells');
+  }
+  /** Where he dashes or jumps so that he meets as many as he can. */
+  private aimed(act: Act, foes: readonly Imp[]): Imp | undefined {
+    const { body } = this, { dashes, bounds } = WATCH, meets = (at: Imp) => foes.filter(f => isIn(act === 'bounds' ? { shape: 'spot', x: at.x, z: at.z, radius: bounds.radius } : { shape: 'lane', x: body.x, z: body.z, way: wayTo(body, at), long: dashes.long, wide: dashes.wide + ROAMS.wider }, f)).length;
+    return [...foes].sort((a, b) => meets(b) - meets(a) || far(a, body) - far(b, body))[0];
+  }
+  /** Everybody small in this place is beaten or flies aside, also who only stood by. */
+  private cuts(mark: Mark) {
+    const { adventure } = this, way = (imp: Imp) => (mark.shape === 'lane' ? mark.way + Math.sign(inLane(mark, mark.way, imp).aside || 1) * 0.5 : wayTo(mark, imp));
+    for (const imp of [...impsIn(adventure).values()].filter(i => i.state !== 'dead' && i.state !== 'sprout' && !this.hits.has(i) && isIn(mark, i) && this.isSmall(i) && !campAt(adventure.land.map, i.home.x, i.home.z, 6)).sort((a, b) => far(a, mark) - far(b, mark))) {
+      this.hits.add(imp);
+      if (this.left-- > 0) fell(adventure, imp, way(imp)); else toss(adventure, imp, endOf(adventure.land, imp, way(imp), 2), 380, 1400);
+    }
+  }
+  /** As far that way as there is room to land. */
+  private room(way: number, most: number): Spot {
+    const { body, adventure: { land } } = this; let long = most;
+    while (long > 0) { const at = ahead(body, way, long); if (land.isFree(at.x, at.z, 0.6)) return at; long -= 0.25; }
+    return { x: body.x, z: body.z };
+  }
+  private fells() {
+    const { body, who } = this, blow = this.blow!, now = this.inBlow, before = now - ROAMS.hastes / steps(1), at = (t: number) => before < t && now >= t, foes = who ? this.smallFry(who) : [], { dashes, bounds, slices } = WATCH;
+    if (blow.act === 'slices') {
+      const lands = slices.lands[3];
+      if (at(lands)) { this.cuts({ shape: 'spot', x: body.x, z: body.z, radius: slices.spin + ROAMS.wider }); this.did('slice3', body, body.facing); }
+      if (now >= lands + slices.ends * 0.8) this.strikes();
+      return;
+    }
+    const isDash = blow.act === 'dashes', goes = isDash ? dashes.aims : bounds.crouch, long = isDash ? dashes.runs : bounds.flies, lands = goes + long, aim = this.leap ? null : this.aimed(blow.act, foes);
+    if (!this.leap && !aim && now < goes) { this.strikes(); return; }
+    if (aim) body.facing = now < 0.3 ? turned(body.facing, wayTo(body, aim), 0.6) : wayTo(body, aim);
+    if (aim && now >= goes) {
+      const way = body.facing, to = this.room(way, isDash ? Math.min(dashes.long - 1, Math.max(5, far(body, aim) + 2.5)) : Math.min(13, far(body, aim)));
+      this.leap = { from: { x: body.x, z: body.z }, to }; this.blow = { ...blow, air: [round(now), round(now + long)] };
+      if (isDash) { this.did('dashed', body, way); } else this.did('springs', body);
+    }
+    const [up, down] = this.blow!.air ?? [0, 0];
+    if (this.leap && up < down) {
+      const { from, to } = this.leap, t = Math.min(1, (now - up) / (down - up)), was = Math.min(1, Math.max(0, (before - up) / (down - up)));
+      body.x = from.x + (to.x - from.x) * t; body.z = from.z + (to.z - from.z) * t;
+      // He cuts whoever he passes, each as he gets there.
+      if (isDash && was < 1) { const a = far(from, to) * was, way = body.facing, start = ahead(from, way, a); this.cuts({ shape: 'lane', x: start.x, z: start.z, way, long: far(from, to) * (t - was) + (t === 1 ? 1 : 0), wide: dashes.wide + ROAMS.wider }); }
+      if (!isDash && t === 1 && was < 1) { this.cuts({ shape: 'spot', x: body.x, z: body.z, radius: bounds.radius + ROAMS.wider }); this.did('bump', body); }
+    }
+    if (now >= lands + (isDash ? 0.35 : 0.6)) this.strikes();
+  }
+  /** Calmly up to whoever he did that for. */
+  private nears(people: readonly Player[], now: number) {
+    const { who, body } = this;
+    if (!who || !people.includes(who) || far(who, body) > ROAMS.sees) { this.who = null; this.begin('walks'); return; }
+    if (this.blows < ROAMS.blows && this.step % 5 === 0 && this.smallFry(who).length) { this.strikes(); return; }
+    const to = this.before(who), gap = far(to, body);
+    if (gap < 0.5 || now > ROAMS.nearing) { if (far(who, body) < ROAMS.stops + 2.5) this.begin('peers'); else this.turnsAway(false); return; }
+    this.go(to, Math.min(gap * steps(1), gap > 5 ? ROAMS.keeps : ROAMS.nears));
+  }
+
   /** Stays in front of somebody who walks on. */
   private keep(near: number = ROAMS.stops) {
     const { who, body } = this, gap = who ? far(who, body) : 0;
@@ -204,9 +313,9 @@ export class Roaming {
     if (gap - long > 0.1) return;
     this.who = null; if (this.offHome) this.return(ROAMS.waits * 60); else this.begin('walks');
   }
-  /** Where he stands to talk to somebody: beside them on the screen and a little above, if there is room, so that his face and his finger show. */
+  /** Where he stands to talk to somebody: beside them on the screen and a little above, if there is room, so that his face and his finger show. After a fight more above than beside, or nobody sees his fists on his hips. */
   private before(who: Player): Spot {
-    const { land } = this.adventure, all = [1.3, 0.9, 1.7, 0.5, 2.2].map(aside => [aside, -aside].map(side => ahead(who, HOMEWARD + Math.PI + side, ROAMS.stops)).sort((a, b) => far(a, this.body) - far(b, this.body)));
+    const { land } = this.adventure, all = (this.fought ? [0.65, 0.9, 0.4, 1.3, 1.7, 2.2] : [1.3, 0.9, 1.7, 0.5, 2.2]).map(aside => [aside, -aside].map(side => ahead(who, HOMEWARD + Math.PI + side, ROAMS.stops)).sort((a, b) => far(a, this.body) - far(b, this.body)));
     return all.flat().find(at => land.isFree(at.x, at.z, 0.5) && straight(land, at, who)) ?? who;
   }
   private go(to: Spot, speed: number) {
@@ -230,9 +339,9 @@ export class Roaming {
   private look(who: Player | null) { if (who) this.body.facing = turned(this.body.facing, wayTo(this.body, who), 0.35); }
   private isDue(p: Player) { return (this.lets.get(this.adventure.key(p)) ?? 0) <= this.adventure.now; }
   private tells(who: Player) {
-    const { adventure } = this, key = adventure.key(who), group = groupOf(adventure, who), lines = LINES[group], ready = isReadyFor(adventure, who), noted = `${group}:${key}`, times = this.met.get(noted) ?? 0;
+    const { adventure } = this, key = adventure.key(who), group = groupOf(adventure, who), lines = (this.fought ? AFTER[group] : undefined) ?? LINES[group], ready = isReadyFor(adventure, who), noted = `${this.fought ? 'after ' : ''}${group}:${key}`, times = this.met.get(noted) ?? 0;
     this.who = who; this.begin(ready && this.out ? 'dares' : 'points');
-    this.says = lines[times === 0 ? 0 : 1 + Math.floor(adventure.random() * (lines.length - 1))]!;
+    this.says = lines[times === 0 || lines.length === 1 ? 0 : 1 + Math.floor(adventure.random() * (lines.length - 1))]!;
     this.met.set(noted, times + 1);
     for (const p of this.people(this.body, ROAMS.hears)) this.lets.set(adventure.key(p), adventure.now + (isReadyFor(adventure, p) ? ROAMS.againReady : ROAMS.again) * 60_000);
     this.lets.set(key, adventure.now + (ready ? ROAMS.againReady : ROAMS.again) * 60_000);

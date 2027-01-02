@@ -20,7 +20,7 @@ import { westBy } from '../moved';
 import type { WorldMap } from '../map';
 import { fromMountain, mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
-import { densOf, drainPlayer, healthOf } from './combat';
+import { densOf, drainPlayer, healthOf, spawnFoe } from './combat';
 import type { RareKind } from './rares';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
@@ -272,6 +272,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'memory', name: 'Wim’s memory', about: 'Walk up to Wim in front of the round temple', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen', rides: true },
 
   { id: 'brightbeard-weak', name: 'Brightbeard in the woods', about: 'He wanders the Giant Trees. Stand still until he finds you', at: () => ({ x: 102, z: 450 }), roams: true, market: 'seen' },
+  { id: 'brightbeard-fight', name: 'Brightbeard steps in', about: 'The same woods, but you are in the middle of a fight. Hold out until he comes', at: () => ({ x: 102, z: 450 }), roams: true, market: 'seen' },
   { id: 'statue', name: 'The broken statue', about: 'Wim looks around in the market and recognizes somebody', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen', rides: true },
   { id: 'mender', name: 'The Mender', about: 'Talk to her in the Glowing Deeps, and gather what she asks for', at: () => ({ x: MENDER_AT.x + 2.4, z: MENDER_AT.z + 2.7 }), market: 'seen', level: 6, xp: 40 },
   {
@@ -459,6 +460,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (awake) changeStones(adventure, player, awake, { step: stepsAt(stage.stones!).length - 1, moves: '', solved: false, hint: '', up: true });
   if (id === 'mount-garden') stageGarden(adventure, player);
   if (id === 'house' || id === 'large-house') stageHouse(adventure, player, id === 'large-house');
+  // Tough enough to be there still when he comes.
+  if (id === 'brightbeard-fight') (['imp', 'cub', 'imp', 'cub', 'imp', 'cub'] as const).forEach((kind, i) => { const at = land.nearestFree(player.x + Math.sin(i * 1.05) * 4.5, player.z + Math.cos(i * 1.05) * 4.5), foe = spawnFoe(adventure, kind, at.x, at.z, null, 0, 5); if (foe) { foe.target = player.id; foe.mild = 0.3; } });
   wait(500);
   if (stage.falls && stage.beats === 'wartlock') nearlyBeaten(adventure, player);
 }
