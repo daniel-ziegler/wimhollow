@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
-import { APART as TESTING_ONE, QUICK } from '../address';
+import { APART as TESTING_ONE } from '../address';
 import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
@@ -16,7 +16,7 @@ import type { Game, Person } from '../game';
 import { drawsSimply, FINEST, onChip, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
-import { youAre } from './decks';
+import { bridgeHigh, youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
@@ -59,6 +59,9 @@ const PIN_ROOM = 84;
 /** A point of the world that an element stays over. free: also at the very top of the screen, where others keep their distance. Whoever gives one may move it. */
 export interface Pin { /** How wide it is, for one that stays inside the picture at its sides. */ wide?: number; x: number; y: number; z: number; free?: boolean }
 
+/** Where something that is at `at` and moves at `v` a second is a moment later on its way to `to`, and how fast it is then. It sets off softly and never goes past. slow: how far it is behind something that moves evenly, in milliseconds. */
+function glides(at: number, v: number, to: number, slow: number, ms: number): [at: number, v: number] { const firm = 2000 / slow, t = ms / 1000, off = at - to, push = (v + firm * off) * t, left = Math.exp(-firm * t); return [to + (off + push) * left, (v - firm * push) * left]; }
+
 export class View {
   look: Look | null = null;
   /** For something very tall that you fight: shows at least this many tiles of height, around a place `up` tiles further up the picture than you. Whoever has zoomed out further keeps that. */
@@ -69,6 +72,8 @@ export class View {
   covered = false;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
+  /** How fast the view moves right now, in tiles a second, and how fast its height changes, so that it goes on from there when it is to look somewhere else. lasts: for how long after that it still does, in milliseconds. slow: see `Look.pace`. */
+  private readonly glide = { x: 0, z: 0, tall: 0, lasts: 0, slow: 110 };
   /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. unseen: without you in it. */
   portrait: { x: number; y: number; tile: number; share: number; unseen?: boolean } | null = null;
   readonly renderer: THREE.WebGLRenderer;
@@ -341,18 +346,19 @@ export class View {
     const lit: { lamp: Lamp; away: number }[] = [];
     for (const all of [forest.lamps(), this.objects.lamps, this.things.lamps, this.lamps]) for (const lamp of all) { const away = far(lamp); if (away < reach) lit.push({ lamp, away }); }
     const lamps = lit.sort((a, b) => a.away - b.away).map(({ lamp }) => forest.inWind(lamp));
-    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    // On a bridge it lights the floor there, and hardly the cliff and the water far below.
+    lightLamps([...people.map(p => { const up = bridgeHigh(p.x, p.z); return { x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0) + up, z: p.z, wide: 2.6 - 0.45 * up, color: LAMPLIGHT.person }; }).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
 
-  /** The middle of the last picture, and how far from it the ground still showed. Until the first one, everything counts as near. */
+  /** The middle of the last picture, and how far from it the ground still showed. Until the first one nobody knows, so everything counts as near for whoever doesn't say where you are. */
   private readonly seen = { x: 0, z: 0, far: Infinity };
   /** From the middle of the picture to its corners, in tiles on the ground. */
   private get farthest() { return Math.hypot(this.tall * this.width / this.height, this.tall / this.land.lookFrom.y) / 2; }
   /** Whether something this wide around a place shows in this picture, or could within a few steps. */
   near(x: number, z: number, radius: number, me?: { x: number; z: number }) {
-    // Before the first picture everything counts as near, so all of it is made behind the loading screen. That takes seconds.
-    if (QUICK && this.seen.far === Infinity && me) return Math.hypot(me.x - x, me.z - z) < this.farthest + radius + SOON;
+    // Until the first picture there is only the place where you begin. What is further off is made as you come near.
+    if (this.seen.far === Infinity && me) return Math.hypot(me.x - x, me.z - z) < this.farthest + radius + SOON;
     // The picture jumps at once to a place that is far off, so where it goes counts too.
     const { seen } = this, to = this.look ?? me, reach = seen.far + radius + SOON;
     return Math.hypot(seen.x - x, seen.z - z) < reach || (to !== undefined && Math.hypot(to.x - x, to.z - z) < reach);
@@ -372,9 +378,11 @@ export class View {
       const { room } = this, l = room ? Math.hypot(this.land.lookFrom.x, this.land.lookFrom.z) : 1, to = this.look ?? (room ? { x: me.shown.x - this.land.lookFrom.x / l * room.up, z: me.shown.z - this.land.lookFrom.z / l * room.up } : me.shown);
       const away = this.look !== null || (this.easing !== null && !room), slow = away ? this.look?.pace ?? 260 : 110;
       const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 16);
-      const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
-      this.focus.x += (to.x - this.focus.x) * share;
-      this.focus.z += (to.z - this.focus.z) * share;
+      const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow), { glide, focus } = this, was = { x: focus.x, z: focus.z };
+      glide.lasts = far || room ? 0 : away ? 900 : Math.max(0, glide.lasts - elapsedMs); glide.slow = away || !glide.lasts ? slow : slow + (glide.slow - slow) * Math.exp(-elapsedMs / 220);
+      // To somewhere else and back it sets off gently and keeps what speed it has. It stays as far behind whoever moves as it would without.
+      if (glide.lasts) for (const way of ['x', 'z'] as const) [focus[way], glide[way]] = glides(focus[way], glide[way], to[way], glide.slow, elapsedMs);
+      else { for (const way of ['x', 'z'] as const) { focus[way] += (to[way] - focus[way]) * share; glide[way] = far ? 0 : (focus[way] - was[way]) / Math.max(elapsedMs, 1) * 1000; } }
       const high = me.shown, under = (youAre(high), heightAt(high.x, high.z, high.story ?? 0));
       this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70)); yours.lift = this.lift;
       this.focus.y += ((this.look ? heightAt(to.x, to.z) : this.lift) - this.focus.y) * share;
@@ -382,8 +390,9 @@ export class View {
     const { tall } = this, { look } = this, least = Math.max(tall, this.room?.tall ?? 0);
     if (look || this.easing !== null || least > tall) {
       const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : least;
-      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
-      if (Math.abs(this.easing - goal) < 0.005) this.easing = goal; // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
+      if (this.easing === null) this.glide.tall = 0;
+      [this.easing, this.glide.tall] = glides(this.easing ?? tall, this.glide.tall, goal, look?.pace ?? 260, elapsedMs);
+      if (Math.abs(this.easing - goal) < 0.005) { this.easing = goal; this.glide.tall = 0; } // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
       this.tall = this.easing;
       if (!look && least === tall && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }

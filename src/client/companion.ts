@@ -4,6 +4,7 @@
 // view/features/companion.ts draws it, ui/features/companion.ts shows what it says, and ui/features/map.ts shows where it is.
 import { standingOf } from './levels';
 import type { Scenery } from '../rules/map';
+import { deckAt } from '../rules/decks';
 import { isHidden, trunksOver } from '../rules/features/views';
 import { hasWim, type WimSays } from '../rules/features/wim';
 import type { WimLineId } from '../rules/wim-lines';
@@ -409,6 +410,8 @@ export class Companion {
   telling = false;
   /** It flies here and waits for you, however far you go. See ui/features/memory.ts. */
   awaits: { x: number; y: number; z: number } | null = null;
+  /** You ride, so it flies there faster than your mount runs. */
+  hurries = false;
   /** You are on ground of its own, the ruined market or the mountain. Tobias wants nobody to talk to it there until they are back: it stays with you, leads you and says what belongs to the story there, and keeps the rest for later. Only its memory of the market still waits for you to talk to it. */
   get keepsQuiet() { const { land, position: { x, z } } = this.game; return land.beyond(x, z) && !waitsToRemember(this.game); }
   /** Whether you can see it. */
@@ -443,7 +446,7 @@ export class Companion {
     this.swingsOn(quiet ? 0 : dt, stays);
     const { awaits } = this;
     if (awaits) {
-      const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(PACE.awaits, 1 + off * 2) * dt) / off;
+      const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(this.hurries ? PACE.fastest : PACE.awaits, 1 + off * (this.hurries ? 4 : 2)) * dt) / off;
       this.at.x += dx * step; this.at.z += dz * step; this.at.y += (awaits.y + 0.09 * Math.sin(now * 0.0023) - this.at.y) * (1 - Math.exp(-dt * 7));
       this.going.x = this.going.z = 0; this.last = { x: me.x, z: me.z }; this.leads = true;
       this.beckons(me, ms, stays || hides);
@@ -456,7 +459,9 @@ export class Companion {
     this.beckons(me, ms, stays || hides || (this.next.id === TRADER && !this.strayed));
     const time = now / 1000, { holds } = this;
     if (holds) { const share = 1 - Math.exp(-dt * 5); this.at.x += (holds.x - this.at.x) * share; this.at.z += (holds.z - this.at.z) * share; this.at.y += (holds.y - this.at.y) * share; this.going.x = this.going.z = 0; return; }
-    this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * (this.telling ? PACE.calm : 7)));
+    // Over a bridge, or just beside one, it flies as high over the floor as over the ground. Otherwise it would sink into the bridge.
+    const floor = deckAt(this.game.land.map.wild?.decks, this.at.x, this.at.z, 1);
+    this.at.y += (floor + 1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * (this.telling ? PACE.calm : 7)));
   }
 
   /** You have left Ondalo's beach without the first talk. */

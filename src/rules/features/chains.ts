@@ -2,6 +2,7 @@
 // What starts a chain and what each patch in it does are parts that combine freely (ChainPart in patchwork.ts). Which patch points at which is in `chains` of work(), and this file runs them.
 // Nothing goes on forever: one chain reaches each patch once, each that does something costs energy, and nothing here counts as using a piece or as a blow of a main hand.
 import type { Adventure, Note } from '../adventure';
+import { STEP_MS, WALK_SPEED } from '../config';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import { CHAIN, levelPower, type Element, type Link } from '../patchwork';
 import { round } from '../numbers';
@@ -55,11 +56,21 @@ function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: nu
   });
   else lend(adventure, player, { ...piece, stronger: piece.stronger * power, efficacy: piece.efficacy * power }, 'pendant', player, dir, left);
 }
+/** Whoever walks is already further on their own screen, and the burst goes along with them there. So it hits around where they will be this many steps later, as fast as they walked in the last one. A dash already sets it off at its tip. */
+const LEAD = { steps: 3, /** Further in one step is no walk. */ most: 0.5 };
+const walked = new WeakMap<Player, { x: number; z: number; dx: number; dz: number }>();
+function ahead(adventure: Adventure, player: Player): { x: number; z: number } {
+  const was = walked.get(player), at = { x: player.x, z: player.z, story: player.story ?? 0, facing: player.facing }, far = was ? Math.hypot(was.dx, was.dz) : 0;
+  if (!was || player.dash || far < 0.01 || far > LEAD.most) return at;
+  const stride = WALK_SPEED * STEP_MS / 1000;
+  for (let i = 0; i < LEAD.steps; i++) adventure.land.walk(at, { dx: was.dx / stride, dz: was.dz / stride });
+  return at;
+}
 /** The Seed Pod: a burst around someone, with the element of an older pendant and those of the element patches that touch it. */
 function burst(adventure: Adventure, player: Player, power: number, own: readonly Element[], might?: number) {
-  const { pendant } = buildOf(adventure, player).slots, elements = [...new Set([...(pendant?.elements ?? []), ...own])], damage = round(CHAIN.burst.damage * power * glowOf(adventure, player));
-  showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir: player.facing, reach: CHAIN.burst.reach, arc: Math.PI, heals: false, pops: true }, elements);
-  const found = enemiesNear(adventure, player, CHAIN.burst.reach);
+  const { pendant } = buildOf(adventure, player).slots, elements = [...new Set([...(pendant?.elements ?? []), ...own])], damage = round(CHAIN.burst.damage * power * glowOf(adventure, player)), at = ahead(adventure, player);
+  showSweeps(adventure, { by: player.id, x: at.x, z: at.z, dir: player.facing, reach: CHAIN.burst.reach, arc: Math.PI, heals: false, pops: true }, elements);
+  const found = enemiesNear(adventure, at, CHAIN.burst.reach);
   for (const who of found) harm(adventure, player, who, damage);
   addAll(adventure, player, elements, found, damage, power, might);
 }
@@ -146,6 +157,7 @@ export const chains: Feature = {
   left(adventure, player) { const world = worldOf(adventure); world.people.delete(player); world.sparks = world.sparks.filter(s => s.player !== player); },
   step(adventure) {
     const world = worldOf(adventure);
+    for (const player of adventure.players.values()) { const { x, z } = player, was = walked.get(player); walked.set(player, { x, z, dx: was ? x - was.x : 0, dz: was ? z - was.z : 0 }); }
     if (!world.sparks.length) return;
     // What takes no time goes on in the same step. No chain comes to a patch twice, so this ends.
     for (;;) {

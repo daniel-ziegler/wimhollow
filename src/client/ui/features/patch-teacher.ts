@@ -10,8 +10,8 @@ import { mapShop } from './weapon-maps';
 const REACH = 2.6, LEAVES = 5, ANGRY = 5, TALL = 1.7, WIDE = 0.8;
 /** As in weapon-maps.ts: something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
-/** Starts the practice for chains wherever you are: it comes with the first pendant, long before people meet her. */
-export const chainPractice: { start: (() => void) | null } = { start: null };
+/** Starts the practice for chains wherever you are: it comes with the first pendant, long before people meet her. Returns false while a fight comes first. */
+export const chainPractice: { start: (() => boolean) | null } = { start: null };
 export const patchTeacher: StartScreen = app => {
   const { game } = app, fight = fightOf(game), away = () => { const at = teacherIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
@@ -23,9 +23,12 @@ export const patchTeacher: StartScreen = app => {
     mapShop.close(); stop(); isHere = false; practice = practiceChain(true, ends); mapShop.practises = true;
   };
   chainPractice.start = () => {
-    if (isBusy()) { app.say('Finish the fight first'); return; }
+    if (isBusy()) return false;
     stop(); isHere = true; practice = practiceChain(false, () => { practice = null; app.ask('patchTeacher', { learnt: 'chain' }); });
+    return true;
   };
+  // Before anything else hears it, or Escape would close the Patchwork behind the practice instead.
+  addEventListener('keydown', e => { if (!practice || e.code !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); stop(); }, true);
   function toggle() {
     if (practice) return;
     if (mapShop.isOpen) { mapShop.close(); return; }
@@ -40,7 +43,6 @@ export const patchTeacher: StartScreen = app => {
   };
   return {
     welcome: stop,
-    key(code) { if (!practice || code !== 'Escape') return false; stop(); return true; },
     // Enemies and friends go on meanwhile, so it makes way for a fight at once. She starts it again whenever you like.
     frame() { if (practice && (isBusy() || (!isHere && away() > LEAVES))) stop(); },
     news(news) { hearTeacher(game, news as unknown as TeacherNews); mapShop.draw(); },

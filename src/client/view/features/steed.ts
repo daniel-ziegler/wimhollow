@@ -14,6 +14,7 @@ import { INK_VALUES } from '../ink';
 import { SKY } from '../sky';
 import { Bits } from './bits';
 import type { ForestView } from '../forest/forest';
+import { footingAt } from '../forest/soil';
 import type { FeatureView, Scene } from './scene';
 import { PAINT } from './wim';
 
@@ -23,6 +24,8 @@ const id = (name: string) => BONES.findIndex(b => b[0] === name), N = BONES.leng
 /** The seat, on the back of the body as it stands. SIT: how much of the rider's robe lies below it. */
 const SEAT = new V3(0, 1.235, -0.14), SIT = 0.235, UNIT = 0.03;
 
+/** How long someone falls whose mount is suddenly gone, in seconds. */
+const FALLS = 0.3;
 /** Drops of a pond. */
 const WET = [0xe2f6e8, 0xb9e4dc, 0x9ad8cc];
 const NOISE = /* glsl */`float h3(vec3 p){p=fract(p*vec3(.1031,.103,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -114,7 +117,7 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
   function run(t: number, dt: number) {
     const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.86 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
-    fast += ((speed / RIDE.fast) - fast) * (1 - exp(-dt * 5)); bank += (steed.turns * (speed / RIDE.fast) * -0.085 - bank) * (1 - exp(-dt * 6));
+    fast += ((speed / RIDE.fast) - fast) * (1 - exp(-dt * 5)); bank += (clamp(steed.turns, -5, 5) * (speed / RIDE.fast) * -0.065 - bank) * (1 - exp(-dt * 6));
     root.position.set(steed.x, steed.ground + steed.up + (trip?.lift ?? 0), steed.z); root.rotation.set(-nose - steed.tilt.x, steed.facing, bank, 'YXZ'); const big = steed.pop.x * (1 - 0.1 * ease(1 - steed.here) * (steed.mode === 'free' || steed.mode === 'down' ? 1 : 0)); root.scale.set(mix(0.6, 1, min(1, big)), big, mix(0.6, 1, min(1, big)));
     const wave = (at: number, times = 1) => cos(TAU * times * (p - at)), breath = sin(t * 1.7);
     J.body!.position.set(0, BASE + r * 0.1 * wave(0.97) + w * 0.022 * wave(0.1, 2) + still * 0.008 * breath + steed.dip.x - r * 0.03, BACK + r * 0.05 * wave(0.2));
@@ -156,14 +159,21 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
     // Called in the middle of a blow, it lifts them as they stand there, and turns them from that and not from the way they walked.
     if (steed.mode === 'up' && !rises && me.pose?.turn !== undefined) steed.from.facing = me.pose.turn;
     rises = steed.mode === 'up';
-    if (!steed.rides) { if (holds > 0) { me.pose = null; } holds = 0; return; }
+    if (!steed.rides) {
+      if (holds > 0) me.pose = null; holds = 0;
+      // It was gone at once, because they lost their last heart or the rules took them elsewhere: they fall from where they sat.
+      const { falls } = steed; if (falls) { falls.t += dt; const u = falls.t / FALLS; if (u >= 1 || me.pose?.afloat) steed.falls = null; else me.pose = { ...me.pose, lift: (me.pose?.lift ?? 0) + falls.high * (1 - u * u) }; }
+      return;
+    }
+    // Whoever is knocked out falls as they are, and doesn't leap.
+    if (steed.mode === 'down' && (me.pose?.lie ?? 0) > 0) { steed.end(); holds = 0; return; }
     const { mode, t, seat, stride: p, gallop: g, moves: m } = steed, low = seat.y - SIT, r = m * g, w = m * (1 - g);
     const v = (seat.y - seatWas) / max(dt, 0.004); seatWas = seat.y; const push = clamp((v - seatFast) / max(dt, 0.004), -40, 40); seatFast = v;
     // As the back comes up it presses them together, and as it drops they are light for a moment.
     bounce.go(-push * 0.0021, dt); nods.go(r * (0.17 + 0.1 * cos(TAU * (p - 0.5))) + w * (0.02 + 0.03 * cos(TAU * 2 * (p - 0.35))) - steed.dip.x * 0.8 + nose * 0.75 + air * 0.08, dt); sways.go(-bank * 0.9 + w * 0.05 * cos(TAU * (p - 0.1)), dt);
     const up = max(-0.03, bounce.x * 0.8), give = clamp(-bounce.x * 1.1, -0.07, 0.1);
     let sits = 1, x = seat.x, y = low + up, z = seat.z, facing = steed.facing, lean = nods.x, arms = 0.62 - r * 0.05 + 0.06 * r * cos(TAU * (p - 0.6)), out = 0.22 + 0.1 * r * cos(TAU * (p - 0.55)), drop = 0, squash = 0;
-    const turned = (from: number, to: number, k: number) => from + Math.atan2(sin(to - from), cos(to - from)) * k, { ground, from, launch } = steed;
+    const turned = (from: number, to: number, k: number) => from + Math.atan2(sin(to - from), cos(to - from)) * k, { from, launch } = steed, ground = mode === 'down' ? footingAt(game.land.map, launch.x, launch.z) : steed.ground;
     if (mode === 'up') {
       // It lifts them as it comes up. Their legs go around it, and their hands to the reins.
       const u = clamp(t / RIDE.rises), k = ease(u * 1.5); x = mix(steed.x + from.x, x, k); z = mix(steed.z + from.z, z, k); y = max(ground, y); facing = turned(from.facing, facing, ease(u * 2)); sits = ease(u * 1.8 - 0.1); lean *= k; arms *= k; out = mix(0.45 * sin(PI * u), out, k); squash = 0.07 * sin(PI * clamp(u * 2.2));

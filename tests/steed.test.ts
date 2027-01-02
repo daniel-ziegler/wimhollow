@@ -5,6 +5,7 @@ import { learned, picked } from '../src/client/skills';
 import { hearSteed, Steed } from '../src/client/steed/ride';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
+import { heal } from '../src/rules/features/combat';
 import { keepPicked, setLearned } from '../src/rules/features/skills';
 import { giveSteed } from '../src/rules/features/steed';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -32,7 +33,7 @@ it.each([
       if (farm) { if (steed.mode === 'on' && !steed.jump) expect(treads(game.land, steed.x, steed.z), `on a planter at ${steed.x}, ${steed.z}`).toBe(true); if (steed.jump && !game.land.isFree(steed.x, steed.z)) leapt++; shown.x += (you.x - shown.x) * 0.1; shown.z += (you.z - shown.z) * 0.1; shown.facing = you.facing; other.follow(game, shown, steed.rides, 0.01); if (steed.mode === 'on' && !treads(game.land, other.x, other.z)) { passed++; if (other.up > 0.35) seen++; } }
       if (steed.mode === 'down') { const u = Math.min(1, steed.t / steed.drops); Object.assign(steed.rider, { x: steed.from.x + (steed.launch.x - steed.from.x) * u, z: steed.from.z + (steed.launch.z - steed.from.z) * u }); } else Object.assign(steed.rider, { x: steed.x, z: steed.z });
       if (steed.rides) game.carry({ ...steed.rider, facing: steed.facing });
-      if (t % STEP_MS === 0) { const moved = world.step(STEP_MS); adventure.step(); if (moved.length) game.receive({ t: 'tick', tick: world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing, p.story]), ack: you.ack } as unknown as ServerMessage, now); }
+      if (t % STEP_MS === 0) { const moved = world.step(STEP_MS); adventure.step(); /* The enemies there would end the ride. */ heal(adventure, you, 99); if (moved.length) game.receive({ t: 'tick', tick: world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing, p.story]), ack: you.ack } as unknown as ServerMessage, now); }
     }
   };
   if (farm) for (let i = -5; i <= 5; i++) for (let k = -5; k <= 5; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) {

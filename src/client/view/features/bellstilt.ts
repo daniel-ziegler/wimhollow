@@ -19,6 +19,8 @@ import { clamp, smooth } from '../../../rules/numbers';
 
 const { speed: SPEED, flies: FLIES } = BELLSTILT.petal, TAU = Math.PI * 2, SIDES = 96;
 const PUFFS = 88;
+/** The share of them along the edge, and of the small ones inside. */
+const RIM = 0.62, INSIDE = 0.28;
 /** The poison is gone from the rules at its end, so it thins out a little before. */
 const OPENS = 260, FADES = 900, SPLASH = 380;
 const out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
@@ -63,7 +65,7 @@ float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); r
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uTime*.19 + 7.)) - .5; float n = ns(p + bend*1.7)*.65 + ns(p*2.3 - bend + uTime*.12)*.35;
   float m = n*1.15 - smoothstep(.45, 1., vShare)*.62 - smoothstep(.86, .99, vShare)*.6, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*(.2 + .3*uMore); a = max(a, uMore*.2*(1. - step(.97, vShare)));
-  gl_FragColor = vec4(mix(uDark, uPale, smoothstep(.5, .54, m)), a*uShow);
+  gl_FragColor = vec4(mix(uDark, uPale, smoothstep(.5, .54, m)), a*uShow*mix(.8, 1., smoothstep(.4, .8, vShare)));
   #include <colorspace_fragment>
 }`,
 };
@@ -113,11 +115,10 @@ function live(game: Game): Scene {
     const before = clouds.get(id)?.leaks;
     drop(id);
     const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU, WIDE * grows)), list: Puff[] = [];
-    // Evenly all over it. The largest are near the edge and show how far it goes. Those in the middle are small, so people in it stay in sight.
-    // A large one is a wall of puffs around open ground with only small ones on it, or it would hide everybody in it.
-    const many = Math.round(PUFFS * Math.min(1.5, Math.max(1, grows))), rim = grows > 1.15 ? Math.round(many * 0.62) : 0;
-    for (let i = 0; i < many; i++) {
-      const inner = i >= rim, away = rim ? inner ? 0.8 * Math.sqrt((i - rim + 0.5) / (many - rim)) : 0.88 + 0.14 * ((i * 0.618) % 1) : Math.sqrt((i + 0.5) / many), size = rim ? inner ? 0.085 : 0.21 + 0.07 * ((i * 0.382) % 1) : 0.17 + 0.15 * away ** 2;
+    // A wall of puffs along the edge shows how far it goes. On the open ground inside there are only a few small ones, or it would hide everybody in it, and two of them half of a fight.
+    const many = Math.round(PUFFS * Math.min(1.5, Math.max(1, grows))), rim = Math.round(many * RIM);
+    for (let i = 0; i < rim + Math.round(many * INSIDE); i++) {
+      const inner = i >= rim, away = inner ? 0.8 * Math.sqrt((i - rim + 0.5) / (many * INSIDE)) : 0.88 + 0.14 * ((i * 0.618) % 1), size = inner ? 0.085 : 0.21 + 0.07 * ((i * 0.382) % 1);
       list.push({ way: (i * 2.39996 + Math.random() * 0.35) % TAU, away: away * 0.95 - Math.random() * 0.05, size: size * (0.75 + Math.random() * 0.5), late: Math.random(), beat: Math.random() * TAU, turn: Math.random() * TAU });
     }
     const mist = new THREE.Mesh(area(), wisps());
