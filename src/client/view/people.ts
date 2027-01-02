@@ -46,6 +46,7 @@ import type { Clear } from '../keep-clear';
 import { heightAt, isClimb, isUpThere } from './mountain/ground';
 import { addBather, bathAt, clearBathers, type Bath } from './mountain/baths';
 import { AllyBar } from '../ally-bars';
+import { OWN_HIT } from '../own-hit';
 import { hurtSign, shareOf, inFight } from '../others';
 
 export { GRIP, onShield, onWeapon, SIZE } from './held-shapes';
@@ -77,7 +78,7 @@ const along = (way: readonly [number, number, number], out: readonly [number, nu
 };
 const HANGS = along([FIST[0], FIST[1], FIST[2]], [1, 0, 0]);
 /** Over someone who is hurt. */
-const FLASH = 0xfff8e4;
+const FLASH = 0xfff8e4, HURT = new THREE.Color(OWN_HIT.color), RING = new THREE.Color(0xfff3c0);
 /** Where the shield sits: so far down the arm and out from it, how big it is, and the arm in front of the chest while it is raised. `roll` keeps the acorn's tip up, hanging and raised. */
 const SHIELD = { down: 5.6, out: 5, size: 0.86, shoulder: new THREE.Vector3(5.6, 20.5, 4.6), raised: along([-0.9, 0.16, 0.42], [0.1, 0, 1]).multiply(HANGS.clone().invert()), roll: [0.38, Math.PI / 2] } as const;
 /** Turns the shield's face to the outer side of the arm and its tip toward the shoulder. */
@@ -870,7 +871,7 @@ export class PeopleView {
       const ahead = way.x * Math.sin(turn) + way.z * Math.cos(turn), side = way.x * Math.cos(turn) - way.z * Math.sin(turn);
       figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       const faded = person.pose?.gone ?? 0, glow = faded > 0 ? 1 : person.pose?.glow ?? 0, bright = glow || person.flash;
-      figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(person.pose?.goneTo ?? (glow ? 0xbfe2ff : FLASH));
+      figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(person.pose?.goneTo ?? (glow ? 0xbfe2ff : FLASH)).lerp(HURT, glow ? 0 : person.blush ?? 0);
       for (const over of figure.flashes) over.visible = bright > 0.01;
       figure.flash.uniforms.uGone!.value = faded; (figure.flash.uniforms.uRim!.value as THREE.Color).set(person.pose?.goneTo === undefined ? 0xffffff : 0xa793f5); figure.flash.uniforms.uFoot!.value = figure.group.position.y;
       // While they dissolve, only that light shape of them shows. Layers, because what is visible changes for many other reasons.
@@ -933,6 +934,7 @@ export class PeopleView {
       for (const whole of figure.wholes) whole.visible = person.id === you && legible.you;
       if (person.id === you && !this.studio) {
         this.feet.visible = legible.ring && inFight() && faded <= 0 && !(legible.you && (person.pose?.lie ?? 0) > 0.5); this.feet.children[2]!.visible = legible.you; this.feet.position.set(x, ground + 0.05, z);
+        for (const i of [1, 2]) ((this.feet.children[i] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.copy(RING).lerp(HURT, person.ring ?? 0);
       }
       const low = hurtSign.on && !hurtSign.bar && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
       if (low && !figure.low) this.labels.append(figure.low = lowHeart()); else if (!low && figure.low) { figure.low.remove(); figure.low = null; }

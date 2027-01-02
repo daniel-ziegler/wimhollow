@@ -7,7 +7,7 @@ import { BOSS_KINDS, bossesOf, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { isRiding } from './canoe';
 import { bring } from './riding';
-import { growHealth, isDown, spawnFoe } from './combat';
+import { drainPlayer, growHealth, healthOf, hurtPlayer, isDown, spawnFoe } from './combat';
 import { forgetEnding } from './ending';
 import { giveNeedle } from './patchwork';
 import { layEarly } from './finds';
@@ -50,7 +50,7 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, go, weak }) {
+  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, go, weak, hurts }) {
     // To the middle of a subbiome, which the browser looks for (client/subbiomes.ts). Only onto open ground.
     if (typeof go === 'object' && go !== null && !isDown(adventure, player) && !isRiding(adventure, player)) {
       const { x, z } = go as Record<string, unknown>;
@@ -72,6 +72,11 @@ export const testing: Feature = {
       // Two hits with the sword are left, and then it counts as their first win.
       forgetEnding(adventure, player);
       hitToad(adventure, player, (toadOf(adventure)?.health ?? 0) - 10 + TOAD.armor, 0);
+    }
+    // A blow that takes this share of your health, or the same without a blow, to see how that shows (/?test=own-hit).
+    if (typeof hurts === 'object' && hurts !== null) {
+      const { share, dir, drips } = hurts as Record<string, unknown>, { most, health } = healthOf(adventure, player);
+      if (typeof share === 'number' && share > 0 && share <= 1 && typeof dir === 'number' && Number.isFinite(dir) && health > 1) { const takes = Math.min(health - 1, most * share); if (drips === true) drainPlayer(adventure, player, takes); else hurtPlayer(adventure, player, takes, dir); }
     }
     // The next blow beats them, to see what comes then.
     if (weak === true) for (const one of bossesOf(adventure)) one.health = Math.min(one.health, 1);

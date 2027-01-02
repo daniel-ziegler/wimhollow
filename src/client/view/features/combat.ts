@@ -1,4 +1,5 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
+import { litBy, OWN_HIT, ringBy } from '../../own-hit';
 import { snapOf } from './snaps';
 import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import * as THREE from 'three';
@@ -1511,14 +1512,15 @@ class CombatScene implements Scene {
 
   /** Someone hurt turns white, bends the way they were pushed, and blinks for as long as nothing can hurt them again. */
   private reel(person: Person, now: number) {
-    const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9;
-    person.flash = 0;
+    const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9, own = OWN_HIT.on && person.id === this.game.you ? this.fight.ownHurt : null;
+    person.flash = 0; person.blush = 0; person.ring = own ? ringBy(own, since) : 0;
+    if (own) { const { lit, red } = litBy(own, since); person.flash = lit; person.blush = red; }
     if (!hurt || since > Math.max(HERO.safe, REEL)) return;
     const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45);
-    person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches || since > HERO.safe ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
+    if (!own) person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches || since > HERO.safe ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
     if (down || since > REEL) return;
-    const pose = person.pose ?? {}, way = hurt.dir - (pose.turn ?? person.shown.facing);
-    person.pose = { ...pose, lean: (pose.lean ?? 0) + 0.6 * k * Math.cos(way), twist: (pose.twist ?? 0) + 0.5 * k * Math.sin(way), drop: (pose.drop ?? 0) + 2.5 * k };
+    const pose = person.pose ?? {}, bends = own ? 0.6 + 0.9 * own.much : 1, way = hurt.dir - (pose.turn ?? person.shown.facing);
+    person.pose = { ...pose, lean: (pose.lean ?? 0) + 0.6 * bends * k * Math.cos(way), twist: (pose.twist ?? 0) + 0.5 * bends * k * Math.sin(way), drop: (pose.drop ?? 0) + 2.5 * bends * k };
   }
 
   /** The blade gets there, whether or not it hits anything. The last cut goes into the ground. */
@@ -1631,8 +1633,11 @@ class CombatScene implements Scene {
         const at = this.game.people.get(h.who)?.shown;
         // A blow that takes a lot looks like it: from 25 on up to twice as large at 85.
         const hard = h.t === 'woke' ? 0 : clamp(((h.did ?? 0) - 25) / 60);
-        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.32 * (1 + 0.8 * hard), now);
-        if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7 * (1 + hard), now);
+        const own = OWN_HIT.on && h.t !== 'woke' && h.who === this.game.you ? this.fight.ownHurt : null;
+        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, own ? 0.16 + 0.44 * own.much : 0.32 * (1 + 0.8 * hard), now);
+        // On you it stands where the blow came in and not over you, so that you see yourself light up.
+        if (at && own) this.star(at.x - Math.sin(own.dir) * 0.5, 0.75, at.z - Math.cos(own.dir) * 0.5, 0.34 + 0.5 * own.much, now);
+        else if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7 * (1 + hard), now);
         if (at && h.t !== 'woke' && hard > 0.2) { airOf(this.game).ring({ x: at.x, z: at.z, far: 1 + 0.9 * hard, at: now, ends: now + 200, from: 0.3, tint: tinted([0xfffaf0, 0xf0c79a]) }); bits.throw('dust', Math.round(8 * hard), at.x, at.z, h.dir, 1.2, 3.4, DUST); }
         if (at) bits.throw('petal', h.t === 'woke' ? 12 : Math.round(13 * (1 + hard)), at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
         break;
