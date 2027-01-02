@@ -5,6 +5,7 @@ import type { SmallRuin } from '../../../rules/small-ruins';
 import { decoded, onChip } from '../decoded';
 import { inkPicture, marks, shadow, SOLID } from '../ink';
 import { heightAt } from '../mountain/ground';
+import { awaited } from '../pictures';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import all from './drawing.json';
 import { NEAR } from './near';
@@ -50,7 +51,7 @@ export class Ruin {
   }
   private async fetch(what: 'color' | 'near' | 'read' | 'water') { const t = await decoded(FILES[`./${this.of.id}-${what}.webp`]!, what === 'color' || what === 'read', true); if (what === 'near' || what === 'water') { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } else { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; } this.pictures.push(t); return t; }
   private async load(paint: THREE.ShaderMaterial) {
-    const [color, near, water] = await Promise.all([this.fetch('color'), this.fetch('near'), this.wet ? this.fetch('water') : null]);
+    const [color, near, water] = await awaited(this.of.id, Promise.all([this.fetch('color'), this.fetch('near'), this.wet ? this.fetch('water') : null]));
     await onChip(water ? [color, near, water] : [color, near]);
     if (this.gone) { this.dispose(); return; }
     paint.uniforms.uPicture!.value = color; paint.uniforms.uNear!.value = near; paint.uniforms.uWater!.value = water; this.group.visible = true;

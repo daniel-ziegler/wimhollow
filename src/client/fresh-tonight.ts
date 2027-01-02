@@ -2,6 +2,7 @@
 // To add a stop, add one line at its place: `stop('its-id', 'What to look at.')` for a line of fresh.ts, fresh-camps.ts, fresh-rest.ts or fresh-screens.ts, or `more(…)` for anything else that has an address.
 // A stop with the id of another list keeps its name, text and round, so an answer counts in both and nobody is asked twice.
 // For the next such morning, empty it and begin again.
+import { ALPHA } from '../rules/alpha';
 import { FRESH } from './fresh';
 import { FRESH_CAMPS } from './fresh-camps';
 import { FRESH_REST, type FreshRest } from './fresh-rest';
@@ -15,7 +16,7 @@ const ALL: readonly Stop[] = [...FIGHTS, ...FRESH_CAMPS, ...FRESH_REST.map(f => 
 const stop = (id: string, look?: string): Stop[] => { const f = ALL.find(f => f.id === id); return f ? [{ ...f, ...(look && { line: look }) }] : []; };
 const more = (id: string, task: string, name: string, opens: string, line: string, about: string): Stop[] => [{ id: `tonight-${id}`, by: 'Tobias', where: 'lab', task, name, line, about, opens }];
 
-export const FRESH_TONIGHT: readonly Stop[] = asked([
+export const FRESH_TONIGHT: readonly Stop[] = asked(ALPHA ? [] : [
   ...stop('pandragon', 'Learn which way it blows, stop the small red pandas before they feed it, and stand on a flower when it blooms. Do its big attacks get easier once you know them?'),
   ...stop('knightshift', 'He is beaten twice before it counts, and each time he goes harder. Do his big attacks get easier once you know them?'),
   ...stop('mantis-last', 'She is dark red now, and so are her shadows. Is it the right amount of red, and clearly not your own Shadow?'),
