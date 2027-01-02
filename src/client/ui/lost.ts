@@ -3,6 +3,7 @@
 // in that time, and never tries again by itself. So this asks now and then, and loads the page again once 3D is there.
 import './lost.css';
 import { liftPicture, reloadAndReturn } from '../still';
+import { STRONG } from '../speed';
 import { copyButton } from './speed';
 
 const TIMES = 'picture-lost';
@@ -21,7 +22,7 @@ export const onPictureBack = (call: () => void) => window.addEventListener(BACK,
 
 /** Whether the browser gives a page 3D right now. */
 export function canDraw() {
-  const gl = document.createElement('canvas').getContext('webgl2');
+  const gl = document.createElement('canvas').getContext('webgl2', STRONG);
   gl?.getExtension('WEBGL_lose_context')?.loseContext(); // Browsers only allow a few at once.
   return gl !== null;
 }

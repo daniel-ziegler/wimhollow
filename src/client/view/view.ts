@@ -34,6 +34,7 @@ import { standOn } from './decks';
 import { ThingsView } from './things';
 import { landingsOf } from './landing';
 import { rattleOf } from './rattle';
+import { STRONG } from '../speed';
 import { kept } from '../ui/pane';
 
 /** This close, an enemy opens what hides it from you, in tiles. */
@@ -112,7 +113,7 @@ export class View {
   private height = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, ...STRONG });
     this.shaders = new Shaders(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
