@@ -10,7 +10,7 @@ import { STRONG } from './strong-edge';
 import { SPIRIT, type Energy } from './spirit';
 
 /** breaks: whether a plate that breaks sets anything off. A switch on the page turns it off, to compare. */
-export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** The page with a strong place on each piece of gear. */ edge: false, /** The page where hearts and the Bluebell answer what goes off beside them. */ hearts: false, /** The page with three patches whose best place has to be found. */ ideas: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
+export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** The page with a strong place on each piece of gear. */ edge: false, /** The page where hearts and the Bluebell answer what goes off beside them. */ hearts: false, /** The page with an area patch for each base element. */ areas: false, /** The page with three patches whose best place has to be found. */ ideas: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
 /** What Shift does with each of them there. wait: until it can be done again, in milliseconds. */
 export const PENDANTS: Record<Energy, { readonly name: string; readonly says: string; readonly wait: number }> = {
   blue: { name: 'Shell Up', says: 'Fills all your plates at once', wait: 12_000 },
@@ -41,6 +41,15 @@ export const IDEA_BOARDS = {
   hand_mirror: { most: 194, begins: [['moonsliver', 4, 4, 1], ['leather_boots', 4, 0, 3], ['blue_pendant', 5, 0, 3], ['hand_mirror', 2, 1, 2], ['firecracker', 5, 3, 2], ['firecracker', 5, 2, 2], ['spirit_bolt', 3, 5, 2], ['spirit_bolt', 5, 1, 2], ['echo_shell', 6, 2, 1], ['claw_patch', 4, 5, 3], ['ladybird', 5, 5, 2]], good: [['moonsliver', 2, 0, 2], ['leather_boots', 2, 3, 0], ['blue_pendant', 0, 2, 1], ['hand_mirror', 2, 4, 1], ['firecracker', 1, 2, 0], ['firecracker', 3, 2, 3], ['spirit_bolt', 1, 1, 1], ['spirit_bolt', 3, 1, 0], ['echo_shell', 1, 0, 2], ['claw_patch', 1, 3, 0], ['ladybird', 3, 0, 0]] },
   all: { most: 304, begins: [['moonsliver', 4, 0, 2], ['leather_boots', 4, 3, 2], ['blue_pendant', 5, 4, 2], ['hand_mirror', 5, 1, 1], ['firecracker', 3, 0, 3], ['firecracker', 3, 4, 0], ['spirit_bolt', 3, 3, 2], ['spirit_bolt', 4, 4, 0], ['echo_shell', 1, 0, 3], ['claw_patch', 1, 1, 3], ['ladybird', 5, 0, 2], ['pinwheel', 3, 1, 2], ['twin_cherry', 3, 5, 3]], good: [['moonsliver', 4, 2, 3], ['leather_boots', 4, 4, 1], ['blue_pendant', 5, 5, 1], ['hand_mirror', 4, 0, 3], ['firecracker', 5, 3, 1], ['firecracker', 3, 3, 2], ['spirit_bolt', 6, 3, 2], ['spirit_bolt', 2, 3, 3], ['echo_shell', 5, 4, 1], ['claw_patch', 3, 2, 3], ['ladybird', 5, 1, 2], ['pinwheel', 4, 3, 3], ['twin_cherry', 3, 4, 1]] },
 } satisfies { readonly [idea: string]: { readonly most: number; readonly begins: [ItemId, number, number, number][]; readonly good: [ItemId, number, number, number][] } };
+/** The same boards for the page with the area patches: laid carelessly, and well. An area patch and two lesser ones of its element go where AREA and OF stand. most: the best that a search found (areaWorth in area-patches.ts). */
+const AREA = 'black_cat', OF = 'shadow_patch', AREA_ROWS: Record<'begins' | 'good', typeof TANK_BOARD> = {
+  begins: [['moonsliver', 1, 4, 1], ['leather_boots', 5, 5, 1], ['blue_pendant', 6, 1, 2], [AREA, 1, 5, 3], ['firecracker', 4, 5, 3], ['firecracker', 4, 4, 0], ['spirit_bolt', 2, 5, 2], ['echo_shell', 6, 0, 1], ['ladybird', 0, 4, 1], [OF, 4, 0, 3], [OF, 1, 3, 3]],
+  good: [['moonsliver', 1, 2, 3], ['leather_boots', 2, 6, 0], ['blue_pendant', 1, 4, 2], [AREA, 3, 3, 3], ['firecracker', 2, 5, 3], ['firecracker', 2, 4, 1], ['spirit_bolt', 3, 5, 3], ['echo_shell', 2, 3, 0], ['ladybird', 4, 2, 2], [OF, 1, 3, 2], [OF, 3, 4, 2]],
+};
+export const AREA_MOST = 203;
+export const AREA_KINDS = { candle: 'fire_patch', star_lantern: 'radiance_patch', black_cat: 'shadow_patch' } as const satisfies { readonly [I in ItemId]?: ItemId };
+export type AreaKind = keyof typeof AREA_KINDS;
+export const areaBoard = (kind: AreaKind, which: keyof typeof AREA_ROWS): [ItemId, number, number, number][] => AREA_ROWS[which].map(([item, x, y, turn]) => [item === AREA ? kind : item === OF ? AREA_KINDS[kind] : item, x, y, turn]);
 /** Call it before anything asks what a patch does. It can't be taken back on that page. */
 export function useCat() {
   useTank();
@@ -74,6 +83,13 @@ export function useIdeas() {
   all.hand_mirror = { cells: [[0, 0], [1, 0]], arrows: [], charm: true, most: 1 };
   for (const item of ['claw_patch', 'fireball_patch', 'sunbeam_patch'] as const) all[item] = { ...PIECES[item]!, arrows: [] };
   Object.assign(says, { claw_patch: 'A claw of shadow rakes the nearest enemy', fireball_patch: 'Throws a ball of fire at the nearest enemy', sunbeam_patch: 'A beam of light falls on the nearest enemy' });
+}
+/** One patch for each base element that counts its element in an area (area-patches.ts). Call it after useCat, whose critical hits set off patches. */
+export function useAreas() {
+  TANK.areas = true;
+  const all = PIECES as { [I in ItemId]?: PieceInfo }, { black_cat } = all;
+  all.candle = { ...black_cat!, change: ({ seen = 0 }) => ({ flames: seen }), counts: { ...black_cat!.counts!, of: 'fire' } };
+  all.star_lantern = { ...black_cat!, change: ({ seen = 0 }) => ({ halos: seen }), counts: { ...black_cat!.counts!, of: 'radiance' } };
 }
 /** Hearts and the Bluebell in the middle of the board. Call it after useTank. */
 export function useHearts() { TANK.hearts = true; RINGS.on = true; largeHearts(); }

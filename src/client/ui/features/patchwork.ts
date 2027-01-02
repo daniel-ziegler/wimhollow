@@ -1,5 +1,6 @@
 // The page "Patchwork" in the bag, in worlds with gear: pockets, and the pieces that people lay in them and beside them.
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
+import { AREA_SAYS } from '../../../rules/area-patches';
 import { IDEAS, strengthsOn } from '../../../rules/patch-ideas';
 import { hands } from '../../hands';
 import { newItems } from '../new-items';
@@ -127,7 +128,7 @@ function arrow({ x, y, way, state, element, back, from, to }: Pick<Shown, 'x' | 
   return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})${small}" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}"`} class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
 }
 /** For one that points: where it helps, and its other sides, where it harms. */
-const pointing = (item: ItemId, [x, y]: Cell, turn: number, sides = true): string => (pieceOf(item)!.points || TANK.cat && item === 'black_cat' ? [0, ...(sides && pieceOf(item)!.points ? [1, 2, 3] : [])].map(way => arrow({ x, y, way: (way + turn) % 4, state: 'on', element: null, ...(way && { back: 'pays' as const }) })).join('') : '');
+const pointing = (item: ItemId, [x, y]: Cell, turn: number, sides = true): string => (pieceOf(item)!.points || TANK.cat && item === 'black_cat' || TANK.areas && AREA_SAYS[item] ? [0, ...(sides && pieceOf(item)!.points ? [1, 2, 3] : [])].map(way => arrow({ x, y, way: (way + turn) % 4, state: 'on', element: null, ...(way && { back: 'pays' as const }) })).join('') : '');
 /** To the middle of the seam that an arrow crosses, with the piece it points at to the right. */
 const over = ({ x, y, way }: Pick<Shown, 'x' | 'y' | 'way'>) => { const [dx, dy] = WAYS[way]!; return `translate(${(x + 0.5 + dx * 0.5) * Q} ${(y + 0.5 + dy * 0.5) * Q}) rotate(${way * 90})`; };
 /** Which way it is turned over: more grudge or less. */
