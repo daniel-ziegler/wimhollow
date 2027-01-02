@@ -29,7 +29,7 @@ import { HealthBar } from './health-bar';
 import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
-import { actor, share } from '../../others';
+import { actor, others, share } from '../../others';
 
 const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.8, edge: 1, glow: 0.6, mist: 0.55, shimmer: 0.35, own: 0.08, element: 0, trail: 0.8, thin: 0.05 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], glow: ['Glow around them', 0, 1], mist: ['How much they fade toward the feet', 0, 1], shimmer: ['Light that drifts up through them', 0, 1], own: ['Colors of your own clothes', 0, 1], element: ['Color of the element, beyond the edge', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
 const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 1.15, out: 2.4, beside: 0.95, holds: 380, fades: 420 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], beside: ['How far to the side one stands that swings along with you', 0.4, 2], holds: ['How long they stay after the strike, ms', 0, 1000], fades: ['Time to dissolve, ms', 40, 900] });
@@ -234,10 +234,10 @@ function live(game: Game): Scene {
     if (dark !== undefined && to) {
       g.way ??= g.news.way;
       if (g.way === undefined) {
-        const you = game.people.get(g.news.by)?.shown ?? { x, z }, yours = Math.atan2(you.x - to.x, you.z - to.z), before = g.follows, same = before?.news.to && Math.hypot(before.news.to.x - to.x, before.news.to.z - to.z) < 0.8;
+        const you = game.people.get(g.news.by)?.shown ?? { x, z }, yours = Math.atan2(you.x - to.x, you.z - to.z), before = g.follows, others_ = ghosts.filter(o => o !== g && o !== before && o.news.by === g.news.by && o.news.dark !== undefined && o.news.twin !== g.news.twin && o.last && o.news.to && Math.hypot(o.news.to.x - to.x, o.news.to.z - to.z) < 0.8), same = before?.news.to && Math.hypot(before.news.to.x - to.x, before.news.to.z - to.z) < 0.8;
         // Wherever there is the most room around it, and where you don't stand in front of it.
-        const room = (way: number) => { const at = { x: to.x + Math.sin(way) * DARK.out, z: to.z + Math.cos(way) * DARK.out }, far = (o: { x: number; z: number }) => Math.hypot(o.x - at.x, o.z - at.z); return Math.min(1.5, far(you), ...[...fight.imps.values()].filter(i => i.state !== 'dead' && Math.hypot(i.x - to.x, i.z - to.z) > 0.3).map(i => far(i) - 0.6 * ((kindOf(i).power?.size ?? 1) - 1))) + (same && way === before.way ? 0.5 : 0) + (Math.cos(way) < -0.6 ? -0.1 : 0); };
-        g.way = [...(same && before.way !== undefined ? [before.way] : []), ...[1, -1, 1.35, -1.35, 1.7, -1.7, 2.09].map(n => yours + DARK.aside * n)].reduce((a, b) => (room(b) > room(a) ? b : a));
+        const room = (way: number) => { const at = { x: to.x + Math.sin(way) * DARK.out, z: to.z + Math.cos(way) * DARK.out }, far = (o: { x: number; z: number }) => Math.hypot(o.x - at.x, o.z - at.z); return Math.min(1.5, far(you), ...others_.map(o => far(o.last!)), ...[...fight.imps.values()].filter(i => i.state !== 'dead' && Math.hypot(i.x - to.x, i.z - to.z) > 0.3).map(i => far(i) - 0.6 * ((kindOf(i).power?.size ?? 1) - 1))) + (same && way === before.way ? 0.5 : 0) + (Math.cos(way) < -0.6 ? -0.1 : 0); };
+        g.way = [...(same && before.way !== undefined ? [before.way] : []), ...[1, -1, 1.35, -1.35, 1.7, -1.7, 2.09].map(n => yours + DARK.aside * n), ...(g.news.twin ? [Math.PI + yours, yours + 0.8, yours - 0.8] : [])].reduce((a, b) => (room(b) > room(a) ? b : a));
       }
       const at = { x: to.x + Math.sin(g.way) * DARK.out, z: to.z + Math.cos(g.way) * DARK.out };
       return { ...at, dir: g.way + Math.PI };
@@ -266,25 +266,26 @@ function live(game: Game): Scene {
     first: () => [new THREE.Mesh(SHEET, halo()), ...[near(), light()].map(paint => { paint.uniforms.uParts!.value = new Float32Array(MOST_PARTS * 16); const shape = new THREE.PlaneGeometry(1, 1); shape.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); shape.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); return new THREE.Mesh(shape, paint); })],
     welcome() { ghosts.forEach(leave); ghosts = []; cuts = []; for (const f of figures.values()) { f.mesh.used = false; f.mesh.group.visible = false; } figures.clear(); },
     news(heard) {
-      const news = heard as EchoNews, at = performance.now() + news.wait, hits = at + news.lead, mine = ghosts.filter(g => g.news.by === news.by), soon = performance.now();
+      const news = heard as EchoNews, at = performance.now() + news.wait, hits = at + news.lead, mine = ghosts.filter(g => g.news.by === news.by), soon = performance.now(), isDark = news.dark !== undefined, brief = isDark && news.way !== undefined;
+      // With friends, only your own show. Four people with four each would hide the enemy.
+      if (news.twin && others.you >= 0 && news.by !== others.you) return;
       // Whoever has struck makes room for the next one.
-      if (mine.filter(g => g.ends > soon).length >= Math.round(COUNT.most)) { const done = mine.find(g => g.ends > soon && soon > g.at + g.news.lead + 100); if (done) { done.ends = soon; done.fades = Math.min(done.fades, 160); } }
+      if (!news.twin && mine.filter(g => g.ends > soon).length >= Math.round(COUNT.most)) { const done = mine.find(g => g.ends > soon && soon > g.at + g.news.lead + 100); if (done) { done.ends = soon; done.fades = Math.min(done.fades, 160); } }
       const all = mine.filter(g => g.ends > soon);
       // Those that throw take half of the places at most, so that there is room for those with the weapon.
       const throwers = news.slot === 'weapon' ? 0 : all.filter(g => g.news.slot !== 'weapon').length;
-      if (all.length >= Math.round(COUNT.most) || throwers >= Math.ceil(COUNT.most / 2)) {
+      if (!news.twin && all.length >= Math.round(COUNT.most) || throwers >= Math.ceil(COUNT.most / 2)) {
         const with_ = all.filter(g => !g.struck).at(-1);
         if (with_) with_.joins++;
         cuts.push({ at: hits - 40, news }); return;
       }
       // One that comes for a single hit is there by itself, and never takes the place of another.
-      const isDark = news.dark !== undefined, brief = isDark && news.way !== undefined;
-      const before = isDark && !brief ? mine.filter(g => g.news.dark !== undefined && g.news.way === undefined && g.ends + g.fades > at).at(-1) : undefined;
+      const before = isDark && !brief ? mine.filter(g => g.news.dark !== undefined && g.news.way === undefined && g.news.twin === news.twin && g.ends + g.fades > at).at(-1) : undefined;
       if (before) { before.ends = Math.min(before.ends, Math.max(at, before.at + before.news.lead + 60)); before.fades = 1; }
       const taken = new Set(all.map(g => g.place)), free = PLACES.filter(p => !taken.has(p)), next = free[0] ?? 1;
       // The first of them comes from the left and from the right in turn.
       const place = isDark ? 1 : all.length ? next : next * (turn++ % 2 ? -1 : 1);
-      ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move, news.turned) : throws, from: null, struck: false, ends: hits + (brief ? DARK.brief : isDark ? DARK.holds : COUNT.holds), fades: Math.max(1, isDark ? DARK.fades : COUNT.fades), joins: 0, key: {}, mesh: meshFor(), ...(before && { follows: before }) });
+      ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move, news.turned) : throws, from: null, struck: false, ends: news.goes !== undefined ? Math.max(hits + 120, Math.min(hits + DARK.holds, soon + news.goes)) : hits + (brief ? DARK.brief : isDark ? DARK.holds : COUNT.holds), fades: Math.max(1, isDark ? DARK.fades : COUNT.fades), joins: 0, key: {}, mesh: meshFor(), ...(before && { follows: before }) });
     },
     frame(now, elapsed) {
       cuts = cuts.filter(c => { if (now < c.at) return true; actor(c.news.by); cut(c.news, now); return false; });

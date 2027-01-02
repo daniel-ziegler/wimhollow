@@ -12,6 +12,8 @@ export const HEAT = {
   /** At the most stacks it catches on those so close by, a stack in so long, and never more than `least` that way. */ catches: 1.7, every: 1200, least: 3,
   /** Whoever falls while burning hands it on, as hot as it is, to so many others so close by. */ leaps: 2.6, to: 3,
 };
+/** Wind on an enemy with enough Shadow of somebody brings one more clone of them beside it, for so long. Each has its own time, as with Fire, and is as strong as the first one. Shadow itself stays as it is. */
+export const CLONES_MORE = { stays: 4000 };
 /** What one more stack does on an enemy that is already full of that element, wherever it comes from. Nothing else is ever set off by it.
  * fire: a small flare-up, which is so many milliseconds of its full burn at once. Wind and Radiance count it toward their next gust or flash instead, and Lightning never stays full. */
 export const FULL = { fire: 500 };
@@ -25,6 +27,8 @@ export const VERB_HOLDS: { readonly [E in Element]?: Hold } = {
 };
 /** Radiance on a full enemy, on trial too (`useRadiant` in tank-trial.ts): no Glow is wasted. The enemy keeps all that it has, and every so many more go off in a flash.
  * blows: its harm, as a part of the hits that brought them, and at least `least`. gives: so much Glow for everyone else in it. That never counts towards another flash, and the same enemy rests for `apart`, so flashes can't set each other off. */
-export const FLASH = { on: false, every: 5, blows: 0.6, least: 14, reach: 3, gives: 1, apart: 700 };
+export const FLASH = { on: false, every: 5, blows: 0.6, least: 14, reach: 3 as number, gives: 1, apart: 700, /** Each gust of Wind that is in the Glow makes the flash as strong as one more of it, and reach so much further. It has the same time as in a fire (HEAT.stays). */ wider: 1 };
+/** How many flashes one is worth, and how far it reaches, with so many gusts in it. */
+export const flashWith = (gusts: number) => ({ times: 1 + gusts, reach: FLASH.reach + gusts * FLASH.wider });
 /** How many times as fast a fire burns: at level 1 without a gust in it, and one level more for each. */
 export const heatOf = (level: number): number => 1 + (level - 1) * HEAT.faster;

@@ -16,6 +16,7 @@ import { elementsOf } from '../../elements';
 import { fightOf, type SeenImp } from '../../fight';
 import { tuned } from '../../tune';
 import { isMarked, leading, onFoes } from '../../on-foes';
+import { BODIES } from '../../view/features/element-bodies';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import { stackSymbol } from '../stack-symbols';
@@ -72,12 +73,12 @@ export class StackMarks {
       Object.assign(row.at, place); row.pin.style.fontSize = `${high.toFixed(1)}px`;
       // Always in the same order, so that nothing changes places.
       all.sort((a, b) => ORDER.indexOf(a.element) - ORDER.indexOf(b.element));
-      for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { const { box, until } = row.marks.get(e)!; row.marks.delete(e); if (VERBS.on && e === 'wind' && until - now > FADES && row.marks.has('fire')) this.fly(box, row.marks.get('fire')!); else if (VERBS.on && e === 'lightning' && until - now > FADES) this.goesOff(box); else box.remove(); }
+      for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { const { box, until } = row.marks.get(e)!; row.marks.delete(e); if (VERBS.on && e === 'wind' && until - now > FADES && (row.marks.has('fire') || row.marks.has('shadow') || row.marks.has('radiance'))) this.fly(box, (row.marks.get('fire') ?? row.marks.get('shadow') ?? row.marks.get('radiance'))!); else if (VERBS.on && e === 'lightning' && until - now > FADES) this.goesOff(box); else box.remove(); }
       all.forEach(({ element, many, most, until, level, gusts = [] }, i) => {
         const mark = row.marks.get(element) ?? this.mark(row, element);
         if (mark.many !== many || mark.most !== most || mark.level !== level) this.write(mark, element, many, most, level);
         // Each comes and goes by its own time, and the news about them come a little earlier or later.
-        if (element === 'fire' && (mark.box.querySelectorAll('i').length !== gusts.length || Math.abs((gusts.at(-1) ?? 0) - mark.blown) > 400)) this.winds(mark, gusts, now);
+        if ((element === 'fire' || element === 'shadow' || element === 'radiance') && (mark.box.querySelectorAll('i').length !== gusts.length || Math.abs((gusts.at(-1) ?? 0) - mark.blown) > 400)) this.winds(mark, gusts, now);
         mark.until = until; mark.box.style.translate = `${((i - (all.length - 1) / 2) * high * 0.9).toFixed(1)}px ${(-up).toFixed(1)}px`; mark.box.style.opacity = (MARKS.opacity * clamp((until - now) / FADES)).toFixed(3);
       });
     }
@@ -86,8 +87,10 @@ export class StackMarks {
   }
   /** One for each enemy at most, and only where you fight yourself. */
   private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly gusts?: readonly number[] }>, now: number) {
-    if (!onFoes.few || VERBS.on) return has.filter(h => h.many > 0 && h.until > now);
-    if (!isMarked(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now)) return [];
+    const yoursAt = id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss;
+    // On trial all of yours show. With friends around, theirs filled the air over every enemy, so there it takes a blow of yours too, and one that was there stays as long as what it has on its body.
+    if (!onFoes.few || VERBS.on) return has.filter(h => h.many > 0 && h.until > now && (!onFoes.few || this.app.game.people.size < 2 || (now - (yoursAt ?? -1e9) < BODIES.stays && this.elements.yours.includes(h.element))));
+    if (!isMarked(yoursAt, now)) return [];
     const [was] = this.rows.get(id)?.marks.keys() ?? [], one = leading(has, this.elements.yours, now, was); return one ? [one] : [];
   }
   /** Where the health bar of this enemy is, whether it shows or not, and how much room is taken above it. */
@@ -109,7 +112,7 @@ export class StackMarks {
     box.append(document.createElement('b')); row.pin.append(box); row.marks.set(element, mark);
     return mark;
   }
-  /** A small Wind over the flame for each gust that is in it, which empties while its time runs out. */
+  /** A small Wind over the flame, or the Shadow, for each gust that is in it, which empties while its time runs out. */
   private winds(mark: Mark, gusts: readonly number[], now: number) {
     const [light, color] = TINTS.wind!, { most } = ELEMENTALS.wind, full = stackSymbol('wind', most, most, color, light);
     mark.blown = gusts.at(-1) ?? 0;

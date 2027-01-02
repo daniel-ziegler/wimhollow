@@ -3,15 +3,15 @@ import { DISSOLVES, RETURNS, type WaystoneNews } from '../../../rules/features/w
 import { isWaystoneId, waystoneOf } from '../../../rules/waystones';
 import type { Thing } from '../../../rules/things';
 import { query } from '../../address';
-import { goesSoon } from '../../bound';
+import { goesSoon, onceThere, veil } from '../../bound';
 import { fightOf } from '../../fight';
 import { hearWaystones, TRAVEL, travelsIn, waystonesOf } from '../../waystones';
 import { WHOLE } from '../../played';
 import type { StartScreen } from './screen';
 import './waystones.css';
 
-/** How long the screen takes to close before you go, how long the land there gets to be drawn, and when it opens in any case, in milliseconds. */
-const SHUTS_MS = 260, DRAWS_MS = 250, OPENS_MS = 2500;
+/** How long before you go the screen closes, after how long its light covers everything, how long it stays so at least once the land there is drawn, how long it waits for that, and when it opens in any case, in milliseconds. */
+const SHUTS_MS = 260, COVERS_MS = 180, DRAWS_MS = 250, WAITS_MS = 3000, OPENS_MS = 4500;
 
 /** In tiles: how close E works, from how far away a click on one does, and with an angry enemy how close a click fights. */
 const BESIDE = 2.4, SEEN = 14, ANGRY = 5;
@@ -23,11 +23,13 @@ const UNPOWERED = 'This isn’t fully powered yet. Ondalo may be able to help.';
 
 export const waystones: StartScreen = app => {
   const { game } = app, blink = document.createElement('div'), travels = travelsIn(game);
-  let gone = 0, shuts = 0, asked = !ALL;
+  let gone = 0, shuts = 0, covers = 0, waits = () => {}, asked = !ALL;
   blink.id = 'waystone-blink'; blink.hidden = true;
   document.getElementById('hud')!.prepend(blink);
-  const opens = () => { clearTimeout(gone); clearTimeout(shuts); gone = 0; blink.classList.remove('shuts'); };
-  const shut = () => { blink.hidden = false; void blink.offsetWidth; blink.classList.add('shuts'); };
+  /** Also lets you walk again, whichever of the clocks it was. */
+  const opens = () => { clearTimeout(gone); clearTimeout(shuts); clearTimeout(covers); waits(); veil(game, false); gone = 0; blink.classList.remove('is-light'); const way = travels.get(game.you); if (way?.arrives) way.at = Math.min(way.at, performance.now()); };
+  // Not with the class `shuts`: carry.ts takes that off all of the interface whenever the bag changes, and the light went away too early.
+  const shut = () => { blink.hidden = false; void blink.offsetWidth; blink.classList.add('is-light'); covers = window.setTimeout(() => veil(game, true), COVERS_MS); };
   blink.addEventListener('transitionend', () => { if (!gone) blink.hidden = true; });
   TRAVEL.to = id => { if (!gone && !fightOf(game).isDown && !travels.has(game.you)) app.ask('waystones', { go: id }); };
   const away = (at: { x: number; z: number }) => Math.hypot(at.x - game.position.x, at.z - game.position.z);
@@ -68,13 +70,8 @@ export const waystones: StartScreen = app => {
       travels.set(heard.who, way);
       if (!you) return;
       if (heard.to) goesSoon(game, heard.to, DISSOLVES);
-      // Drawing a new place for the first time can take a slow computer a second. So it opens only once you are drawn there, or the old place would show once more.
-      const from = game.me && { ...game.me.shown }, began = now;
-      const after = (pictures: number) => {
-        const moved = !from || !game.me || Math.hypot(game.me.shown.x - from.x, game.me.shown.z - from.z) > 2 || performance.now() - began > 800;
-        if (pictures) requestAnimationFrame(() => after(moved ? pictures - 1 : pictures)); else setTimeout(() => { way.at = performance.now(); opens(); }, DRAWS_MS);
-      };
-      if (arrives) after(3); else { shuts = window.setTimeout(shut, DISSOLVES - SHUTS_MS); gone = window.setTimeout(opens, OPENS_MS); }
+      // Drawing a new place for the first time can take a slow computer a second. So it opens only once you are drawn there with all its land, or the old place would show once more.
+      if (arrives) { waits(); waits = onceThere(game, WAITS_MS, () => setTimeout(opens, DRAWS_MS)); } else { shuts = window.setTimeout(shut, DISSOLVES - SHUTS_MS); gone = window.setTimeout(opens, OPENS_MS); }
     },
     still() { const way = travels.get(game.you); return !!way && performance.now() - way.at < (way.arrives ? RETURNS * 0.7 : OPENS_MS); },
   };
