@@ -19,10 +19,12 @@ const BURST = { ends: 260, size: 1.15 };
 const BANGS = { many: 4.2, over: 230, size: 0.45, wide: 0.55 };
 /** Nearly all around. A burst that is quite round would get a ring of wind as its front (view/wind/burst.ts). */
 const OPEN = Math.PI * 0.99;
-/** The Seed Pod without an element: its husk bursts, seeds fly out of it, and a soft green puff goes along. Of each: how many in the first bang and in each small one after it, how fast in tiles a second for each tile it reaches, how large next to pieces from a blow, and its colors. */
+/** The Seed Pod without an element: a puff of pollen in the same living way as fire (`puff` in pack/fx.ts), with a few shells of its husk and seeds on down that float after it. Of these: how many in the first bang and in each small one after it, how fast, how big and in which colors. */
 const POD = {
-  husk: { sort: 'chip', many: [14, 1], fast: 2.6, size: 2.4, colors: [0x94c26c, 0x6fa04e, 0xb7d389] }, seed: { sort: 'spore', many: [20, 3], fast: 3.1, size: 2, colors: [0xfff3cf, 0xffe6a3, 0xd9a866] }, puff: { sort: 'dust', many: [18, 4], fast: 1.7, size: 2.3, colors: [0xf3f8dc, 0xdcebb8] },
+  husk: { sort: 'petal', many: [8, 0], fast: 2.6, size: 1.9, colors: [0x6f9c50, 0x8fb866] }, seed: { sort: 'wool', many: [5, 1], fast: 2.4, size: 0.9, colors: [0xfffdf0, 0xfff0c4] },
 } as const;
+/** How big the puff in the middle is, and each small one. */
+const PUFF = [0.85, 0.4] as const;
 const POD_AIR = [new THREE.Color(0xfbffe9), new THREE.Color(0xb9d98a)] as const;
 /** Around and outward in turn, so that no two bangs in a row are close together. */
 const TURN = 2.39996;
@@ -49,7 +51,10 @@ function live(game: Game): Scene {
     return true;
   };
   /** n: 0 for the first bang of a Seed Pod without an element, and 1 for a small one. */
-  const pod = (n: 0 | 1, x: number, z: number, reach: number) => { for (const { sort, many, fast, size, colors } of Object.values(POD)) { const own = PIECES[sort]; air.bits?.fling({ ...own, size: [own.size[0] * size, own.size[1] * size] }, many[n], x, z, 0, Math.PI, fast * reach, colors, n ? 0.25 : 0.5, 0.2); } };
+  const pod = (n: 0 | 1, of: At, dx: number, dz: number, reach: number) => {
+    elements.drawn.push({ element: 'pollen', ms: 1800, draw: fx => { fx.puff(() => ({ x: of.x + dx, y: 0.35, z: of.z + dz }), PUFF[n], reach); } });
+    for (const { sort, many, fast, size, colors } of Object.values(POD)) { const own = PIECES[sort]; air.bits?.fling({ ...own, size: [own.size[0] * size, own.size[1] * size] }, many[n], of.x + dx, of.z + dz, 0, Math.PI, fast * reach, colors, n ? 0.25 : 0.5, 0.2); }
+  };
   /** Where this person is drawn, now and later, so that a burst stays underneath whoever walks on. */
   const under = (who: number, x: number, z: number): At => { let last: At = { x, z }; const now = () => (last = game.people.get(who)?.shown ?? last); return { get x() { return now().x; }, get z() { return now().z; } }; };
   const begin = (all: readonly BuckleNews[], now: number) => {
@@ -62,7 +67,7 @@ function live(game: Game): Scene {
     }
     if (husk) {
       air.burst({ x, z, by: of, from: 0.3, far: reach, at: now, ends: now + BURST.ends, air: 1.6, things: 0, high: 0.5, half: OPEN, tint: POD_AIR });
-      pod(0, x, z, reach);
+      pod(0, of, 0, 0, reach);
     } else made.forEach((element, i) => {
       const lives = alive(element, of, 0, 0, pops ? BURST.size * 0.7 : BURST.size, reach);
       // The first brings the air, and the others only what they carry in it.
@@ -84,7 +89,7 @@ function live(game: Game): Scene {
       while (fresh.length) { const [first] = fresh as [BuckleNews], same = (m: BuckleNews) => m.by === first.by && m.x === first.x && m.z === first.z && m.pops === first.pops; actor(first.by); begin(fresh.filter(same), now); actor(null); fresh = fresh.filter(m => !same(m)); }
       gales = gales.filter(g => now - g.at < galeLasts(GALE)); for (const g of gales) { hush(g.quiet); gale(air, g, GALE, now); } hush(false);
       if (!bangs.length) return;
-      for (const { of, x: dx, z: dz, element, quiet } of bangs.filter(b => b.at <= now)) { const x = of.x + dx, z = of.z + dz; hush(quiet); if (!element) { pod(1, x, z, 1); } else if (!alive(element, of, dx, dz, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN }); }
+      for (const { of, x: dx, z: dz, element, quiet } of bangs.filter(b => b.at <= now)) { const x = of.x + dx, z = of.z + dz; hush(quiet); if (!element) { pod(1, of, dx, dz, BANGS.wide); } else if (!alive(element, of, dx, dz, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN }); }
       hush(false);
       bangs = bangs.filter(b => b.at > now);
     },

@@ -10,7 +10,7 @@ export interface Step { readonly patch: ItemId; /** What it does, in a few words
 /** From the first step to the last. */
 export const LADDERS: { readonly [R in Role]: readonly Step[] } = {
   supporter: [
-    { patch: 'honey_drop', says: 'Heals you and friends near you in a fight' },
+    { patch: 'healing_patch', says: 'Your Finishers send a light that heals whoever is hurt most' },
     { patch: 'garden_gnome', says: 'You and friends near you take less damage' },
     { patch: 'candle', says: 'You and friends near you hit harder' },
     { patch: 'bird_bath', says: 'Hits heal you and friends near you' },
