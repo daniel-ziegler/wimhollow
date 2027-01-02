@@ -1,7 +1,7 @@
 // Hunting grounds: for every kind of enemy one place with many homes of it close together, where people walk a round and find the first home full again.
 // Tobias asked for them, so that a rare drop can be hunted, and best in a group. dens.ts settles them, and "npm run balance:farm" measures how well each kind can be hunted.
 import { CLIMB_FREE, CLIMB_HOMES, type ClimbId } from '../climb';
-import { insideOf, planOf, type Country } from '../countries';
+import { insideOf, livesIn, type Country } from '../countries';
 import { far } from '../numbers';
 import type { ItemId } from '../items';
 import type { ImpKind } from './kinds';
@@ -74,17 +74,19 @@ export function bigOf(spots: readonly Spot[], middle: Spot, many: number): Set<S
 
 /** On the larger mountain, where no area belongs to one kind. */
 export interface Peak extends Hunt, Spot { readonly kind: ImpKind; readonly area: ClimbId; readonly homes: number }
-/** From one home to the next there, in tiles. */
-const APART = 11;
+/** The stronghold in the larches stands where people of level 5 first come by, and with a Champion no group of them won there. From this danger on, about when the Tollstorm is beaten, it has one. */
+const TOLD = 0.55;
+/** From one home to the next there, in tiles. It was 11, and then most fights with Blarebells brought the next home too, because their blasts reach further than that: computer players lost half of them alone and as two. */
+const APART = 18;
 export const PEAKS: readonly Peak[] = [
-  { kind: 'oompaw', area: 'larch', x: -161, z: 23, homes: 7, group: [1, 1, 1], crews: [['oompaw', 'imp', 'oompaw'], ['oompaw', 'moletain', 'oompaw']], big: { homes: 1, camps: [{ from: 0, who: [['oompaw', 'champion'], ['moletain', 'elite'], ['imp', 'elite'], ['imp', 'veteran']] }] } },
+  { kind: 'oompaw', area: 'larch', x: -161, z: 23, homes: 7, group: [1, 1, 1], crews: [['oompaw', 'imp', 'oompaw'], ['oompaw', 'moletain', 'oompaw']], big: { homes: 1, camps: [{ from: 0, who: [['oompaw', 'master'], ['moletain', 'veteran'], ['imp', 'veteran'], ['imp', 'veteran']] }, { from: TOLD, who: [['oompaw', 'champion'], ['moletain', 'elite'], ['imp', 'elite'], ['imp', 'veteran']] }] } },
   { kind: 'moletain', area: 'crystal', x: 22, z: -278, homes: 7, group: [1, 1, 1], crews: [['moletain', 'imp', 'moletain'], ['moletain', 'oompaw', 'moletain']], big: { homes: 1, camps: [{ from: 0, who: [['moletain', 'champion'], ['oompaw', 'elite'], ['imp', 'elite'], ['imp', 'veteran']] }] } },
   { kind: 'fleecer', area: 'firs', x: -225, z: -81, homes: 7, group: [1, 1, 1], crews: [['fleecer', 'imp', 'fleecer']], big: { homes: 1, camps: [{ from: 0, who: [['fleecer', 'champion'], ['imp', 'elite'], ['fleecer', 'elite'], ['imp', 'veteran']] }] } },
 ];
 export interface UpHome { readonly at: Spot; readonly kind: ImpKind; readonly hunt?: Peak; readonly big?: Big }
 /** Every home up there: those of the hunting grounds, on the good spots closest to their middles, and all others that aren't too close to one. A hunting ground lies in the homeland of its kind, where there is one. */
 export function homesUp(isGood: (at: Spot) => boolean, countries: readonly Country[] = []): UpHome[] {
-  const up = countries.filter(c => c.up), homesOf = (c: Country) => planOf(c).homes.map(([x, z]) => ({ x, z })).filter(isGood);
+  const up = countries.filter(c => c.up), homesOf = (c: Country) => livesIn(c).map(([x, z]) => ({ x, z })).filter(isGood);
   const hunts = PEAKS.flatMap(hunt => {
     const own = up.find(c => c.kind === hunt.kind && c.id !== 'band');
     let here: Spot[] = own ? homesOf(own) : [];
@@ -94,5 +96,7 @@ export function homesUp(isGood: (at: Spot) => boolean, countries: readonly Count
   });
   // The Blarebells by the first bridge have no stronghold, because everybody comes through there early.
   const band = up.filter(c => c.id === 'band').flatMap(c => homesOf(c).map((at): UpHome => ({ at, kind: c.kind })));
-  return [...hunts, ...band, ...CLIMB_HOMES.filter(({ at }) => [...hunts, ...band].every(h => far(h.at, at) >= APART) && !up.some(c => insideOf(c, at.x, at.z) > 0) && isGood(at))];
+  const all: UpHome[] = [...hunts, ...band];
+  for (const home of CLIMB_HOMES) if (all.every(h => far(h.at, home.at) >= APART) && !up.some(c => insideOf(c, home.at.x, home.at.z) > 0) && isGood(home.at)) all.push(home);
+  return all;
 }

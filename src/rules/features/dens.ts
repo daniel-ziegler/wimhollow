@@ -1,7 +1,7 @@
 // Where wild enemies live. Homes are spread evenly over the whole land, a little by chance, and each kind has its own habits
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
-import { around, insideOf, LOOSE, planOf, type Country } from '../countries';
+import { around, insideOf, livesIn, LOOSE, type Country } from '../countries';
 import { campAt } from '../camps-land';
 import { hasReached, isIntro, isOnOwn, needsImps } from './guide-steps';
 import type { Adventure } from '../adventure';
@@ -130,8 +130,8 @@ const WIDE = {
   /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[], /** Once it is over, the first goals send people back to them for more tufts (`patchGoals` in client/goals.ts). So then there are this many, and they are always back after so long, in milliseconds. */ later: 3, soon: 60_000, /** On the longer first trail nobody but the first imps lives this close to the start until it ends, so that its way stays peaceful, and those only come once the group has a sword. */ calm: 122, /** Nobody else lives this close to them, or people would meet a bear cub there with their first sword. */ around: 24,
 } as const;
 
-/** No other home is so close to the edge of a people's homeland, or to one of the small groups. */
-const COUNTRY = { off: 6, loose: 24 } as const;
+/** No other home is so close to the edge of a people's homeland, or to one of the small groups. same: two homes of homelands this close were one fight with both, so only the one further from a path is lived in. */
+const COUNTRY = { off: 6, loose: 24, same: 13 } as const;
 
 /** The plain imps near the start (`startImps` in wide-map.ts), so that nobody runs out of thistle tufts. `many` alone in each home, one more for every `each` people who play, and never more than `most`. Full again `back` milliseconds after the last fight. They look for a spot up to `strays` from their own, because people build around there, and no other wild home is closer than `around`. */
 export const START = { many: 2, each: 2, most: 4, back: 60_000, strays: 10, around: 16 } as const;
@@ -387,7 +387,8 @@ export class Dens {
     if (!countries || !adventure.gear) return;
     const made = this.made(), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
     const settle = (x: number, z: number, folk: Pick<Country, 'crews'>, kind: ImpKind, group?: readonly number[]) => { const at = around(x, z, 5).find(at => this.isGood(at, hollowAt(at)) && this.isLonely(at, false, made)); if (at) this.all.push({ ...at, kind, inHollow: hollowAt(at), folk, ...(group && { group }), ...rest }); };
-    for (const country of countries) if (!country.up) for (const [x, z] of planOf(country).homes) settle(x, z, country, country.kind);
+    const way = (at: Spot) => Math.min(land.map.wild?.path(at.x, at.z) ?? 99, land.map.wild?.earthen?.(at.x, at.z) ?? 99), homes = countries.filter(c => !c.up).flatMap(country => livesIn(country).map(([x, z]) => ({ x, z, country })));
+    for (const home of homes) if (!homes.some((o, i) => o !== home && far(o, home) < COUNTRY.same && (way(o) - way(home) || homes.indexOf(home) - i) > 0)) settle(home.x, home.z, home.country, home.country.kind);
     for (const { x, z, who } of LOOSE) settle(x, z, { crews: [who] }, who[0]!, who.map((_, i) => Number(i === who.length - 1)));
   }
   /** The large areas have a mix of their own (LIVES in area-mix.ts): each home goes to the kind that is furthest behind its share. Returns the homes that are settled, or that have no room for anyone who lives there. */
