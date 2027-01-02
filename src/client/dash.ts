@@ -37,6 +37,8 @@ export class Dash {
   get active() { return this.next > 0; }
   /** You asked for one, and it begins with your next step. */
   comes(now: number) { return !this.next && this.boots !== null && !this.boots.runs && now - this.wish <= EARLY && this.can; }
+  /** You pressed for a dash or a run, and your boots can. */
+  wanted(now: number) { return !this.next && this.boots !== null && now - this.wish <= EARLY && this.can; }
   private get can() { return this.charge >= 1 - 1e-6; }
   flit(now: number, many: number, ms: number) { const has = Math.min(this.boots?.charges ?? 0, this.charge); this.flies = many; this.flits = now + ms; this.charge = Math.min(this.boots?.charges ?? 0, has + many); }
   endFlit() { this.flies = 0; }
