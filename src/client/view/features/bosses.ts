@@ -50,6 +50,7 @@ import type { FeatureView, Scene } from './scene';
 import { BladeGlow } from './blade-glow';
 import { POOL, pools } from './stacks';
 import { BladeTrail } from './blade-trail';
+import { LightMotes } from './light-motes';
 import { LightTrail } from './light-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { fallenShape, flownShape, thrownShape } from './brightbeard-shapes';
@@ -131,7 +132,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const dazed = new DazedStars(); group.add(dazed.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
-  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
+  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null, motes: LightMotes | null = null;
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '', lived = 0, thawed = 9, airborne = false, rises = 0, held = 0;
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
@@ -334,7 +335,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (silk) group.remove(silk.group);
     if (twin) group.remove(twin.group);
     if (glow) { group.remove(glow.mesh); glow.mesh.geometry.dispose(); glow.mesh.material.dispose(); }
-    if (light) { group.remove(light.mesh); light.dispose(); }
+    if (light) { group.remove(light.mesh); light.dispose(); } if (motes) { group.remove(motes.mesh); motes.dispose(); motes = null; }
     light = null; glow = null; twin = null; twinCutter = cutter = null; twinAt = null; lately = []; chain = null; shades = []; shadesAt.clear(); if (kind === 'seamantis') fight.shades = [];
     if (fight.boss?.name === kind) fight.boss = null;
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shadowBolts.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
@@ -600,7 +601,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
-          if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); motes = new LightMotes(); group.add(light.mesh, motes.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           if (news && performance.now() - heard > 320) again = performance.now();
           // From his round in the world to his yard, or the other way: he is simply there.
           if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; dashed = { ...at }; }
@@ -720,7 +721,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), airBy('seamantis'), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), airBy('seamantis'), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) motes?.frame(figure.gathers, figure.stroke !== null, 0, seconds); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
         for (let i = breaths.length - 1; i >= 0; i--) if (now - breaths[i]!.at > BREATH_LASTS) breaths.splice(i, 1); else breath(airOf(game), breaths[i]!, now);
         blown.frame(breaths, now);
         {
