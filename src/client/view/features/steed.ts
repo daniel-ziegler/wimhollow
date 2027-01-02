@@ -114,7 +114,7 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
   function run(t: number, dt: number) {
     const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.86 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
-    fast += ((speed / RIDE.fast) - fast) * (1 - exp(-dt * 5)); bank += (steed.turns * (speed / RIDE.fast) * -0.085 - bank) * (1 - exp(-dt * 6));
+    fast += ((speed / RIDE.fast) - fast) * (1 - exp(-dt * 5)); bank += (clamp(steed.turns, -5, 5) * (speed / RIDE.fast) * -0.065 - bank) * (1 - exp(-dt * 6));
     root.position.set(steed.x, steed.ground + steed.up + (trip?.lift ?? 0), steed.z); root.rotation.set(-nose - steed.tilt.x, steed.facing, bank, 'YXZ'); const big = steed.pop.x * (1 - 0.1 * ease(1 - steed.here) * (steed.mode === 'free' || steed.mode === 'down' ? 1 : 0)); root.scale.set(mix(0.6, 1, min(1, big)), big, mix(0.6, 1, min(1, big)));
     const wave = (at: number, times = 1) => cos(TAU * times * (p - at)), breath = sin(t * 1.7);
     J.body!.position.set(0, BASE + r * 0.1 * wave(0.97) + w * 0.022 * wave(0.1, 2) + still * 0.008 * breath + steed.dip.x - r * 0.03, BACK + r * 0.05 * wave(0.2));
