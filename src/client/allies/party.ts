@@ -6,7 +6,8 @@ import { levelOf, lift } from '../../rules/features/levels';
 import type { ServerMessage } from '../../rules/protocol';
 import { LEAVES_NOTHING } from '../../rules/features/storage';
 import type { Player, World } from '../../rules/world';
-import { Ally, foesIn, PLAYS, type Scene } from './brain';
+import { far } from '../../rules/numbers';
+import { Ally, foesIn, LOST, PLAYS, type Foe, type Scene } from './brain';
 import { wearsIn, type Group, type Place, type Role, type Skill } from './roles';
 import { Threats } from './threats';
 
@@ -37,9 +38,23 @@ export class Party {
     this.heard.hear(message);
   }
 
+  /** Whoever leads fell, and isn't back with the others yet. */
+  private fell = false;
+  /** Whom the others stay with. Whoever leads can wake up far away, and nobody leaves a fight for that: then it is a friend who still fights, until the fight is over or they are back. */
+  private leads(allies: readonly Ally[], foes: readonly Foe[]): Player {
+    const { adventure, leader, gone } = this, up = allies.filter(a => !isDown(adventure, a.player)).map(a => a.player);
+    if (gone.has(leader)) return up[0] ?? leader;
+    if (isDown(adventure, leader)) { this.fell = true; return leader; }
+    if (!this.fell) return leader;
+    const fights = up.find(p => foes.some(f => f.awake && f.target === p.id && far(f, p) < LOST));
+    if (fights && far(fights, leader) > LOST) return fights;
+    this.fell = false;
+    return leader;
+  }
+
   /** Call before each step of the world. */
   step() {
-    const { adventure, world, heard, random, group, gone } = this, allies = this.allies.filter(a => !gone.has(a.player)), leader = gone.has(this.leader) ? allies.find(a => !isDown(adventure, a.player))?.player ?? this.leader : this.leader, { now } = adventure, all = foesIn(adventure, false);
+    const { adventure, world, heard, random, group, gone } = this, allies = this.allies.filter(a => !gone.has(a.player)), { now } = adventure, all = foesIn(adventure, false), leader = this.leads(allies, all);
     const foes = all.length || this.leaves ? all : foesIn(adventure, true), roles = new Map(allies.map(a => [a.player, a.role] as const));
     const scene: Scene = { adventure, world, now, leader, foes, threats: heard.now(), heard, allies, random, up: [...new Set([leader, ...this.people.keys(), ...allies.map(a => a.player)])].filter(p => !isDown(adventure, p) && !gone.has(p)), roleOf: p => roles.get(p) ?? this.people.get(p) ?? group.mine };
     // The balance scripts count that way themselves.

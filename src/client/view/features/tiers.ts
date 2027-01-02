@@ -20,6 +20,7 @@ import { tintOf, wind, type Tint } from '../wind/looks';
 import { lance, type LanceOf } from '../wind/lance';
 import { thrust } from '../wind/thrust';
 import { airOf } from '../wind/wind';
+import { stepAgo } from '../moves/storm-charge';
 import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
 import { cutOf, FACING } from './combat';
@@ -38,6 +39,8 @@ const HOT = Object.fromEntries(Object.entries(COLOR).map(([name, [shade, light]]
 const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLIGHT);
 /** So long the light waits at the tip of the Silver Staff for the server's word of the bolt, in milliseconds. */
 const LOADED = 250;
+/** How far along the Silver Staff its tip is, where a ball sits on the crystal, in tiles. */
+const STAFF_TIP = 0.86;
 /** How long each takes to go at the end, in milliseconds. */
 const RING_FADES = 220;
 const PLUMES = tuned('moonsliver', 'Lance of light', { size: 1, long: 2.1, early: 45, strong: 0.95, high: 0.5, twist: 0.2, strands: 6, opens: 1.3, fades: 460, glints: 6 }, { size: ['Width', 0.3, 3], long: ['Length', 0.5, 5], early: ['Leaves before the hit, ms', 0, 200], strong: ['Strength', 0, 1], high: ['Height', 0.05, 1.5], twist: ['Twist of the strands', 0, 0.8], strands: ['Strands at the end', 0, 14], opens: ['How far they open', 0.1, 2.5], fades: ['Time the end takes, ms', 60, 1200], glints: ['Glints at the end', 0, 30] });
@@ -112,8 +115,8 @@ function live(game: Game): Scene {
   const loaded = new Map<number, number>(), left = new WeakSet<object>(), leavesTip = (who: number) => { const s = fight.swings.get(who); if (s) left.add(s); loaded.delete(who); };
   const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
-  /** Where the back end of someone's Silver Staff is while it points ahead, */
-  const backOfStaff = (who: number, dir: number, x: number, z: number) => { const guess = ahead(1.15, 0.6)(who, dir, x, z); return () => { const person = game.people.get(who); if (person?.holds !== 'storm_staff' || !person.pose) return guess(); const { x, y, z } = onBlade(person.shown, person.pose, -0.95, spot); return { x, y, z }; }; };
+  /** Where the tip of someone's Silver Staff is, past its crystal, */
+  const tipOfStaff = (who: number, dir: number, x: number, z: number) => { const guess = ahead(1.15, 0.6)(who, dir, x, z); return () => { const person = game.people.get(who); if (person?.holds !== 'storm_staff' || !person.pose) return guess(); const { x, y, z } = onBlade(person.shown, person.pose, STAFF_TIP, spot); return { x, y, z }; }; };
   const elementIn = (who: number) => elementsOf(game).edges.get(who) ?? null;
   /** Glints that flash and are gone. */
   let flashes: { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; at: number; size: number; follow: () => { x: number; y: number; z: number } }[] = [];
@@ -121,7 +124,7 @@ function live(game: Game): Scene {
     const paint = fades(new THREE.MeshBasicMaterial({ color: glintIn(element), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true })), mesh = new THREE.Mesh(glint, paint);
     mesh.renderOrder = 6; mesh.visible = false; group.add(mesh); flashes.push({ mesh, paint, at, size, follow });
   };
-  /** The light that gathers on the crystal of someone's Silver Staff, or at the point of its back end. much: from 0 to 1. */
+  /** The light that gathers on the crystal of someone's Silver Staff. much: from 0 to 1. */
   const gather = (person: Person, much: number, now: number, end: 1 | -1 = 1) => {
     const { mesh, paint } = glintOf(person.id), at = onBlade(person.shown, person.pose!, end > 0 ? 0.62 : -0.95, spot);
     paint.color.set(glintIn(elementIn(person.id))); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260); mesh.scale.setScalar(Math.max(0.01, GLEAM.winds * (0.25 + 0.75 * much) * (1 + 0.12 * Math.sin(now / 45)))); paint.opacity = GLEAM.strong * Math.min(1, 0.2 + much);
@@ -153,7 +156,7 @@ function live(game: Game): Scene {
   };
   /** Light, bright light and white: silver, or silver with an element in it, by the shared rules. */
   const magicOf = (who: number) => { const [, middle, bright, core] = mixOf('cloud_staff', elementIn(who), null).item.colors; return [bright, core, elementIn(who) ? middle : 0xffffff, 0xffffff] as const; };
-  const bolts = new MagicBolts(game, group, halo, twinkle, () => calm.matches);
+  const bolts = new MagicBolts(game, group, twinkle, () => calm.matches);
   const light = new WandWaves(game); group.add(light.group);
   const marks = new ChargeMarks(group, () => calm.matches);
   const end = (w: Wave) => drop(w.group, w.paints);
@@ -181,17 +184,17 @@ function live(game: Game): Scene {
             return { at, front, body: !!body, lands: () => { if (body && !onFoes.few) storm.zap(at, 1 + 0.3 * power, front); if (id) Object.assign(elementsOf(game).ail(id), { twitch: performance.now(), still: !moves(by) }); } };
           });
           // One ray from the staff's end to the last enemy, just as thick everywhere and however long it was charged.
-          storm.chain(element, backOfStaff(by, dir, x, z), ends, rayOf(element ?? 'lightning'));
+          storm.chain(element, tipOfStaff(by, dir, x, z), ends, rayOf(element ?? 'lightning'));
           fight.note({ t: power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
         case 'orb': {
           if (news.flung) { bolts.leaves(news, null, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: 0 }); break; }
-          if (!news.small) { leavesTip(by); fight.charging.delete(by); flashAt(backOfStaff(by, news.dir, x, z), 0.8 + 0.5 * news.power, news.element, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); }
-          bolts.leaves(news, news.small ? null : backOfStaff(by, news.dir, x, z), now); break;
+          if (!news.small) { leavesTip(by); fight.charging.delete(by); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); }
+          bolts.leaves(news, news.small ? null : tipOfStaff(by, news.dir, x, z), now); break;
         }
         case 'pours':
-          leavesTip(by); fight.charging.delete(by); flashAt(backOfStaff(by, news.dir, x, z), 0.8 + 0.5 * news.power, news.element, now);
-          bolts.pours(news, backOfStaff(by, news.dir, x, z)); fight.note({ t: 'pours', by, x, z, dir: news.dir, n: news.lasts }); break;
+          leavesTip(by); fight.charging.delete(by); flashAt(tipOfStaff(by, news.dir, x, z), 0.8 + 0.5 * news.power, news.element, now);
+          bolts.pours(news, tipOfStaff(by, news.dir, x, z)); fight.note({ t: 'pours', by, x, z, dir: news.dir, n: news.lasts }); break;
         case 'bends': bolts.bends(news.id, x, z, news.dir); break;
         case 'spent': {
           const { dir, small, power } = bolts.ends(news, now) ?? { dir: 0, small: false, power: 0 };
@@ -250,8 +253,9 @@ function live(game: Game): Scene {
       for (const [who, s] of fight.swings) {
         const person = game.people.get(who), ms = msOf(s, now), { contact } = moveIn('storm_staff', special);
         if (s.weapon !== 'storm_staff' || s.move !== special || !person?.pose || left.has(s) || fight.charging.has(who) || ms > contact + LOADED) continue;
-        const much = Math.max(loaded.get(who) ?? 0, 0.3 * clamp(ms / contact)), element = elementIn(who);
-        gather(person, much, now, -1); if (!jumpy(element)) bolts.grows(onBlade(person.shown, person.pose, -0.95, spot), person.pose.turn ?? person.shown.facing, element, much, now);
+        // It swells while they draw back one last time.
+        const q = clamp(ms / contact), much = Math.max(loaded.get(who) ?? 0, 0.3 * q);
+        bolts.grows(onBlade(person.shown, person.pose, STAFF_TIP, spot), elementIn(who), much, now, clamp(q / 0.6));
       }
       for (const who of loaded.keys()) if (!fight.charging.has(who) && fight.swings.get(who)?.move !== special) loaded.delete(who);
       // They gather in its crystal while it is charged, more and more, and for each enemy more that it will jump on to it ticks once.
@@ -268,14 +272,13 @@ function live(game: Game): Scene {
           continue;
         }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
-        // Any bolt grows in five steps. With each it ticks, and light flashes at the back end, where it leaves. The one that jumps gets one more enemy with each.
-        loaded.set(who, much); const element = elementIn(who), level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; flashAt(backOfStaff(who, person.shown.facing, person.shown.x, person.shown.z), 0.7 + 0.16 * level + (level === STORM.jumps ? 0.7 : 0), element, now); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
+        // Any bolt grows in five steps. With each it ticks, and the ball jumps. The one that jumps gets one more enemy with each.
+        loaded.set(who, much); const element = elementIn(who), level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
         marks.show(person, now - since, elementsOf(game).made.get(who) ?? []);
-        if (!jumpy(element)) { if (now - since > STORM.held * 0.5) { gather(person, much, now, -1); bolts.grows(onBlade(person.shown, person.pose, -0.95, spot), person.pose.turn ?? person.shown.facing, element, much, now); } continue; }
+        if (now - since > STORM.held * 0.5) bolts.grows(onBlade(person.shown, person.pose, STAFF_TIP, spot), element, much, now, 0, stepAgo(now - since));
+        if (!jumpy(element)) continue;
         if (now < (crackled.get(who) ?? 0)) continue;
         crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
-        // Once it is full, it wants to get out at the other end.
-        if (much > 0.5 && Math.random() < much * 0.6) sparkAt(person, -1, 0.2 + 0.15 * much, 0.5 + 0.4 * much);
       }
       actor(null); marks.frame();
       flashes = flashes.filter(f => { const done = now - f.at > 170; if (done) drop(f.mesh, [f.paint]); return !done; });

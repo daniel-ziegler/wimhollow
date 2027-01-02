@@ -356,11 +356,16 @@ ${HIGH_GLSL}${SLOPE}
       in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole[2], uWim; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vPart, vInk, vTree, vDusk; out float vFade; out vec3 vHeart; out vec4 vLight; flat out vec2 vRare;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); bool crown = abs(aAt.w - .5) < 1.; vOpen = 0.; vHole = 1.;
+        // The free corner of the last column is 2 and more for a tree that makes way for a fight (clearing.ts), and what is over 2 says how far.
+        bool clears = crown && instanceMatrix[3].w > 1.5;
 #ifdef HOLE
         // The backdrop leaves out all treetops around you and Wim, as whole leaves and with room to walk on, and those are drawn right on the page.
         if (crown) for (int i = 0; i < 2; i++) { vec3 d = at - uHole[i].xyz - vec3(0., .5, 0.); if (uHole[i].w > 0. && dot(d, uAway) < 3.) vHole = min(vHole, length(vec2(dot(d, uRight), dot(d, uUp))) - uHole[i].w); }
+        if (clears) vHole = -1.;
 #endif
 #ifndef BEHIND
+        // Its leaves go one by one, those further out a little sooner, and then what is behind them.
+        if (clears) { float turn = leaf > .5 ? .55*hash(floor(aAt.xz*6.) + floor(aAt.y*6.)*3.7) : .35; vOpen = smoothstep(turn, turn + .4, instanceMatrix[3].w - 2.); }
         if (crown) for (int i = 0; i < 2; i++) { vec3 d = i == 0 ? at - uMe - vec3(0., .5, 0.) : at - uWim.xyz; float wide = i == 0 ? uOpen : uWim.w, near = length(vec2(dot(d, uRight), dot(d, uUp)));
           // Each clump lets go at its own distance and as a whole, so the opening has an edge of whole leaves. The heart opens widest.
           float edge = wide*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
@@ -391,6 +396,7 @@ ${HIGH_GLSL}${SLOPE}
         // Whole pieces go that every point of them would leave out: past the places where the backdrop left something out, and where the treetop is wide open. Drawing them for nothing was most of the work under trees without a good graphics chip.
         float piece = ${HEART}*size, past = 1e9; bool open = false;
         for (int i = 0; i < 2; i++) { vec3 d = at - uHole[i].xyz - vec3(0., .5, 0.); if (uHole[i].w > 0. && dot(d, uAway) < 3. + piece) past = min(past, length(vec2(dot(d, uRight), dot(d, uUp))) - uHole[i].w); }
+        if (clears) { past = -1e9; if (vOpen > .99) open = true; }
         for (int i = 0; i < 2; i++) { vec3 d = i == 0 ? at - uMe - vec3(0., .5, 0.) : at - uWim.xyz; if (dot(d, uAway) <= -.4 - piece && length(vec2(dot(d, uRight), dot(d, uUp))) < (i == 0 ? uOpen : uWim.w)*.89 - piece) open = true; }
         if (!crown || (leaf > .5 ? vHole >= 0. : past > piece + .05 || open)) gl_Position = vec4(2., 2., 2., 1.);
 #endif
