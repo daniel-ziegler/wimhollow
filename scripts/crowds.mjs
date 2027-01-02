@@ -6,7 +6,7 @@ import { serveBuilt } from './built.mjs';
 import { film } from './film.mjs';
 import { SIZES } from './look.mjs';
 
-const BEST = { sword: 'moonsliver,-,yellow_pendant,leather_boots,board.best_sword', hammer: 'bellringer,-,yellow_pendant,leather_boots,board.best_hammer', bow: 'ramhorn_bow,-,yellow_pendant,leather_boots,board.best_archer', healer: 'cloud_staff,-,yellow_pendant,leather_boots,board.best_healer' };
+const BEST = { sword: 'moonsliver,-,yellow_pendant,leather_boots,board.best_sword', hammer: 'bellringer,-,yellow_pendant,leather_boots,board.best_hammer', bow: 'ramhorn_bow,-,yellow_pendant,leather_boots,board.best_archer', healer: 'bloom_staff,-,yellow_pendant,leather_boots,board.best_healer' };
 const feel = (fight, more = '', gear = 'sword', role = 'damage') => `test=feel&own&feel=${BEST[gear]}&fight=${fight}&party=${role}.4.good.best${more}`, camp = (isle, more = '') => `test=camps&own&isle=${isle}&party=damage.4.good.best${more}`;
 const MANY = 'imp*6,cub*3,hive*2,totter*2,whirl*2';
 /** What is in the address of each fight. */
