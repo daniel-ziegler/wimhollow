@@ -10,6 +10,7 @@ import { consent, forget, newNumber } from './consent';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { goalsLeft } from './goals';
+import { LinkWatch } from './link-watch';
 import { chipName } from './speed';
 
 const SEND_MS = 120_000, LEAST_MS = 3000, LOOK_MS = 2000, MOST_WAITING = 5;
@@ -35,6 +36,7 @@ export class PlayWatch {
   private picks: { pick: unknown; took: unknown[] } | null = null;
   private atBoard = false;
   private readonly board = new BoardWatch(() => this.ms / 1000, work => { if (consent.on) this.safely(work); }, () => this.pack());
+  private link = new LinkWatch();
   private waiting: string[] = [];
   private sending: Promise<void> | null = null;
   private stopped = false;
@@ -48,9 +50,9 @@ export class PlayWatch {
   }
 
   /** Before the game itself hears it, so that it can be told what is new. */
-  hear(message: ServerMessage) { if (consent.on) this.safely(() => this.take(message)); }
+  hear(message: ServerMessage) { if (consent.on) this.safely(() => { this.link.hear(message, performance.now(), this.game.waits); this.take(message); }); }
   /** Everything that the browser asks of the server. */
-  says(message: ClientMessage) { if (message.t === 'ask' && message.feature === 'patchwork' && consent.on) this.board.asks(); }
+  says(message: ClientMessage) { if (consent.on) this.safely(() => this.link.says(message, performance.now())); if (message.t === 'ask' && message.feature === 'patchwork' && consent.on) this.board.asks(); }
   private take(message: ServerMessage) {
     const { game } = this;
     if (message.t === 'thing') {
@@ -127,10 +129,10 @@ export class PlayWatch {
     if (!who) return;
     if (this.ms >= LEAST_MS) {
       this.look();
-      const board = this.board.take();
+      const board = this.board.take(), link = this.link.take(this.game.corrections);
       this.waiting.push(JSON.stringify({
         who, run: this.run, part: this.part++, build: __BUILD__, land: landName, browser: browserKind(navigator.userAgent), chip: chipKindName(chipName(this.gl)), seconds: tenth(this.ms / 1000), timed: tenth(this.timed / 1000),
-        gaps: [...this.gaps].sort((a, b) => a[0] - b[0]), places: [...this.places.values()].map(([x, z, s]) => [x, z, tenth(s)]), at: [tenth(position.x), tenth(position.z)], goal: this.goal, did: [...this.did.values()], ...(this.when.length && { when: this.when }), ...(board.length && { board }),
+        gaps: [...this.gaps].sort((a, b) => a[0] - b[0]), places: [...this.places.values()].map(([x, z, s]) => [x, z, tenth(s)]), at: [tenth(position.x), tenth(position.z)], goal: this.goal, did: [...this.did.values()], ...(this.when.length && { when: this.when }), ...(board.length && { board }), ...(link && { link }),
       } satisfies Play));
       if (this.waiting.length > MOST_WAITING) this.waiting.shift();
       this.clear();

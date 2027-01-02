@@ -48,7 +48,12 @@ export interface Play {
   /** When and where something happened for the first time since the game was opened, and every time for lost hearts and bosses. Seconds of play since the message before. */
   when?: [seconds: number, what: Deed, id: string, x: number, z: number][];
   board?: BoardEntry[];
+  /** In worlds on the server: how evenly its news came. */
+  link?: Link;
 }
+/** All times in milliseconds. late: how much later than the quickest ones its steps came, and how many of each. back: how long until the server had taken a step of yours and you knew it, in the middle, one in twenty, and the longest.
+ * slow: how far the world itself fell behind. shown: how much longer than usual friends were shown behind, at most. put: how often you were put elsewhere than your own steps had. breaks: how often the connection broke. */
+export interface Link { late: Counts; back: [middle: number, slow: number, longest: number]; slow: number; shown: number; put: number; breaks: number }
 export interface KeptPlay extends Play { came: number }
 
 const NUMBER = /^[0-9a-f]{24}$/;
@@ -96,8 +101,12 @@ export function readPlay(body: string): Play | null {
     places: list(s.places, 60).map(p => list(p, 3)).map(([x, z, t]) => [num(x, 1e4), num(z, 1e4), plus(t, 3600)]),
     at: [num(at[0], 1e4), num(at[1], 1e4)], goal: text(s.goal, 80),
     did: list(s.did, 80).map(d => list(d, 3)).flatMap(([what, id, times]): Play['did'] => (isDeed(what) ? [[what, text(id, 80), plus(times, 1e4)]] : [])),
-    ...(when.length && { when }), ...(board.length && { board }),
+    ...(when.length && { when }), ...(board.length && { board }), ...(typeof s.link === 'object' && s.link !== null && { link: readLink(s.link as Any) }),
   };
+}
+function readLink(l: Any): Link {
+  const back = list(l.back, 3);
+  return { late: list(l.late, 40).map(g => list(g, 2)).map(([ms, n]) => [plus(ms, 1e5), plus(n, 1e6)]), back: [plus(back[0], 1e5), plus(back[1], 1e5), plus(back[2], 1e5)], slow: plus(l.slow, 1e6), shown: plus(l.shown, 1e4), put: plus(l.put, 1e5), breaks: plus(l.breaks, 1e4) };
 }
 export function readForget(body: string): string | null { const who = parsed(body)?.who; return typeof who === 'string' && NUMBER.test(who) ? who : null; }
 
