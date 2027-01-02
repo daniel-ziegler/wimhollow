@@ -20,8 +20,8 @@ export interface Moves {
   rainHigh: number; rainFall: number; rainGap: number; orbitFast: number; third: number;
   star: number; number: number; push: number; shake: number; stop: number; react: number; /** How strongly the land answers: grass, flowers, bushes, trees and rocks. 0 is not at all. */ world: number;
 }
-/** What an effect can be made of: an element, or the plain energy of a shield that no pendant reaches. */
-export type Stuff = Element | 'shield';
+/** What an effect can be made of: an element, the plain energy of a shield that no pendant reaches, or the pollen of a Seed Pod without an element. */
+export type Stuff = Element | 'shield' | 'pollen';
 export type Look = Record<Stuff, Paint> & { moves: Moves };
 
 const same = { size: 1, thick: 1, coreSize: 1, light: 0.8, flat: 0.8, opacity: 1, rough: 1, grain: 1, speed: 1, flicker: 1, rise: 1, swirl: 1, amount: 1, embers: 0.5, slivers: 6, left: 1, tall: 1, last: 1, pool: 1 };
@@ -69,6 +69,9 @@ export const VARIATIONS: Record<Stuff, Variation[]> = {
     ['Spring water', 'A clear jet of water that splashes, drips and leaves ripples.', 42, ['#0f8088', '#36c9b4', '#a4f5de', '#f4fffc', '#4fe8cf', '#a8ffe6', '#0f8088', '#a4f5de'], { light: 0.5, slivers: 0, embers: 0.1 }],
     ['Blossoms', 'A thin green shoot that carries petals, and opens in big flowers.', 44, ['#d14f8c', '#ff8fc0', '#ffd0e4', '#fff6fa', '#8df07a', '#b4ff8a', '#d14f8c', '#ffd0e4'], { light: 0.4, slivers: 0, embers: 0.15 }],
     ['Lucky clover', 'Heart-shaped leaves that float up, and a four-leaf clover under your feet.', 45, ['#0f8a4c', '#34cc66', '#a6f79c', '#f6fff0', '#4dea7a', '#b4ff9a', '#0f8a4c', '#a6f79c'], { light: 0.5, slivers: 0, embers: 0.2 }],
+  ]),
+  pollen: make([
+    ['Pollen', 'A thick puff that rolls outward close to the ground and comes apart.', 0, ['#98a350', '#dfdf94', '#fbf5cf', '#ffffff', '#f0eeb0', '#fbf5cf', '#7d8a4a', '#dfdf94'], { size: 0.8, light: 0.45, flat: 1, flicker: 0.6, rough: 1.1, grain: 1.05, slivers: 0, embers: 0 }],
   ]),
   shield: make([
     ['Leaf fan', 'Five leaves of light that fold open.', 31, ENERGY, { light: 0.5, slivers: 6, embers: 0.2 }],
