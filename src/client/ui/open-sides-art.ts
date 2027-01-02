@@ -2,7 +2,6 @@
 // What has a direction is also drawn so that it points: the whole drawing turns with the patch, and only its face stays upright.
 import { WAYS, type Cell, type Element } from '../../rules/patchwork';
 import { infoOf, isSided, sideOf, squaresOf, type Lying, type Side, type SidedId } from '../../rules/open-sides';
-import { patchCloth } from './patch-fabric';
 import { dark, tintedCloth } from './features/patchwork-cloth';
 import { around, SLOT_COLORS } from './kinds';
 import { clothUrl } from './pictures';
@@ -17,7 +16,7 @@ const COLORS: Record<SidedId, string> = {
   quick_feather: '#8fd8c4', firecracker: '#a3c763', woodpecker: '#dba468', echo_shell: '#eda0bd', spirit_bolt: '#4b4fa6',
   ladybird: '#f0634a', cloth_heart: '#e27fa6', fire_patch: '#ff9a68', lucky_penny: '#f2b63d',
   cloud_staff: SLOT_COLORS.weapon, silver_shield: SLOT_COLORS.weapon, healing_patch: '#9fd6a0', turtle: '#7fc2a0', black_cat: '#b9a7d6', queen_bee: '#f4c64a', mosquito: '#d9a0a0', candle: '#f3e2b8', crow_feather: '#a99fd0', shadow_patch: '#8d79cf', radiance_patch: '#ffe27a',
-  bird_bath: '#8fc7d8', star_lantern: '#f6d888', clover_heart: '#9fd6a0', firefly_heart: '#f0a05a', dove_heart: '#f3e2b8', heavy_heart: '#8d79cf', thorn_heart: '#f0634a', raven_heart: '#a99fd0',
+  siphon: '#8fd0e8', twin_cherry: '#f2a0a8', beehive: '#f2c14e', frog: '#8fcf7a', magpie_nest: '#b99a72', hot_coal: '#e8703f', night_owl: '#8a7cc4', sunflower: '#f5d04e', bird_bath: '#8fc7d8', star_lantern: '#f6d888', clover_heart: '#9fd6a0', firefly_heart: '#f0a05a', dove_heart: '#f3e2b8', heavy_heart: '#8d79cf', thorn_heart: '#f0634a', raven_heart: '#a99fd0',
 };
 export const colorOf = (id: SidedId, has: readonly Element[] = []): string => (has[0] && DYES[has[0]]) ?? COLORS[id];
 /** What an element does to the cloth of whatever has it. */
@@ -62,6 +61,13 @@ const POINTING: { readonly [I in SidedId]?: (turn: number) => string } = {
     + line('M52 19L60 31M66 16L74 31M96 19L88 31M52 45L60 33M66 48L74 33M96 45L88 33', '#8fd8c4', 2)
     + line('M3 32H112', INK, 6.2) + line('M3 32H112', THREAD, 3.2)
     + `<ellipse cx="74" cy="32" rx="14" ry="11" fill="#45a89c"/>${face(74, 32, turn, 1.15)}`,
+  // A glass tube that is thin where it drinks, and wide where it pours out again.
+  siphon: turn => line('M-1 32H14', INK, 8.4) + line('M0 32H14', '#cfeaf6', 4.2)
+    + ink('M12 27L26 17Q40 12 48 20L60 13Q64 32 60 51L48 44Q40 52 26 47L12 37Z', '#cfeaf6') + `<path d="M20 34Q30 30 40 34T57 33L58 47L48 41Q40 48 27 44L18 38Z" fill="#4aa3dd"/>`
+    + ink('M70 24Q76 32 70 37Q64 32 70 24Z', '#4aa3dd', 'transform="translate(-5 1)"') + line('M26 23Q32 19 38 20', '#ffffff', 2.4) + face(37, 31, turn, 1),
+  // Two cherries hang at one end, and their bare stem reaches out of the other.
+  twin_cherry: turn => line('M1 32Q28 30 46 32Q66 20 84 20M46 32Q62 46 92 45', INK, 7) + line('M1 32Q28 30 46 32Q66 20 84 20M46 32Q62 46 92 45', '#7fb55a', 3.6)
+    + ink('M26 31Q30 12 50 13Q48 28 26 31Z', '#67a457') + `<circle cx="90" cy="20" r="14.5" fill="#e2475a" stroke="${INK}" stroke-width="2.4"/><circle cx="106" cy="42" r="16.5" fill="#f0606e" stroke="${INK}" stroke-width="2.4"/>` + line('M82 13Q85 9 90 9M96 34Q99 29 105 29', '#ffc4c8', 2.4) + face(90, 21, turn, 0.85) + face(106, 43, turn, 1),
   // A round pod with a fuse at one end, which bursts open at the other.
   firecracker: turn => thread('M15 32Q9 24 5 30T-1 32', '#f2b63d', 3)
     + ink('M44 20L53 12L53 22L63 20L57 28L66 32L57 36L63 44L53 42L53 52L44 44Z', '#ffdf86') + [[53, 27], [55, 33], [52, 38]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#8a5240" stroke="${INK}" stroke-width="1.2"/>`).join('')
@@ -84,7 +90,7 @@ const POINTING: { readonly [I in SidedId]?: (turn: number) => string } = {
 function upright(p: Lying, cells: readonly Cell[]): string {
   const { gear } = infoOf(p.id), shaped = gear && p.id !== 'blue_pendant' ? shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q) : null;
   if (shaped) return shaped;
-  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = gear && cells.length > 2 ? 96 : 41;
+  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = gear && cells.length > 2 ? 96 : cells.length > 3 ? 78 : 41;
   return `<image href="${clothUrl(p.id)}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
 }
 /** The color of its cloth, which an element changes. */
@@ -99,16 +105,6 @@ export function pieceArt(p: Lying, sewn: ReadonlySet<string>, plain: boolean, dy
   const points = !plain && POINTING[p.id], [x, y] = [p.x * Q, p.y * Q];
   const art = points ? `<g transform="translate(${x} ${y}) rotate(${p.turn * 90} 32 32)">${points(p.turn)}</g>` : upright(p, cells);
   return { below: `${loose}${shade}${body}${stitches}${folded}`, above: art };
-}
-/** The same with the finished cloth (patch-fabric.ts). With two elements each has one corner of it, parted from the lower left to the upper right. Gear keeps its own look, in the color of its element. */
-export function wovenArt(p: Lying, sewn: ReadonlySet<string>, has: readonly Element[]): { below: string; above: string } {
-  if (infoOf(p.id).gear) return pieceArt(p, sewn, false, has);
-  const old = pieceArt(p, sewn, false), cells = squaresOf(p);
-  const cloth = (element: Element | null) => patchCloth(cells, element, (x, y, way) => (sideOf(p, way) === 'closed' ? 'closed' : sewn.has(`${x} ${y} ${way}`) ? 'sewn' : 'open'));
-  if (has.length < 2) return { below: cloth(has[0] ?? null), above: has.length ? `<g filter="url(#patch-cut)">${old.above}</g>` : old.above };
-  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), l = Math.min(...xs) * Q - 8, r = (Math.max(...xs) + 1) * Q + 8, t = Math.min(...ys) * Q - 8, b = (Math.max(...ys) + 1) * Q + 8, name = `two-${l}-${t}-${r}-${b}`;
-  const line = `M${l} ${b}L${r} ${t}`;
-  return { below: `<defs><clipPath id="${name}-a"><path d="M${l} ${t}H${r}L${l} ${b}Z"/></clipPath><clipPath id="${name}-b"><path d="M${r} ${b}H${l}L${r} ${t}Z"/></clipPath><clipPath id="${name}-c"><path d="${around(cells, Q, 8, 9)}"/></clipPath></defs><g clip-path="url(#${name}-a)">${cloth(has[0]!)}</g><g clip-path="url(#${name}-b)">${cloth(has[1]!)}</g><g clip-path="url(#${name}-c)"><path d="${line}" stroke="${INK}" stroke-width="6.5"/><path d="${line}" stroke="${THREAD}" stroke-width="3" stroke-dasharray="6 4.5"/></g>`, above: `<g filter="url(#patch-cut)">${old.above}</g>` };
 }
 /** Two pieces sewn together across their gap, on top of both. half: leaves the middle free, for an arrow or for what reaches across. */
 export function seam(x: number, y: number, way: number, half: boolean): string {

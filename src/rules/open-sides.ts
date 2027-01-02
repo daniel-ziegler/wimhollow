@@ -8,7 +8,7 @@ export type Side = 'open' | 'takes' | 'gives' | 'closed';
 type Sides = readonly [right: Side, down: Side, left: Side, up: Side];
 /** says: what it does for whatever it is sewn to, by the kind of side. */
 export interface SidedInfo { readonly name: string; readonly cells: readonly Cell[]; readonly sides: Sides; readonly gear?: true; readonly says: { readonly [S in Side]?: string } }
-const one: readonly Cell[] = [[0, 0]], long: readonly Cell[] = [[0, 0], [1, 0]], tall: readonly Cell[] = [[0, 0], [0, 1], [0, 2]], ALL: Sides = ['open', 'open', 'open', 'open'], THROUGH: Sides = ['gives', 'closed', 'takes', 'closed'];
+const one: readonly Cell[] = [[0, 0]], corner: readonly Cell[] = [[0, 0], [1, 0], [0, 1]], long: readonly Cell[] = [[0, 0], [1, 0]], tall: readonly Cell[] = [[0, 0], [0, 1], [0, 2]], ALL: Sides = ['open', 'open', 'open', 'open'], THROUGH: Sides = ['gives', 'closed', 'takes', 'closed'];
 /** Before they are turned, whatever has a direction points to the right. */
 export const SIDED = {
   moonsliver: { name: 'Silver Sword', cells: tall, sides: ALL, gear: true, says: { open: 'is sewn to' } },
@@ -37,6 +37,14 @@ export const MORE = {
   crow_feather: { name: 'Crow Feather', cells: one, sides: ALL, says: {} },
   shadow_patch: { name: 'Lesser Shadow Patch', cells: one, sides: ALL, says: {} },
   radiance_patch: { name: 'Lesser Radiance Patch', cells: one, sides: ALL, says: {} },
+  siphon: { name: 'Siphon', cells: one, sides: THROUGH, says: {} },
+  twin_cherry: { name: 'Twin Cherry', cells: long, sides: THROUGH, says: {} },
+  beehive: { name: 'Beehive', cells: corner, sides: ALL, says: {} },
+  frog: { name: 'Frog', cells: one, sides: ALL, says: {} },
+  magpie_nest: { name: 'Magpie Nest', cells: [[0, 0], [1, 0], [0, 1], [1, 1]], sides: ALL, says: {} },
+  hot_coal: { name: 'Hot Coal', cells: corner, sides: ALL, says: {} },
+  night_owl: { name: 'Night Owl', cells: one, sides: ALL, says: {} },
+  sunflower: { name: 'Sunflower', cells: long, sides: ALL, says: {} },
   bird_bath: { name: 'Bird Bath', cells: one, sides: ALL, says: {} },
   star_lantern: { name: 'Star Lantern', cells: one, sides: ALL, says: {} },
   clover_heart: { name: 'Clover Heart', cells: one, sides: ALL, says: {} },

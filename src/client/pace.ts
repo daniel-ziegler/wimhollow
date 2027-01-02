@@ -49,13 +49,15 @@ export function halt(on: boolean, except: HTMLElement) {
   } else { for (const a of held) if (a.playState === 'paused') a.play(); held = []; }
 }
 export const isHalted = () => halted;
+/** What may still hear a key while the world stands still, such as a board that is open over it. */
+export const stillHears = { key: null as ((code: string) => boolean) | null };
 /** The keys that are down right now, whoever hears them. What is typed into a field doesn't count. */
 export const keysDown = new Set<string>();
 window.addEventListener('keydown', e => { if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && !e.ctrlKey && !e.metaKey && !e.altKey) keysDown.add(e.code); }, true);
 window.addEventListener('keyup', e => { keysDown.delete(e.code); }, true);
 window.addEventListener('blur', () => keysDown.clear());
 // Nothing in a world that stands still hears a key, except N, which writes a note about the menu too (ui/notes.ts). This is the first listener of all, and what the browser does with a key, such as pressing a button of the menu, still happens. What somebody writes in the window for feedback (ui/report.ts) never reaches the game, also where the world goes on.
-window.addEventListener('keydown', e => { if (e.code !== 'Escape' && e.target instanceof Element && e.target.closest('#report')) { e.stopImmediatePropagation(); return; } if (halted && !(e.target instanceof HTMLTextAreaElement) && e.code !== 'Escape' && e.code !== 'F2' && e.code !== LAB.note && e.code !== LAB.dictate && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation(); }, true);
+window.addEventListener('keydown', e => { if (e.code !== 'Escape' && e.target instanceof Element && e.target.closest('#report')) { e.stopImmediatePropagation(); return; } if (halted && !(e.target instanceof HTMLTextAreaElement) && e.code !== 'Escape' && e.code !== 'F2' && e.code !== LAB.note && e.code !== LAB.dictate && !stillHears.key?.(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation(); }, true);
 // A slow picture holds up what listens to a press, but the browser knows when it was.
 let press: Event | null = null;
 for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'keydown', 'keyup']) window.addEventListener(type, e => { press = e; }, true);
