@@ -67,9 +67,12 @@ const HARDER = 1.6;
 /** This close to one no enemy notices anybody who hasn't fought it, in tiles. People wake up within it. */
 const CALM = 6;
 export const isAtWaystone = (land: Pick<Land, 'ofKind'>, at: Spot): boolean => { for (const stone of land.ofKind('waystone')) if (far(stone, at) < CALM) return true; return false; };
-/** The stone where someone wakes who falls here: of those in the same area the closest, or else the closest in ground that isn't much harder. null on land without any. */
-export function stoneFor(land: Pick<Land, 'map' | 'things' | 'ofKind'>, at: Spot): Thing | null {
+/** The stone where someone wakes who falls here: of those in the same area the closest, or else the closest in ground that isn't much harder. null on land without any.
+ * `passed`: the only ones where they can wake. If that one isn't among them, it is the closest of them in ground that isn't much harder, or null. */
+export function stoneFor(land: Pick<Land, 'map' | 'things' | 'ofKind'>, at: Spot, passed?: ReadonlySet<WaystoneId>): Thing | null {
   const ground = climbAt(land.map, at.x, at.z) ?? hardGround(land, at.x, at.z) ?? 'start', all = [...land.ofKind('waystone')], own = all.filter(s => isWaystoneId(s.state.stone) && waystoneOf(s.state.stone).of.includes(ground));
-  const level = levelThere(land, at.x, at.z) ?? 1, may = own.length ? own : all.filter(s => (levelThere(land, s.x, s.z) ?? 1) <= level + HARDER);
-  return may.reduce<Thing | null>((best, s) => (!best || far(s, at) < far(best, at) ? s : best), null);
+  const level = levelThere(land, at.x, at.z) ?? 1, fits = all.filter(s => (levelThere(land, s.x, s.z) ?? 1) <= level + HARDER);
+  const closest = (stones: readonly Thing[]) => stones.reduce<Thing | null>((best, s) => (!best || far(s, at) < far(best, at) ? s : best), null), found = closest(own.length ? own : fits);
+  const isPast = ({ state: { stone } }: Thing) => !passed || (isWaystoneId(stone) && passed.has(stone));
+  return !found || isPast(found) ? found : closest(fits.filter(isPast));
 }
