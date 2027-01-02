@@ -437,6 +437,8 @@ export abstract class Boss {
   /** For seeing it fall: it is dazed with its last bit of health until somebody hits it. Call it again and again. Whether it still stands. */
   dazes(): boolean {
     if (this.act === 'beaten' || this.gone) return false;
+    // While it gets up again, or changes, it has to end that first.
+    if (this.untouched) return true;
     if (this.act !== 'stunned') { this.crowd = 1; this.stagger = 0; this.hitBy.clear(); this.begin('stunned'); }
     this.health = 1; this.age = Math.min(this.age, steps(1));
     return true;
