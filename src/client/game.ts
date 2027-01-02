@@ -111,6 +111,8 @@ export class Game {
   justGone: ((thing: Thing) => void) | null = null;
   /** The steps that an attack still pulls you. */
   private pulls: (readonly [number, number])[] = [];
+  /** They go through trees. */
+  private through = false;
   /** What the others last heard of it. */
   private told: { face: number | null; at: number } = { face: null, at: 0 };
   private clock: number | null = null; // server tick minus local time in steps
@@ -245,10 +247,10 @@ export class Game {
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
       this.before = { ...this.body };
-      const way = this.way = steer(), pull = way?.dash ? null : this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]);
+      const way = this.way = steer(), through = this.through && !way?.dash && this.pulls.length > 0, pull = way?.dash ? null : this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]);
       // A pull that belongs to the attack after it waits until the dash is over.
       if (way?.dash === 1) this.stopPull();
-      const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
+      const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull, ...(through && { through }) } : way;
       if (move) {
         this.land.stride(this.body, move, this.quick);
         this.pending.push({ seq: ++this.seq, move });
@@ -317,7 +319,9 @@ export class Game {
     if (this.me) this.me.shown = { ...this.me.shown, x: this.body.x, z: this.body.z, story: to.story };
   }
   /** An attack carries you along, by so much in each of the next steps. */
-  pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
+  pullAlong(dir: number, steps: readonly number[], through = false) { this.stopPull(); this.through = through; this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
+  /** Whether it still does. */
+  get pulled() { return this.pulls.length > 0; }
   /** Ends a pull early. */
   stopPull() { this.pulls = []; this.swept = null; }
   /** The weight of a swing takes you along. Asked once for each step, with the moment at which you will be seen at its end, and says how far along x and z, or null for not at all. */

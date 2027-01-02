@@ -4,7 +4,7 @@ import { THREAD, THREAD_ITEMS, threadLevel, type HigherThread } from '../../rule
 import { manages, secondsFor, TIERS, type Tier } from '../../rules/hardness';
 import { HOOK_IN } from '../../rules/features/halberd';
 import { SONG, SONGS } from '../../rules/songs';
-import { CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
+import { ARRIVES, CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
 import { COPIES, FIGURE, SWITCHES } from '../../rules/features/daggers';
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
@@ -177,7 +177,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: damage(special!.damage * SLAM.part * power), to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
-    case 'nightglass_shield': return [{ does: hit, to: 'way', within: GHOST.far * bigger }, { does: { k: 'mark' }, to: 'hit', lasts: MARK.lasts }, { when: 'again', does: { k: 'move', far: GHOST.far, after: true } }, { when: 'again', does: damage(moveIn(item, TO_GHOST).damage * power), to: 'way' }, { when: 'marked', does: damage(MARK.damage * power) }, { when: 'marked', does: { k: 'taunt' }, to: 'them', lasts: MARK.taunts * efficacy }, { does: { k: 'grudge', much: PASSES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
+    case 'nightglass_shield': return [{ does: hit, to: 'way', within: GHOST.far * bigger }, { does: { k: 'mark' }, to: 'hit', lasts: MARK.lasts }, { when: 'again', does: { k: 'move', far: GHOST.far, after: true } }, { when: 'again', does: damage(moveIn(item, TO_GHOST).damage * power), to: 'way' }, { when: 'again', does: damage(ARRIVES.damage * power), to: 'all', within: ARRIVES.wide * bigger }, { when: 'again', does: { k: 'grudge', much: ARRIVES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }, { when: 'marked', does: damage(MARK.damage * power) }, { when: 'marked', does: { k: 'taunt' }, to: 'them', lasts: MARK.taunts * efficacy }, { does: { k: 'grudge', much: PASSES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
     case 'willow_bow': return [{ does: { k: 'arrows', many: BOW.fan.length }, times: volleys().length }, { does: hit, to: 'first', within: WEAPONS[item].reach * bigger }, { does: { k: 'fewer', part: BOW.again } }];
     case 'emberwood_crossbow': return [{ does: { k: 'move', far: HOP.far, back: true } }, { does: { k: 'arrows', many: HOP.fan.length } }, { does: hit, to: 'first', within: reach }, { does: { k: 'fewer', part: HOP.again } }];
     case 'emberwood_greatbow': return [{ does: hit, to: 'way', within: reach }, { does: { k: 'lines_up', far: ROOTS.wide * bigger }, lasts: ROOTS.holds }, { does: { k: 'harder', by: GREAT.harder, most: GREAT.harder * GREAT.most } }];
