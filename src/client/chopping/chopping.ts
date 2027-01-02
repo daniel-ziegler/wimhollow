@@ -76,6 +76,8 @@ const REVEAL: Record<Rarity, { light: number; rises: number; stays: number; size
 const HEW = { raise: 240, fall: 170, bites: 60, lift: 300, lowers: 460, trusts: 1500 } as const;
 /** From one swing at a stump to the next. */
 const EVERY = HEW.fall + HEW.bites + HEW.lift;
+/** What a falling tree gives. clear: at least this far from where it falls, in radians. wide: over how much of a circle it spreads. waits, each: how long the first piece lies there before it flies into the bag, and how much longer each after it, in seconds. */
+const SPILLS = { clear: 1.1, wide: 1.1, waits: 0.6, each: 0.06 } as const;
 /** The color of each axe's slashes. */
 const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0, axe_rose: 0xff8fb8, axe_night: 0x9a8cff };
 const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, TEAL = 0x7fe8d2, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
@@ -278,7 +280,7 @@ export class Chopping implements Scene {
     if (got) this.felled = tree;
     if (!this.shows(tree) || tree.state !== 'stands') { this.drop(tree); return; }
     this.hold(tree); // before the forest hears that it is down
-    // What you get is in your bag already, but the tree has to come down first.
+    // What you get is in your bag already, but the last blow has to land first.
     if (got) for (const item of Object.keys(got[2]) as ItemId[]) arriving.set(item, performance.now() + 8000);
     if (this.cutters.get(news.by)?.blow?.tree !== tree) this.timber(tree);
   }
@@ -570,7 +572,7 @@ export class Chopping implements Scene {
     const { helped } = t.fell!, mine = helped.some(([who]) => who === this.game.you), face = this.anchor(t).add(new THREE.Vector3(0, t.high, 0));
     const dir = t.it.item.kind === 'grand' ? this.side(t) : t.face ?? FRONT - 0.4;
     Object.assign(t, { state: 'falls', since: this.now, dir, speed: 0.25, lean: this.bends(t), cuts: [] }); this.echo = null;
-    this.on(t); this.sounds.near(mine ? 1 : this.loudness(t));
+    this.on(t); this.spills(t); this.sounds.near(mine ? 1 : this.loudness(t));
     this.slashAt(face, 0, 1.7 * Math.max(1, t.r * 0.8), 0xffffff); this.spark(face, 0.9); this.sounds.slash(1); this.sounds.creaks();
     if (mine) { this.slow = { at: this.now, takes: 260 }; this.links?.panel.hit('Timber!', 'perfect', '', this.links.onScreen({ x: t.x, y: 2, z: t.z })); }
   }
@@ -620,14 +622,19 @@ export class Chopping implements Scene {
     this.bits.throw('dust', 18, x, z, 0, Math.PI, 3, DUST, 0.12, 1.4); this.bits.throw('leaf', 40, x, z, 0, Math.PI, 3.4, leaves, 0.6, 1.4);
     this.forest?.gust(x, z, 3, (dx, dz, away) => { const k = 11 * (1 - away / 3) ** 0.7 / Math.max(away, 0.3); return [dx * k, dz * k]; });
   }
-  /** On the ground, it comes apart into wood, which flies to you if you helped, and otherwise to whoever felled it. */
-  private split(t: Tree) {
-    const { dir, leaves } = t, along = Math.min(6, t.long * 0.55), { helped, by } = t.fell!, got = helped.find(([who]) => who === this.game.you), whose = got ?? helped.find(([who]) => who === by), to = got ? this.game.you : by, gives = Object.entries(whose?.[2] ?? {}) as [ItemId, number][], all = gives.flatMap(([item, count]) => Array<ItemId>(count).fill(item));
-    this.on(t);
+  /** As soon as it begins to fall, all that it gives pops out of the cut, on the side of whoever gets it and never under the trunk. It flies to you if you helped, and otherwise to whoever felled it. */
+  private spills(t: Tree) {
+    const { helped, by } = t.fell!, got = helped.find(([who]) => who === this.game.you), whose = got ?? helped.find(([who]) => who === by), to = got ? this.game.you : by, at = this.game.people.get(to)?.shown ?? this.game.position;
+    const all = (Object.entries(whose?.[2] ?? {}) as [ItemId, number][]).flatMap(([item, count]) => Array<ItemId>(count).fill(item)), off = wrap(Math.atan2(at.x - t.x, at.z - t.z) - t.dir), toward = t.dir + (off < 0 ? -1 : 1) * Math.max(SPILLS.clear, Math.abs(off));
     all.forEach((item, i) => {
-      const far = t.r + 0.4 + i * along / all.length, a = Math.random() * 6.283;
-      this.drops.push({ item, to, floor: t.y, size: item === 'branch' ? 0.75 : 1.05, at: new THREE.Vector3(t.x + Math.sin(dir) * far, t.y + 0.35, t.z + Math.cos(dir) * far), speed: new THREE.Vector3(Math.sin(a) * 0.6, 2.8 + Math.random(), Math.cos(a) * 0.6), age: 0, waits: 0.75 + i * 0.07, landed: false, turn: a });
+      const a = toward + (all.length > 1 ? i / (all.length - 1) - 0.5 : 0) * SPILLS.wide, far = t.r + 0.15, speed = 0.9 + Math.random() * 0.5;
+      this.drops.push({ item, to, floor: t.y, size: item === 'branch' ? 0.75 : 1.05, at: new THREE.Vector3(t.x + Math.sin(a) * far, t.y + Math.min(t.high, NOTCH.reach), t.z + Math.cos(a) * far), speed: new THREE.Vector3(Math.sin(a) * speed, 2.6 + Math.random(), Math.cos(a) * speed), age: 0, waits: SPILLS.waits + i * SPILLS.each, landed: false, turn: a });
     });
+  }
+  /** On the ground, it comes apart. What it gives is long in the bag. */
+  private split(t: Tree) {
+    const { dir, leaves } = t, along = Math.min(6, t.long * 0.55);
+    this.on(t);
     for (const far of [0.3, 0.7, 1].map(k => t.r + k * along)) this.bits.throw('leaf', 12, t.x + Math.sin(dir) * far, t.z + Math.cos(dir) * far, 0, Math.PI, 2.2, leaves, 0.5, 0.9);
     this.bits.throw('dust', 10, t.x + Math.sin(dir) * along * 0.6, t.z + Math.cos(dir) * along * 0.6, 0, Math.PI, 1.8, DUST, 0.15, 0.9); this.sounds.falls();
     this.drop(t);
