@@ -130,8 +130,10 @@ export class ThingsView {
   /** Those whose shape is still to be made, and how long ago the last one was. */
   private readonly waits = new Set<string>();
   private rested = 0;
+  /** Whether what `readies` left is being made, so that pictures leave that alone. */
+  private resting = false;
 
-  /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
+  /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world. What is near is made at once all the same, and the rest one by one once it is gone. */
   frame(land: Land, rattle: Rattle, landings: Landings, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
     // Whoever builds or furnishes anything but a roof sees into every house, also from outside.
@@ -161,7 +163,7 @@ export class ThingsView {
     for (const [key, list] of this.lists) {
       const shakes = list.ids.some(id => struck.has(id));
       if (shakes) this.shaking.add(key);
-      if (!this.looks.has(key) && !(this.beside(key, list, me, hurried) ?? this.makes(list, hurried ? null : me))) { this.waits.add(key); continue; }
+      if (!this.looks.has(key) && !(this.beside(key, list, me, hurried) ?? (hurried ? me !== null && this.isNear(list, me) : this.makes(list, me)))) { this.waits.add(key); continue; }
       const late = this.waits.delete(key);
       if (!late && !(fresh && this.changed.has(key)) && !shakes && !were.has(key)) continue;
       this.place(key, shakes ? { ...list, places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? landings.apply(rattle.apply(place.clone(), list.ids[i]!, 'stiff'), list.ids[i]!) : place)) } : list);
@@ -204,10 +206,11 @@ export class ThingsView {
     const cut = key.indexOf('/'), { later } = THING_SHAPES[key.slice(0, cut) as ThingKind];
     return later?.(key.slice(cut + 1), !!me && places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < CLOSE), hurried) ?? null;
   }
+  private isNear({ places }: Pick<Places, 'places'>, me: Spot) { return places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < FAR); }
   /** Whether to make a shape for these now. me: null for all of them. */
   private makes({ places }: Places, me: Spot | null): boolean {
-    if (!me || places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < FAR)) return true;
-    if (this.rested < APART) return false;
+    if (!me || this.isNear({ places }, me)) return true;
+    if (this.resting || this.rested < APART) return false;
     this.rested = 0;
     return true;
   }
@@ -283,14 +286,18 @@ export class ThingsView {
     this.lists = lists;
   }
 
-  /** Makes the shapes of these one by one, before the land has them: behind the first screen, so that nobody waits for them after Start. */
-  * readies(things: readonly Thing[]): Generator<void> {
+  /** Makes the shapes of these one by one, before the land has them: behind the first screen, so that nobody waits for them after Start. With a start, only of those near it, and it gives what makes the others. */
+  * readies(things: readonly Thing[], start: Spot | null = null): Generator<void, () => Generator<void>> {
     this.look(things); this.arrange(things);
     const { lists } = this;
     // The land's own things are arranged anew once they come.
     this.lists = new Map(); this.changed = new Set(); this.fades.set([]); this.stale = true;
     yield;
-    for (const [key, list] of lists) if (!this.looks.has(key) && (this.beside(key, list, null, true) ?? true)) { this.place(key); yield; }
+    const make = function* (this: ThingsView, near: boolean): Generator<void> {
+      for (const [key, list] of lists) if (!this.looks.has(key) && (!near || !start || this.isNear(list, start)) && (this.beside(key, list, null, true) ?? true)) { this.place(key); yield; }
+    };
+    yield* make.call(this, true);
+    return function* (this: ThingsView): Generator<void> { this.resting = true; try { yield* make.call(this, false); } finally { this.resting = false; } }.bind(this);
   }
 
   /** Makes the shape of one look before the first of them is there, such as of what the world itself sets down. */

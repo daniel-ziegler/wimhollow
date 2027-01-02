@@ -33,8 +33,8 @@ export class Waking {
   /** 1 while it is the night that Wim calls in, 0 once it is dawn. It changes while all is black, so nobody sees it. */
   dream = 1;
 
-  /** ready: Wim has called, and it is time to pick a look. */
-  constructor(private readonly game: Game, private readonly view: View, private readonly ready: () => void) {
+  /** ready: Wim has called, and it is time to pick a look. still: one line is gone and the next isn't there yet, so a short stop shows nowhere. */
+  constructor(private readonly game: Game, private readonly view: View, private readonly ready: () => void, private readonly still: () => void = () => {}) {
     const { box } = this;
     this.lines = this.whispers();
     box.id = 'waking';
@@ -64,6 +64,7 @@ export class Waking {
   private next() {
     // The newest words may have come only after this was made.
     if (this.line < 0 && this.part === 'calls') this.lines = this.whispers();
+    if (this.line >= 0) this.still();
     if (++this.line < this.lines.length) { this.say(this.lines[this.line]!); return; }
     this.call();
   }

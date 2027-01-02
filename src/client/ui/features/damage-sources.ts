@@ -296,7 +296,7 @@ export class SourceNumbers {
     if (!drawn || !face) return;
     const white = t < WHITE, frame = drawn.frames > 1 ? Math.floor(t / BURNS) % drawn.frames : 0, shows = white ? 'white' : `${frame}`;
     if (n.shows === shows) return;
-    n.shows = shows;
+    n.shows = shows; drawn.make(frame);
     const to = face.getContext('2d')!; to.globalCompositeOperation = 'source-over'; to.clearRect(0, 0, face.width, face.height);
     to.drawImage(drawn.sheet, frame * drawn.wide, 0, drawn.wide, drawn.high, 0, 0, drawn.wide, drawn.high);
     // Adding light leaves the line of ink dark enough to read it.
