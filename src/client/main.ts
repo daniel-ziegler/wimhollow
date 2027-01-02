@@ -41,7 +41,9 @@ import { onFoesOf } from './on-foes';
 import { askedOf } from './others';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
-import { Hud } from './ui/hud';
+import { Hud, staysFor } from './ui/hud';
+import { Later } from './ui/later';
+import { moments } from './ui/moments';
 import { menu } from './ui/menu';
 import { bossSong } from './boss-music';
 import { music, regionAt } from './music';
@@ -207,6 +209,9 @@ const view = await (async () => {
 })();
 await loading.step('Waking the creatures…', 0.65, 0.8);
 let hover: Hover | null = null;
+/** While the health of a boss stands at the top, its fight goes on, also for a moment in which it is after nobody. */
+const BOSS_BARS = '#toad-bar:not([hidden]), #boss-bar:not([hidden])';
+const later = new Later(text => hud.notice(text), text => hud.unsay(text), staysFor);
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
@@ -424,7 +429,7 @@ function take(sent: ServerMessage) {
     case 'grown': view.forest?.grown(message.ids); break;
     case 'cleared': view.forest?.cleared(message.chunks); break;
     case 'refused': hud.notice(REFUSALS[message.why]); break;
-    case 'say': hud.notice(message.text); break;
+    case 'say': if (!later.keep(message.text)) hud.notice(message.text); break;
     case 'thing': case 'thingGone': view.forest?.furnished(); break;
     // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
     case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
@@ -664,6 +669,7 @@ function picture() {
   view.objects.preview(preview());
   if (loaded) hover?.point(now);
   adventuring?.frame(now, elapsed, online);
+  if (loaded) later.frame(now, () => moments.inFight(game, now) || document.querySelector(BOSS_BARS) !== null, () => document.getElementById('notice')!.hidden !== false);
   if (loaded) hover?.frame(now, elapsed);
   lap('hover');
   if (view.forest) {
