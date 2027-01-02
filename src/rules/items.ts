@@ -1,4 +1,5 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
+import { POWERS, type Power } from './powers';
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
 import { isHigherThread, THREAD } from './golden-thread';
 import { isOlder } from './older-gear';
@@ -57,6 +58,8 @@ export interface ItemInfo {
   shield?: true;
   /** For a pendant: the kind of spirit energy it holds. */
   energy?: Energy;
+  /** For a pendant on trial: what Shift does with it (powers.ts). */
+  power?: Power;
   /** For boots: the dash they give. */
   dash?: Dashing;
   /** Everyone has their own, so nobody can put it down. */
@@ -100,7 +103,10 @@ export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => !isHigherThread(id) && !isOnTrial(id) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. Nobody can make or find them. */
 const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>();
-export const isOnTrial = (id: ItemId) => LAB_ONLY.has(id);
+/** The pendants with a power are on trial too, and there where POWERS is on. */
+export const isOnTrial = (id: ItemId) => LAB_ONLY.has(id) || (!POWERS.on && itemInfo(id).power !== undefined);
+/** What Shift does with this pendant where POWERS is on. The older ones have whichever the page for trying says. */
+export const powerIn = (id: ItemId | null | undefined): Power | null => (!POWERS.on || !id || !energyIn(id) ? null : itemInfo(id).power ?? POWERS.now);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
