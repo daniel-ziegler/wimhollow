@@ -15,6 +15,8 @@ export type Clothes = OutfitId | null;
 export type Posed = `as-${string}`;
 /** Whoever is drawn. */
 export type Model = Pick<Person, 'look' | 'outfit'>;
+/** How a small picture of somebody is taken. */
+export interface Shot { readonly tall: number; readonly middle: number; readonly turn: number; readonly down: number }
 const FROM = new THREE.Vector3(1, 0.72, 1).normalize(), AHEAD = Math.PI / 4, APART = 20;
 /** How many tiles of height a picture shows, and how far below its middle the feet are, as a share of that. */
 const TALL = 1.92, FEET = 0.31;
@@ -73,15 +75,23 @@ export class Studio {
     this.take(wears, onto, w, h, tall, FEET * tall / Math.sqrt(1 - FROM.y ** 2) - (TALL - least) * 0.1, FROM);
   }
   /** You from close up and more from the front, for a small picture. tall: how many tiles it shows. middle: how high its middle is. down: how much it looks down. */
-  portrait(model: Model, wears: Clothes, onto: HTMLCanvasElement, { tall, middle, turn, down }: { tall: number; middle: number; turn: number; down: number }) {
+  portrait(model: Model, wears: Clothes, onto: HTMLCanvasElement, { tall, middle, turn, down }: Shot, w = onto.clientWidth, h = onto.clientHeight) {
     // Long enough for the colors of a look to change over, which takes a third of a second: the last face here may have been somebody else's.
     this.pose(model, new Map([[wears, turn]]), 0.5);
-    this.take(wears, onto, onto.clientWidth, onto.clientHeight, tall, middle, new THREE.Vector3(1, down, 1).normalize());
+    this.take(wears, onto, w, h, tall, middle, new THREE.Vector3(1, down, 1).normalize());
   }
+  /** Gets its paints ready while nobody waits for a picture. The first face at the top right held the world up for over half a second. */
+  async warm(shot: Shot) {
+    const model: Model = { look: 0 };
+    this.pose(model, new Map([[null, shot.turn]]), 0.5);
+    await this.pen.compileAsync(this.scene, this.camera);
+    this.portrait(model, null, document.createElement('canvas'), shot, 32, 32);
+  }
+  private get pen() { return this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, ...STRONG }); }
   private take(wears: Clothes | Posed, onto: HTMLCanvasElement, w: number, h: number, tall: number, middle: number, from: THREE.Vector3) {
     const id = this.ids.get(wears), dpr = Math.min(2, devicePixelRatio), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (!id || !W || !H) return;
-    const { camera } = this, r = this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, ...STRONG });
+    const { camera } = this, r = this.pen;
     const size = r.getSize(new THREE.Vector2());
     if (size.x < W || size.y < H) r.setSize(Math.max(size.x, W), Math.max(size.y, H), false);
     const all = r.getSize(size);

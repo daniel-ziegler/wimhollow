@@ -61,6 +61,9 @@ export const TUFTS = 2;
 /** Whether someone on the longer trail still has to beat imps for their boots. The first imps come back for as long as anyone does (dens.ts), so that nobody can use them up for a friend. */
 export const needsImps = (adventure: Adventure, player: Player) => { return isOnOwn(adventure, player) && hasOwnReached(adventure, player, 'imps') && !hasMade(adventure, player, 'leather_boots') && ((adventure.bag(player).thistle_tuft ?? 0) < TUFTS || (ownStep(adventure, player) === 'imps' && !did(adventure, player, 'fought'))); };
 
+/** Whether a friend's tufts are enough and all that is left is to beat an imp themselves. */
+export const hasOnlyTufts = (adventure: Adventure, player: Player) => ownStep(adventure, player) === 'imps' && (adventure.bag(player).thistle_tuft ?? 0) >= TUFTS && !did(adventure, player, 'fought');
+
 /** Within so many tiles of the Seamantis people count as there. */
 const TOGETHER = 14;
 /** Whom someone who is ready for the Seamantis waits for. behind: others aren't as far yet. apart: all are, and not all are with her. `ready` of `all` are. who: the one who is furthest behind, and what they have to do next. */

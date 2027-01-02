@@ -9,6 +9,11 @@
 #loading .bar { position: relative; height: 1.35rem; padding: 0; border: 3px solid #1d1830; border-radius: 1rem; background: #184557; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); overflow: hidden; }
 #loading .bar i { position: absolute; inset: 0; border-radius: .7rem; background: linear-gradient(var(--button-top) 35%, var(--button) 35%); translate: -88% 0; will-change: translate; }
 #loading .bar.full { opacity: 0; visibility: hidden; transition: opacity .3s .25s, visibility 0s .55s; }
+/* On the way into a world. It comes only after a moment, so that a short wait shows no more than the words. */
+#loading .bar.walks { opacity: 1; visibility: visible; transition: opacity .3s .35s; }
+#loading .bar.walks i { opacity: 0; }
+#loading .bar.walks::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 30%; border-radius: .7rem; background: linear-gradient(var(--button-top) 35%, var(--button) 35%); animation: walks 1.5s ease-in-out infinite alternate; will-change: transform; }
+@keyframes walks { from { transform: translateX(-35%); } to { transform: translateX(268%); } }
 #loading .say { margin: .8rem 0 0; min-height: 1.5em; font: 800 1rem/1.5 Nunito, ui-rounded, system-ui, sans-serif; color: #fbf3dc; text-shadow: 0 1px 3px rgb(12 26 40 / .8); }
 /* While someone types their name, only the bar is left of it. */
 #door:not([hidden]) ~ #loading h2 { display: none; }
@@ -18,4 +23,4 @@
 #loading .fly { position: absolute; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: radial-gradient(#fffbe0 12%, var(--c) 24%, transparent 70%); animation: fly 7s ease-in-out infinite alternate, glint 2.6s ease-in-out infinite alternate; will-change: transform, opacity; }
 @keyframes fly { to { transform: translate(var(--x), var(--y)); } }
 @keyframes glint { from { opacity: .15; } to { opacity: .95; } }
-@media (prefers-reduced-motion: reduce) { #loading .fly { animation: none; opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { #loading .fly { animation: none; opacity: .6; } #loading .bar.walks::after { animation-name: glint; width: 100%; } }

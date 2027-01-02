@@ -49,6 +49,7 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 **The loading screen** covers everything until the world is ready: `client/ui/loading.ts` and `loading.css`, shown by `index.html` before any script runs, and led by `client/main.ts`. The order is loading screen, name (unless you play alone), "Choose your look" for whoever has none yet, world. Becca asked for this, so that nobody sees the world half ready or stuttering. The bar fills to the end first, and only then can people press Walk in, so it never waits for a click. Once full it disappears, so that it is clear that the next step is to press Walk in:
 - Whatever takes long to make and is first needed while people play goes into `ahead(...)` (`client/view/ahead.ts`). The loading screen waits for all of it. For the shape of an item that comes flying or falls out of something, `soonShown([...])` does that and `shapeOfItem` gives it (`client/view/items.ts`). A scene with `early: true` has its shaders prepared there too.
 - What moves on the screen changes only `transform`, `translate` and `opacity`, so that it goes on while the page is busy.
+- Once all is loaded, `say` with words that end in `…` brings the bar back with a light that runs along it, for as long as somebody waits for a world.
 - Its picture, `loading.webp`, was taken in the game at night, without people.
 
 ## Nothing is cut off at the edge of its shape
