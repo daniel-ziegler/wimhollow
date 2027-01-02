@@ -1615,6 +1615,16 @@ class CombatScene implements Scene {
         if (blade && across !== 0) this.gashes.show(h.x - Math.sin(h.dir) * 0.15, 0.62, h.z - Math.cos(h.dir) * 0.15, h.dir, across, (heavy ? 1.15 : 0.95) * hard, FACING, now);
         break;
       }
+      // Low, where the boots are, and driven away from them. The color is the element's, the shape that of a blow.
+      case 'kick': {
+        if (h.first && h.by === this.game.you) this.jolt(h.dir, ownShake(0.09, now), now, 0.09);
+        if (spares(h.by)) break;
+        const { wide, tall } = FIGURES[h.kind], imp = this.fight.imps.get(h.imp);
+        bits.throw('dust', h.among > 3 ? 2 : 4, h.x - Math.sin(h.dir) * wide * 0.5, h.z - Math.cos(h.dir) * wide * 0.5, h.dir, 0.6, 2.8, DUST);
+        this.marks.show({ id: h.imp, by: h.by, x: h.x, z: h.z, dir: h.dir, weapon: 'fists', move: 0, across: 0, hard: 1.2, element: h.element, wide, tall, among: h.among, quiet: h.by !== this.game.you, from: undefined, y: 0.38 }, FACING);
+        if (imp && moves(h.by)) this.foes.get(h.imp)?.squeezed(imp, h.dir, 0.3, now);
+        break;
+      }
       case 'beaten': if (h.by === this.game.you) this.kicks(h.dir, 0.15, now); bits.throw('petal', 26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...mixOf(h.weapon, elementsOf(this.game).edges.get(h.by), h.kind).body.colors, CREAM]); bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;
       case 'slam': {
         // The ground shakes for whoever is near.

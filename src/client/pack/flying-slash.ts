@@ -97,6 +97,8 @@ const SPROUTS = 7; // for each tile that it reaches
 const BROADER: { readonly [E in Element]?: number } = { life: 1.6 };
 /** How large it is at first, how high its front runs, how far its two ends lie over each other, so that nobody sees where it begins, all in tiles, and how many parts it has. */
 const ROUND = { from: 0.35, high: 0.3, lap: 1.5, parts: 132 };
+/** How long the ring takes to get so far, in milliseconds. Turned around from `radius` below, and never longer than feels like one with the landing. */
+export const ringComes = (to: number, far: number): number => Math.min(180, RINGS.runs * (1 - (1 - clamp((to - ROUND.from) / Math.max(0.1, far - ROUND.from))) ** (1 / 2.2)));
 
 const COLS = 48, STEPS = 18, DROPS = 110, back = new THREE.Vector3(), way = new THREE.Vector3(), side = new THREE.Vector3(), at = new THREE.Vector3(), GRAVITY = 15;
 const list = (size: number, points: number) => new THREE.BufferAttribute(new Float32Array(points * size), size).setUsage(THREE.DynamicDrawUsage);

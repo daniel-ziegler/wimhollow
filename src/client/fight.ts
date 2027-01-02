@@ -42,6 +42,8 @@ import { alongThrow, endOf } from '../rules/features/kinds/thrown';
 import { wideAt } from '../rules/features/cloud-staff';
 import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
 import { elementsOf } from './elements';
+import { ringComes } from './pack/flying-slash';
+import type { Element } from './pack/look';
 import { Behind } from './behind';
 import { blowOn, isThere, leadOf, showsAt } from './blow-sync';
 import { freshness, LONGEST, weightOf } from './hit-stop';
@@ -117,7 +119,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   t: number;
   speed: number;
   /** When you saw it hit, before or after the server said so, and which way. */
-  hitAt: number; hitDir: number; /** Who hit it last. */ hitBy?: number; /** When you hit it last. */ yoursAt?: number; /** The last blow that its body gives way to, and whether that one was `gentle`: only your own ones do (others.ts). */ feltAt?: number; feltGentle?: boolean;
+  hitAt: number; hitDir: number; /** The same for blows of a weapon alone, without the kick of boots. */ struckAt?: number; /** Who hit it last. */ hitBy?: number; /** When you hit it last. */ yoursAt?: number; /** The last blow that its body gives way to, and whether that one was `gentle`: only your own ones do (others.ts). */ feltAt?: number; feltGentle?: boolean;
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
   /** Only in what a figure is given to draw: how much it gives way to blows, from 0 to 1, and when it last got white. `hitAt` is then the last blow that moved it (view/features/reacts.ts). */ soft?: number; litAt?: number;
@@ -161,6 +163,8 @@ export type Happening =
   /** You wanted to shoot, but have no quiver on. */
   | { t: 'no-arrows'; who: number }
   | { t: 'dash'; who: number; /** One of a Flit. */ flit?: true }
+  /** The ring of boots with an element comes to an enemy. first: of all that this ring hits, which is the one that sounds. */
+  | { t: 'kick'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; element: Element; among: number; first: boolean }
   /** Someone begins a run in place of a dash, with a Simmering Pot on their boots. */
   | { t: 'run'; who: number }
   /** The Wooden Greatsword digs up whoever stands there, and they come down again, see view/features/greatsword.ts. many: how many it lifts, or fall together. */
@@ -487,7 +491,7 @@ export class Fight {
       // Each cut of a thrown sickle is one of its own.
       const cuts = m.far === true && m.extra !== true && this.weaponOf(num(m.by)) === 'harvest_sickle';
       imp.hitBy = num(m.by); if (m.by === you) imp.yoursAt = now;
-      if (m.by !== you || now - imp.hitAt > (arrow ? 60 : cuts ? -1 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
+      if (m.by !== you || now - (imp.struckAt ?? -1e9) > (arrow ? 60 : cuts ? -1 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
       this.flingAs(imp, m, now);
       if (!imp.hp && m.by === you && (m.far === true ? kinOf(this.weapon) === 'willow_bow' || this.isAway(you) : this.busy(you, now)) && !mine?.turns && !this.hunted(you, this.game.position.x, this.game.position.z) && !this.nearest(this.game.position.x, this.game.position.z, LAST.alone, true)) this.slowed = LAST.long;
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
@@ -495,9 +499,15 @@ export class Fight {
       for (const id of m.startled) { const imp = this.imps.get(num(id)); if (imp) imp.startledAt = now; }
     } else if ('leaves' in m) {
       const imp = this.imps.get(num(m.leaves)); if (imp) imp.leavesAt = now;
+    } else if (Array.isArray(m.kicked)) {
+      const by = num(m.by), x = num(m.x), z = num(m.z), reach = num(m.reach), element = m.element as Element;
+      const met = m.kicked.flatMap(id => { const imp = this.imps.get(num(id)); return imp ? [{ imp, far: Math.hypot(imp.x - x, imp.z - z) }] : []; }).sort((a, b) => a.far - b.far);
+      met.forEach(({ imp, far }, i) => { this.kicks_.push({ id: imp.id, by, x, z, element, at: now + ringComes(far - kindOf(imp).target, reach), among: met.length, first: !i }); });
     } else if ('stung' in m) {
-      const imp = this.imps.get(num(m.stung));
-      if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true, sourceIn(m));
+      const imp = this.imps.get(num(m.stung)), kick = this.kicks_.find(k => k.id === imp?.id && k.by === m.by && k.did === undefined);
+      // Its number comes with the blow.
+      if (kick) kick.did = num(m.did);
+      else if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true, sourceIn(m));
     } else if ('bit' in m) {
       const blow = blowOn(this.imps.values(), this.game.people.get(num(m.bit))?.shown);
       if (blow && !isThere(blow)) this.bites.push({ m, blow, most: now + 260 }); else if (this.bites.length) this.bites.push({ m, blow: null, most: 0 }); else this.bitten(m, now);
@@ -544,8 +554,8 @@ export class Fight {
   private mark(imp: SeenImp, dir: number, by: number, now: number, far = false, /** It is the last one of a swing that hit several. */ last = false, /** It drags it toward so far ahead of you. */ gathers = by === this.game.you && !far ? this.gathersTo() : 0) {
     // A kind that is hard on this side takes no harm. The blade swings on.
     const { damage, push } = this.blowOf(by);
-    if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = now; if (moves(by)) { imp.feltAt = now; imp.feltGentle = false; } imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false, sparks: !far }); return; }
-    imp.hitAt = now; imp.hitDir = dir; imp.hitBy = by; if (by === this.game.you) imp.yoursAt = now; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
+    if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = imp.struckAt = now; if (moves(by)) { imp.feltAt = now; imp.feltGentle = false; } imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false, sparks: !far }); return; }
+    imp.hitAt = imp.struckAt = now; imp.hitDir = dir; imp.hitBy = by; if (by === this.game.you) imp.yoursAt = now; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
     if (moves(by)) { imp.feltAt = now; imp.feltGentle = imp.gentle; }
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far, ...(last && { last }) });
     if (by === this.game.you && !far && imp.hp > 0) this.guess(imp);
@@ -557,6 +567,23 @@ export class Fight {
     const { tiles, ms, flies } = shorter(goes, left);
     imp.pushes = pushedBy(imp.pushes, by, tiles, now);
     this.fling(imp, endOf(this.game.land, imp, dir, tiles), ms, flies, now, null);
+  }
+  /** Whom the ring of somebody's boots is on its way to. did: what it takes, once the server said so. */
+  private kicks_: { id: number; by: number; x: number; z: number; element: Element; at: number; among: number; first: boolean; did?: number }[] = [];
+  /** It is a blow like any other, pushed away from the boots, when the ring gets there. Nothing stops the ring, so there is no hit stop. */
+  private kicked(now: number) {
+    if (!this.kicks_.length) return;
+    const due = this.kicks_.filter(k => now >= k.at); this.kicks_ = this.kicks_.filter(k => now < k.at);
+    for (const { id, by, x, z, element, among, first, did } of due) {
+      const imp = this.imps.get(id); if (!imp) continue;
+      const dir = Math.atan2(imp.x - x, imp.z - z);
+      if (did) this.harm(id, by, did, imp, true, true, 'swing');
+      // Whoever it beat has shown that already.
+      if (!this.standing(imp)) continue;
+      imp.hitAt = now; imp.hitDir = dir; imp.hitBy = by; imp.gentle = false; if (by === this.game.you) imp.yoursAt = now;
+      if (moves(by)) { imp.feltAt = now; imp.feltGentle = false; }
+      this.news_.push({ t: 'kick', by, imp: id, kind: imp.kind, x: imp.x, z: imp.z, dir, element, among, first });
+    }
   }
   /** How far ahead of you the blow that lands now brings everyone together, or 0. */
   private gathersTo(): number { const swing = this.swings.get(this.game.you); return swing ? (this.moveOf(swing).gathers ?? 0) * this.bigOf(this.game.you) : 0; }
@@ -619,7 +646,7 @@ export class Fight {
       if (mine) { mine.at += lost; mine.lent = (mine.lent ?? 0) + lost; }
       this.hangsOn(lost);
       this.stopped = now;
-      for (const imp of this.stop.imps) { imp.hitAt += held; if (imp.feltAt !== undefined) imp.feltAt += held; }
+      for (const imp of this.stop.imps) { imp.hitAt += held; if (imp.struckAt !== undefined) imp.struckAt += held; if (imp.feltAt !== undefined) imp.feltAt += held; }
       if ((this.stop.left -= elapsedMs) <= 0) this.stop = null;
     } else if (this.slowed > 0) {
       const lost = elapsedMs * (1 - this.tempo), mine = this.swings.get(this.game.you);
@@ -640,7 +667,7 @@ export class Fight {
       if (!swing.checked && who === you && this.passes(swing, now)) { /* one after the other */ } else if (!swing.checked && now - swing.at >= move.contact) {
         swing.checked = true;
         const answers = who === this.game.you ? this.answers : [], known = answers.flatMap(m => this.imps.get(num(m.hit)) ?? []);
-        const imps = (known.length ? known : this.reachable(swing)).filter(imp => now - imp.hitAt > 120);
+        const imps = (known.length ? known : this.reachable(swing)).filter(imp => now - (imp.struckAt ?? -1e9) > 120);
         for (const imp of imps) this.mark(imp, swing.dir, who, now);
         if (imps.length) this.holdFor(stopOf(swing.weapon, swing.move, imps.some(imp => imp.hp <= move.damage)) * (swing.finale ? FINALE.stop : 1) * this.fresh, imps);
         this.answers = [];
@@ -654,7 +681,7 @@ export class Fight {
     { const mine = this.swings.get(this.game.you); if (mine?.weapon === 'nightglass_halberd' && mine.move === WEAPONS.nightglass_halberd.moves.length) this.hooks(mine, now); }
     // Nothing holds up a shield in the air: not a hit, not a blow that you take, and not the slow moment after the last enemy.
     for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs, now);
-    this.sent(now); this.rams(now);
+    this.sent(now); this.rams(now); this.kicked(now);
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
@@ -683,7 +710,7 @@ export class Fight {
       const first = !met.size && !hit.length;
       met.add(imp.id); hit.push(imp);
       const last = !first && [...all].every(o => met.has(o.id));
-      if (now - imp.hitAt > 120) this.mark(imp, swing.dir, this.game.you, now, false, last);
+      if (now - (imp.struckAt ?? -1e9) > 120) this.mark(imp, swing.dir, this.game.you, now, false, last);
       if (first) swing.fresh = this.fresh;
       const whole = stopOf(swing.weapon, swing.move, imp.hp <= move.damage) * (swing.finale ? FINALE.stop : 1) * (swing.fresh ?? 1), used = swing.held ?? 0, holds = first ? whole : Math.min(whole * (last ? ONE_BY_ONE.last : ONE_BY_ONE.then), Math.max(0, ONE_BY_ONE.most * (last ? 1 : 0.5) - used));
       if (!first) swing.held = used + holds;
@@ -728,7 +755,7 @@ export class Fight {
     if (who !== this.game.you) return;
     for (const imp of this.imps.values()) {
       const dx = imp.x - at.x, dz = imp.z - at.z, way = Math.atan2(dx, dz);
-      if (this.standing(imp) && Math.hypot(dx, dz) < reach * this.bigOf(who) + kindOf(imp).target + 0.1 && passes(way - swing.dir, was, is) && now - imp.hitAt > 90) this.mark(imp, way, who, now);
+      if (this.standing(imp) && Math.hypot(dx, dz) < reach * this.bigOf(who) + kindOf(imp).target + 0.1 && passes(way - swing.dir, was, is) && now - (imp.struckAt ?? -1e9) > 90) this.mark(imp, way, who, now);
     }
   }
 
