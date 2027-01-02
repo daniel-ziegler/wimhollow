@@ -18,7 +18,8 @@ import { lightAt, snapsTo, WAVES_OF_LIGHT } from '../src/rules/features/healing'
 import { strike as ghost } from '../src/rules/features/echoes';
 import { wornBy } from '../src/rules/features/gear';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
-import { IMP_KIND_IDS } from '../src/rules/features/kinds';
+import { IMP_KIND_IDS, isLarge } from '../src/rules/features/kinds';
+import { rankOf } from '../src/rules/features/kinds/ranks';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
 import { isAway } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
@@ -841,6 +842,13 @@ describe('a bow and its quiver', () => {
     // The roots hold them there, and let go again.
     const at = loose.map(foe => [foe.x, foe.z]); n.run(300); expect(loose.map(foe => [foe.x, foe.z])).toEqual(at);
     n.run(2500); expect(loose.map(foe => [foe.x, foe.z])).not.toEqual(at);
+    // A large one is held where it stands, and the glow under it lasts as long as that does.
+    const o = meadow(), cleo = o.join('Cleo', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), large = o.imp(X + 2, Z + 5); large.rank = rankOf('champion'); expect(isLarge(large)).toBe(true);
+    for (const wear of ['emberwood_greatbow', 'yellow_pendant']) o.ask(cleo, 'gear', { wear });
+    o.run(300, () => { large.state = 'hurt'; }); o.ask(cleo, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 });
+    let held = 0, stood: number[] = []; for (let t = 0; t < 2500; t += STEP_MS) { o.run(STEP_MS); if (large.rooted && o.now() >= large.rooted.from && o.now() < large.rooted.until) { if (!held++) stood = [large.x, large.z]; expect([large.x, large.z]).toEqual(stood); } }
+    const grabs = o.news('greatbow').find(g => g.t === 'grabs') as { imps: [number, number, number][] };
+    expect(held).toBeGreaterThan(10); expect(large.hp).toBeLessThan(1000); expect(grabs.imps).toEqual([[large.id, 0, large.rooted!.until]]);
   });
 });
 

@@ -394,6 +394,8 @@ export class FightSounds {
           case 'twin': tone(t, 0.08, 185 * p, 54, 1.1); [0, 0.022].forEach(d => { tone(t + d, 0.12, 440 * p, 160 * p, 0.45, 'triangle'); hiss(t + d, 0.12, 4600 * p, 1000, 0.38, 0.003); }); hiss(t, 0.03, 6500, 2600, 0.9, 0.001); break;
           // One long bright arrow, with the ring of its metal.
           case 'ray': tone(t, 0.2, 150 * p, 32, 1.6); tone(t, 0.34, 230 * p, 66, 1, 'triangle'); hiss(t, 0.04, 6800, 2200, 1.2, 0.001); hiss(t, 0.36, 5200 * p, 600, 0.65, 0.004); [880, 1320, 1760].forEach((f, i) => tone(t + i * 0.02, 0.55, f, f * 0.997, 0.11, 'triangle')); break;
+          // The same with everything they have: a crack, all the weight of the bow, and a longer, deeper ring.
+          case 'finale': tone(t, 0.34, 130 * p, 26, 2); tone(t, 0.4, 250 * p, 52, 1.2, 'triangle'); tone(t, 0.03, 2100 * p, 420, 0.4, 'square'); hiss(t, 0.05, 7600, 1800, 1.5, 0.001); hiss(t + 0.01, 0.6, 4200 * p, 260, 0.9, 0.006); [660, 990, 1320, 1980].forEach((f, i) => tone(t + i * 0.018, 0.85, f, f * 0.997, 0.11, 'triangle')); break;
           case 'pierce': if (h.n < 5) { tone(t, 0.09, 420 * p * step(h.n), 170, 0.6, 'triangle'); hiss(t, 0.05, 5200, 1800, 0.6, 0.002); } break;
           // A short hard clack of wood. The huge one is all weight, and glass breaks where it bursts.
           case 'bolt': tone(t, 0.05, 240 * p, 80, 1); tone(t, 0.018, 1300 * p, 500, 0.3, 'square'); hiss(t, 0.025, 5200, 2000, 0.8, 0.001); hiss(t + 0.008, 0.09, 5200 * p, 1500, 0.35, 0.003); break;
@@ -401,8 +403,9 @@ export class FightSounds {
           case 'hops': tone(t, 0.12, 180 * p, 48, 1.2); [0, 0.022, 0.044].forEach(d => { tone(t + d, 0.05, 260 * p, 90, 0.55, 'triangle'); hiss(t + d, 0.11, 5000 * p, 1300, 0.4, 0.003); }); break;
           case 'winds': tone(t, 0.022, 900 * p, 420, 0.13, 'square'); tone(t, 0.04, 260 * p, 160, 0.26, 'triangle'); hiss(t, 0.018, 3600, 1500, 0.24, 0.001); break;
           case 'bursts': tone(t, 0.32, 150, 36, 1.1); hiss(t, 0.28, 4800, 420, 0.75, 0.003); [0, 0.03, 0.055, 0.09].forEach((d, i) => { hiss(t + d, 0.04, 7600 - i * 500, 3400, 0.4 - i * 0.07, 0.001); tone(t + d, 0.1, (2100 + i * 330) * p, (2000 + i * 330) * p, 0.05, 'triangle'); }); break;
-          // A breath drawn in along the line, and a thud with a soft ring as everyone stands on it.
-          case 'roots': hiss(t, 0.2, 420 * p, 1700 * p, 0.7, 0.01); tone(t, 0.16, 95 * p, 190 * p, 0.7, 'triangle'); hiss(t + 0.02, 0.28, 900 * p, 4200 * p, 0.45, 0.2); if (h.n) { tone(t + 0.3, 0.26, 130 * p, 36, 1.4); [660, 990].forEach((f, i) => tone(t + 0.3 + i * 0.02, 0.5, f, f * 0.997, 0.09, 'triangle')); hiss(t + 0.3, 0.1, 1300 * p, 260, 0.5, 0.003); } break;
+          // A breath drawn in along the line, faster and faster, and then a heavy thud with a soft ring as everyone stands on it.
+          case 'roots': tone(t, 0.4, 62 * p, 210 * p, 0.9, 'triangle'); hiss(t, 0.42, 380 * p, 2600 * p, 0.8, 0.34); hiss(t + 0.06, 0.36, 900 * p, 5200 * p, 0.55, 0.3); break;
+          case 'slams': tone(t, 0.34, 140 * p, 30, 1.9); tone(t, 0.1, 320 * p, 90, 0.8, 'triangle'); hiss(t, 0.14, 1900 * p, 240, 0.8, 0.002); [495, 660, 990].forEach((f, i) => tone(t + 0.02 + i * 0.03, 0.8, f, f * 0.997, 0.1, 'triangle')); break;
           case 'stick': tone(t, 0.07, 250 * p, 110, 0.28, 'triangle'); hiss(t, 0.04, 1500, 500, 0.16, 0.002); break;
         }
         break;
