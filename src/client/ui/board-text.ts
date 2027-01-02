@@ -251,7 +251,7 @@ export function sumOf(board: Board): Sum {
   const { slots, health, pricks, guards, clings } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
   if (health) whole.push(factOf('health', more('health', health, true)));
   if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: STATS.hits, changed: true, worse: true });
-  if (guards) whole.push(factOf('guards', { ...more('taken', -Math.min(SHELTER.most, guards)), to: 'group', within: SHELTER.reach }));
+  if (guards) whole.push(factOf('guards', more('taken', -Math.min(SHELTER.most, guards))));
   if (clings) whole.push({ sort: 'clings', value: `+${tenth(clings)}`, word: `${STATS.armor} per enemy close by`, changed: true, worse: false, was: '' });
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
 }

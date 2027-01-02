@@ -80,7 +80,7 @@ export interface PieceInfo {
   loner?: true;
   /** The Burdock: so much armor for each enemy close by, see features/tough.ts. */
   clings?: number;
-  /** The Bluebell: this person and friends close by take this part less damage. */
+  /** The Bluebell: whoever wears it takes this part less damage. */
   guards?: number;
   /** What it can't do without, and it stops working otherwise. light: nothing lies directly above any of its squares, however it is turned. wind: no patch lies in the line of its area. */
   needs?: 'light' | 'wind';

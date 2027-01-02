@@ -272,8 +272,8 @@ export function chainOf(name: WeaponName, quick = 1): number {
   const { moves }: Weapon = WEAPONS[name];
   return Math.max(COMBO.least, COMBO.part * moves.reduce((sum, move) => sum + move.time, 0) / moves.length / quick);
 }
-/** The Bluebell: how far a friend may be, in tiles, and what all Bluebells around someone come to at most. */
-export const SHELTER = { reach: 4, most: 0.3 } as const;
+/** The Bluebell: what all of someone's own come to at most. They do nothing for friends. */
+export const SHELTER = { most: 0.3 } as const;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
@@ -594,13 +594,11 @@ class Fight {
     return false;
   }
 
-  /** What is left of some damage beside people with Bluebells. */
+  /** What is left of some damage after someone's own Bluebells, and a friend's shield. */
   private sheltered(player: Player, damage: number): number {
     const { adventure } = this;
     if (!adventure.gear) return damage;
-    let guards = 0;
-    for (const p of adventure.players.values()) if (p === player || (!this.hero(p).downUntil && Math.hypot(p.x - player.x, p.z - player.z) <= SHELTER.reach)) guards += buildOf(adventure, p).guards;
-    const guarded = guardedBy(adventure, player);
+    const { guards } = buildOf(adventure, player), guarded = guardedBy(adventure, player);
     return guards || guarded ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - guarded)) : damage;
   }
 

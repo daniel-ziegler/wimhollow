@@ -478,6 +478,11 @@ function energyGoal(game: Game): Goal[] {
 const WAITING = { behind: 'Wait for your friends to catch up', apart: 'Meet your friends at the Seamantis' } as const;
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
+/** Whether the Seamantis still waits for you in her glade: until you have beaten her, and once more as the Midnight Seamantis after both bosses behind the storm doors. */
+export function mantisWaits(game: Game): boolean {
+  const beaten = TOLD.get(game)?.late?.beaten ?? [];
+  return !canSew(game) || (beaten.includes('knightshift') && beaten.includes('snufferer') && !beaten.includes('midnight'));
+}
 /** Whether you have beaten the Wartlock. */
 export const hasWonHere = (game: Game) => TOLD.get(game)?.won === true;
 export const hearGoals = (game: Game, told: GoalsNews) => { TOLD.set(game, told); };
