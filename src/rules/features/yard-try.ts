@@ -231,5 +231,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
 export function prepareYard(adventure: Adventure, player: Player) {
   layYard(adventure);
   adventure.remember(`farming:water:${adventure.key(player)}`, 5);
+  // Ondalo stands here too, and only talks to whoever has had a canoe.
+  adventure.remember(`canoe:rode:${adventure.key(player)}`, true);
   farming.joined!(adventure, player);
 }
