@@ -24,7 +24,7 @@ import { SUPPORTERS } from '../../rules/features/tending';
 import { TENDRIL } from '../../rules/features/tendrils';
 import { isTucked, LOB, TOAD, toadOf } from '../../rules/features/toad';
 import { rightCosts, rightWait } from '../../rules/clicks';
-import { songNow } from '../../rules/features/harp';
+import { feelsOf, songNow } from '../../rules/features/harp';
 import { RELEASES } from '../../rules/spirit';
 import { far } from '../../rules/numbers';
 import type { Player, World } from '../../rules/world';
@@ -371,9 +371,9 @@ export class Ally {
     if (piece?.item === 'harvest_sickle') { this.reap(scene, target, reach); return; }
     const harp = piece?.item === 'moonwood_lantern';
     if (harp) {
-      // Whoever is with them needs less harm when somebody is low, and otherwise the fight goes faster with quicker attacks. On the way they all run.
-      const { song, ready } = songNow(adventure, me), low = Math.min(own, friend ? share(friend) : 1), wants = low < 0.6 ? 2 : target ? 1 : 0, pendant = buildOf(adventure, me).slots.pendant?.item, press = (slot: 'offhand' | 'pendant') => { this.holdsAt = now + 1000; FEATURES.abilities.ask!(adventure, me, { press: slot, dir: me.facing }); };
-      if (song !== wants && now >= this.holdsAt && !(ready && low < 0.35)) { this.holdsAt = now + 1000; FEATURES.harp.ask!(adventure, me, { song: wants }); }
+      // When somebody is low, they need less harm as long as they don't hear that song yet, and stronger healing once they do. Otherwise the fight goes faster with quicker attacks. On the way they all run.
+      const { song, ready } = songNow(adventure, me), low = Math.min(own, friend ? share(friend) : 1), hurt = friend && share(friend) < own ? friend : me, wants = low < 0.6 ? (feelsOf(adventure, hurt, 2) ? 3 : 2) : target ? 1 : 0, pendant = buildOf(adventure, me).slots.pendant?.item, press = (slot: 'offhand' | 'pendant') => { this.holdsAt = now + 1000; FEATURES.abilities.ask!(adventure, me, { press: slot, dir: me.facing }); };
+      if (song !== wants && now >= this.holdsAt && !(ready && low < 0.35)) { this.holdsAt = now + 600; FEATURES.harp.ask!(adventure, me, { song: wants }); }
       else if (ready && low < 0.75 && now >= this.holdsAt) press('offhand');
       else if (!ready && target && low < 0.7 && now >= this.holdsAt && ((pendant === 'yellow_pendant' && canSpend(adventure, me, RELEASES.yellow.costs)) || (pendant === 'blue_pendant' && canSpend(adventure, me, RELEASES.blue.costs)))) press('pendant');
     }

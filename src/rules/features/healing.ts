@@ -123,9 +123,11 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
 }
 /** What a Simmering Pot at the main hand slows down. */
 const OF_WEAPONS: ReadonlySet<HealFrom> = new Set<HealFrom>(['staff', 'sickle', 'ethereal']);
+/** How much more somebody heals just now, themselves included, as a part, such as while they play the Healing Song. */
+export const MENDS_MORE: ((adventure: Adventure, healer: Player) => number)[] = [];
 function healNow(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
-  const given = tidy(much * (1 + fromHome(healer).heals)), got = giveHealth(adventure, to, given);
-  if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
+  const given = tidy(much * MENDS_MORE.reduce((all, more) => all * (1 + more(adventure, healer)), 1 + fromHome(healer).heals)), got = giveHealth(adventure, to, given);
+  if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: Math.max(given, tidy(got)), ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
   for (const heard of GIVEN) heard(adventure, healer, got);
   const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));

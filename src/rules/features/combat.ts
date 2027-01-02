@@ -968,7 +968,7 @@ class Fight {
   }
   /** Gives health back, and returns how much of it was missing. */
   heal(player: Player, amount: number): number {
-    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * (1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
+    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * MENDED.reduce((all, more) => all * (1 + more(this.adventure, player)), 1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
     if (given <= 0) return 0;
     hero.health += given;
     this.tell(player);
@@ -1121,6 +1121,8 @@ export const stun = (adventure: Adventure, who: Imp | Foe, ms: number, rests?: n
 /** Throws an enemy through the air to a place, and leaves it dizzy there, see Imps. */
 export const toss = (adventure: Adventure, who: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean => fightIn(adventure).imps.toss(who, to, ms, dizzy);
 /** Gives someone health back who isn't knocked out. Returns how much they were missing of it. It is quiet, and nobody minds: healing.ts has what belongs to a weapon that heals. */
+/** How much more every healing gives somebody just now, as a part, such as from a song that they hear. */
+export const MENDED: ((adventure: Adventure, player: Player) => number)[] = [];
 export const heal = (adventure: Adventure, player: Player, amount: number): number => fightIn(adventure).heal(player, amount);
 /** Everything that can be hit within so many tiles of a spot, the nearest first. */
 export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, within: number): (Imp | Foe)[] => fightIn(adventure).near(at, within);
