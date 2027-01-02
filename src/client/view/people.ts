@@ -884,12 +884,13 @@ export class PeopleView {
       // How much they go the way they look, and how much to the side. Both pass through 0 as they turn back, or the whole body would flip over in one picture.
       const ahead = way.x * Math.sin(turn) + way.z * Math.cos(turn), side = way.x * Math.cos(turn) - way.z * Math.sin(turn);
       figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
-      const faded = person.pose?.gone ?? 0, glow = faded > 0 ? 1 : person.pose?.glow ?? 0, bright = glow || person.flash;
+      figure.group.scale.setScalar(SIZE * (person.size ?? 1));
+      const veil = person.veil ?? 0, faded = person.pose?.gone ?? 0, glow = faded > 0 ? 1 : person.pose?.glow ?? 0, bright = glow || (veil && 1) || person.flash;
       figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(person.pose?.goneTo ?? (glow ? 0xbfe2ff : FLASH)).lerp(HURT, glow ? 0 : person.blush ?? 0);
       for (const over of figure.flashes) over.visible = bright > 0.01;
-      figure.flash.uniforms.uGone!.value = faded; (figure.flash.uniforms.uRim!.value as THREE.Color).set(person.pose?.goneTo === undefined ? 0xffffff : 0xa793f5); figure.flash.uniforms.uFoot!.value = figure.group.position.y;
+      figure.flash.uniforms.uGone!.value = faded; figure.flash.uniforms.uVeil!.value = veil; if (veil) (figure.flash.uniforms.uColor!.value as THREE.Color).set(0x8f84e8); (figure.flash.uniforms.uRim!.value as THREE.Color).set(person.pose?.goneTo === undefined ? 0xffffff : 0xa793f5); figure.flash.uniforms.uFoot!.value = figure.group.position.y;
       // While they dissolve, only that light shape of them shows. Layers, because what is visible changes for many other reasons.
-      if (faded > 0 || figure.faint) { figure.faint = faded > 0; const { flashes } = figure; figure.group.traverse(o => { if (o instanceof THREE.Mesh && !flashes.includes(o)) o.layers.set(faded > 0 ? 31 : 0); }); }
+      if (faded > 0 || veil > 0.5 || figure.faint) { const faded_ = faded > 0 || veil > 0.5; figure.faint = faded_; const { flashes } = figure; figure.group.traverse(o => { if (o instanceof THREE.Mesh && !flashes.includes(o)) o.layers.set(faded_ ? 31 : 0); }); }
       figure.lids.visible = person.pose?.asleep ?? false;
       this.hold(figure, person.holds, !!person.ethereal, person.holds === 'harvest_sickle' && person.sharp !== 'harvest_sickle' ? person.sharp ?? null : null, !!person.holds && isRose(person.id, person.holds));
       const carries = person.shows ?? (person.hand && person.hand !== person.holds ? person.hand : person.off);

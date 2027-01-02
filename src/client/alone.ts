@@ -70,6 +70,8 @@ import { lay, liftPockets, replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
 import { GEAR_LOOK } from './ui/gear-moments';
 import { useTricks } from '../rules/element-tricks';
+import { usePowers } from '../rules/features/powers';
+import { POWERS } from '../rules/powers';
 import { usePendants } from '../rules/features/tank-pendants';
 import { RADIANT_BOARD, TANK, useAreas, useBuilds, useCat, WHOLE_BOARDS, useEdge, useHearts, useIdeas, useRadiant, useTank } from '../rules/tank-trial';
 import { isPlacesOn } from '../rules/patch-places';
@@ -111,6 +113,8 @@ if (TEST !== null && query.has('moments')) GEAR_LOOK.on = true;
 /** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
 if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'tricks') useTricks(); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); if (query.get('tank') === 'areas' || query.get('tank') === 'builds') { useCat(); useAreas(); } if (query.get('tank') === 'builds') useBuilds(); }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
+/** One strong ability for each pendant, on trial (rules/powers.ts). */
+if (TEST !== null && query.has('powers')) usePowers();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
 const CAMPS = TRY.includes('show=camps'), FIRST_CAMP = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!;
@@ -192,7 +196,7 @@ export class Alone {
     if (HUNT && this.helpers && this.adventure) { const { adventure } = this; this.helpers.hunts = friend => readyFriend(adventure, this.you, friend); }
     if (CAMPS && this.helpers && this.adventure) { const { adventure } = this; this.helpers.camps = true; this.helpers.hunts = friend => { adventure.joined(friend); dressForCamps(adventure, friend, this.helpers!.count); }; }
     // On a phone the top of the screen is covered, so they come from below. Where a page's text and buttons hang down from the top they come from the right: below you, their health and the damage numbers would hide you and your swing.
-    COMES.from = hands.touch && innerWidth < innerHeight ? 0.785 : query.has('tank') ? 2.356 : -2.356;
+    COMES.from = hands.touch && innerWidth < innerHeight ? 0.785 : query.has('tank') || POWERS.on ? 2.356 : -2.356;
     this.situation = TEST !== null && this.adventure ? new Situation(this.adventure, this.you, query, isLone(name)) : null;
     this.situation?.prepare();
     if (LADDERS && this.adventure && this.helpers) { const { adventure } = this; prepareLadders(adventure, ladderOf(query.get('ladders'))); this.helpers.hunts = friend => dressFriend(adventure, friend); }
@@ -441,11 +445,11 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
         else if (TANK.builds && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') this.builders(m.ask.friends);
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
+        else if ((FEEL || POWERS.on) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if ((FEEL || TANK.on) && m.t === 'ask' && m.feature === 'testing' && isPlacesOn(m.ask.places)) { if (this.adventure) replace(this.adventure, you, m.ask.places); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isSpotsOn(m.ask.spots)) { if (this.adventure) respot(this.adventure, you, m.ask.spots); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
-        else if ((FEEL || TANK.on) && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
+        else if ((FEEL || TANK.on || POWERS.on) && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && setsOff(m.ask.setsOff)) { if (this.adventure) setOff(this.adventure, you, m.ask.setsOff); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'aggro' in m.ask) { if (this.adventure) stageAggro(this.adventure, you, isAggro(m.ask.aggro) ? m.ask.aggro : null); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }

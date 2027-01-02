@@ -27,9 +27,13 @@ const chatOf = (adventure: Adventure, player: Player): Chat | null => {
   return chat && adventure.now < chat.until && far(chat, player) < CHAT.strays ? chat : null;
 };
 
+/** Who can't be seen, and until when (powers.ts). No enemy goes for them. */
+export const HIDDEN = new WeakMap<Player, number>();
+export const isHidden = (adventure: Adventure, player: Player): boolean => (HIDDEN.get(player) ?? 0) > adventure.now;
 export const isChatting = (adventure: Adventure, player: Player): boolean => chatOf(adventure, player) !== null;
 /** Whether an enemy lets someone be because they chat or solve a puzzle. isAfter: it goes for them already. fought: when they last hit or swung at something. */
 export function isSpared(adventure: Adventure, player: Player, isAfter: boolean, fought: number): boolean {
+  if (isHidden(adventure, player)) return true;
   const chat = chatOf(adventure, player), { now } = adventure;
   // Nothing climbs stairs, so whoever is on an upper story of a home is out of reach, unless they fight from up there: a platform without walls would win every fight for free.
   if (player.story) return now - fought >= CHAT.calms;
