@@ -10,7 +10,7 @@ import { Bursts, type BurstOf } from './burst';
 import type { FlyingSlashes } from '../../pack/flying-slash';
 import type { Element } from '../../pack/look';
 import { lookBehind, PAINTS, type PaintName } from './paint';
-import { TINTS, wind, WIND_LOOKS, type Tint, type WindLook } from './looks';
+import { DARK, TINTS, wind, WIND_LOOKS, type Tint, type WindLook } from './looks';
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const V = () => new THREE.Vector3();
@@ -303,7 +303,7 @@ export class Wind {
     for (const up of rows.length ? rows[rows.length >> 1]!.out.dot(eye) > 0 ? [1, -1] : [-1, 1] : []) for (const { edge, ridge, inner, out, looks, gone, age, strong, body, joins } of rows) {
       const own = sideOf(tint, looks * up), deep = (much: number): Tint => (flies?.opens ? [lost.copy(own[0]).lerp(tint[1], much), own[1]] : own), thin = flies?.opens ? 0.45 * smooth(clamp(since / 160)) : 0; c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);
       // A front that opens stays whole, and only its back is a little torn, where the air falls behind.
-      const g = gone - flows, seed = flies?.shines ? -1 - t.seed : t.seed, old = opens ? smooth(clamp(since / 160)) * (1 - age) : 0; strip.point(edge.x, edge.y, edge.z, g, 0, age, strong, body, seed, own); strip.point(c.x, c.y, c.z, g, RIDGE, age, strong * (1 - 0.3 * thin), body, seed, deep(0.55 * thin / 0.45)); strip.point(inner.x, inner.y, inner.z, g, 1, age + 0.42 * old, strong * (1 - thin), body, seed, deep(thin / 0.45));
+      const g = gone - flows, seed = flies?.shines ? -1 - t.seed : !flies && DARK.has(tint) ? 2 + t.seed : t.seed, old = opens ? smooth(clamp(since / 160)) * (1 - age) : 0; strip.point(edge.x, edge.y, edge.z, g, 0, age, strong, body, seed, own); strip.point(c.x, c.y, c.z, g, RIDGE, age, strong * (1 - 0.3 * thin), body, seed, deep(0.55 * thin / 0.45)); strip.point(inner.x, inner.y, inner.z, g, 1, age + 0.42 * old, strong * (1 - thin), body, seed, deep(thin / 0.45));
       if (joins) strip.weave(3);
     }
     // Its heart: the brightest air, close behind the front, and a few thin streaks behind that, all along the way of the swing and inside its body. They lie on the side that looks at the camera.

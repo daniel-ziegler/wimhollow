@@ -1727,7 +1727,7 @@ class CombatScene implements Scene {
         if (h.by === this.game.you) this.kicks(h.dir, Math.min(0.26, 0.14 + 0.04 * h.many), now);
         break;
       }
-      case 'feather': bits.throw('petal', 5, h.x, h.z, h.dir, 0.7, 5, GLINTS, 0.5); if (h.by === this.game.you) this.kicks(h.dir, 0.12, now); break;
+      case 'feather': under.mow?.(h.x, h.z, 4, h.dir, 0.6, 3.6, 0.25); if (h.by === this.game.you) this.kicks(h.dir, 0.12, now); break;
       case 'toll': bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 5, SOIL); this.stir.ring(h.x, h.z, 4.2, 1.5, now); if (h.by === this.game.you) this.kicks(h.dir, 0.2, now); break;
       case 'drum': {
         // Whoever it meets is pressed flat for a moment, and the picture stops with them.

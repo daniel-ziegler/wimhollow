@@ -65,7 +65,7 @@ import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
 import { changesWell, isSeed, SEED_POCKETS, takesBoth, takesSpace } from '../../../rules/items';
 import { NO_SLOT } from '../../../rules/features/gear';
-import { type Energy } from '../../../rules/spirit';
+import { RELEASES, type Energy } from '../../../rules/spirit';
 import { TANK } from '../../../rules/tank-trial';
 import { fightOf } from '../../fight';
 import { inCave } from '../../old-puzzles';
@@ -953,6 +953,9 @@ export const bag: StartScreen = app => {
   phone.addEventListener('change', () => { if (up) raise(); });
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items' || page === 'professions')) draw(); };
   cookbook.show = (at?: DishId) => { if (!open) show(true); page = 'cooking'; shown = null; dish = at ?? 'how'; draw(); };
+  /** With fingers, the signs beside the round buttons lie where enemies stand. So in a fight each is only a small name on its button (bag.css). */
+  let briefly = false;
+  const brief = (now: boolean) => { if (now === briefly) return; briefly = now; for (const id of ['pendant', 'dash']) document.getElementById(id)?.toggleAttribute('data-brief', now); };
   function draw() {
     if (carry.moving) return;
     drawAll();
@@ -969,6 +972,7 @@ export const bag: StartScreen = app => {
     dashCalls = dashCalling(); energyCalls = energyCalling();
     const round = document.getElementById('pendant');
     if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls]() : '';
+    if (round) round.dataset.name = energyCalls ? RELEASES[energyCalls].name : '';
     put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? undefined : slot => (swapsFor(slot).length ? 'Press to choose another' : 'Press to open the bag'), game.gear, game.gear, slot => backIn(game, slot), { ...(dashCalls && { boots: DASH_CALL }), ...(energyCalls && { pendant: ENERGY_CALLS[energyCalls] }) }));
     swaps.changed();
     satchel.hidden = small();
@@ -1678,7 +1682,7 @@ export const bag: StartScreen = app => {
       makeWay(now);
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > LEAVE_REACH || !game.land.reaches(game.position, at))) show(false);
-      if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
+      if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; brief(inFight()); if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking, .in-new-outfit, .at-roles') || document.getElementById('loading') !== null;
       const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
       hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);
