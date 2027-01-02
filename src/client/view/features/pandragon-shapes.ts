@@ -1,4 +1,4 @@
-// What the Pandragon is made of: the head of a red panda cub, a long body that bends, small wings that turn from fur to a dragon's skin, and what it makes of the fruit and the ground around it.
+// What the Pandragon is made of: the head of a red panda cub, a long body that bends, small wings that turn from fur to a dragon's skin, and what it makes of the ground around it.
 import * as THREE from 'three';
 import { bare, fine, join, part, put } from '../shapes';
 import { even, eye, MARK, onEgg, softBrow, type Egg } from '../face';
@@ -219,16 +219,6 @@ export function snackPanda(full = true): Shape[] {
 }
 /** A steamed bun on a leaf. */
 export const bun = (): Shape[] => [sheet([-0.32, -0.05, 0], [1, 0.05, 0], [0, 1, 0], 0.66, 0.2, LEAF, { bend: -0.1, tip: 1 }), blob([0, 0.08, 0], [0.23, 0.16, 0.23], CREAM), blob([0, 0.24, 0], [0.05, 0.04, 0.05], ROSE)];
-/** The ripe fruit that falls when it drums: a peach, a persimmon and a plum. juice: what they leave on the ground. */
-export const FRUITS = [{ skin: 0xffa98a, blush: 0xf0705f, flesh: 0xffd98c, juice: 0xffb35e }, { skin: 0xff9a3c, blush: 0xf0742a, flesh: 0xffc25a, juice: 0xff9f3a }, { skin: 0xa95fc4, blush: 0x7e3fa0, flesh: 0xffd36e, juice: 0xd05a9a }] as const;
-/** One of them, a little over two tiles high, around its middle. */
-export function fruit(n: number): Shape[] {
-  const { skin, blush } = FRUITS[n]!, flat = n === 1 ? 0.8 : 0.98, body = shade(even(blob([0, 0, 0], [1.05, flat, 1.05], skin), 0.5), [0, -0.9, 0], [0.5, 1, 0.3], 1.9, [[0, blush], [0.55, skin], [1, skin]]);
-  const top = flat * 0.94, leaves = n === 1 ? [0, 1, 2, 3].map(i => { const a = i / 4 * TAU + 0.4; return sheet([0, top, 0], [Math.sin(a), 0.12, Math.cos(a)], [0, 1, 0], 0.72, 0.27, i % 2 ? LEAF : LEAF_PALE, { bend: 0.2, cup: 0.1, tip: 1 }); }) : [sheet([0, top + 0.1, 0], [1, 0.35, 0.3], [0, 1, 0], 1, 0.3, LEAF, { bend: 0.3, tip: 1 }), sheet([0, top + 0.1, 0], [-0.7, 0.5, 0.4], [0, 1, 0], 0.7, 0.23, LEAF_PALE, { bend: 0.3, tip: 1 })];
-  return [body, line(tube([[0, top - 0.1, 0], [0.03, top + 0.18, 0], [0.12, top + 0.4, 0.03]], t => 0.085 - 0.03 * t, 0x7a4a2e, 6, 6)), ...leaves];
-}
-/** A piece of it that flies off. */
-export const slice = (n: number): Shape[] => { const { skin, flesh } = FRUITS[n]!; return [blob([0, 0, 0], [0.3, 0.2, 0.2], skin), even(blob([0, 0.07, 0.03], [0.26, 0.17, 0.18], flesh), 0.6)]; };
 /** A torn piece of turf: a slab of grass with soil and a root or two hanging from it. No two kinds have the same outline. Its upper side is at 0. n: which of SODS. */
 export const SODS = 3;
 export function sod(n: number): Shape[] {
