@@ -69,13 +69,15 @@ void main() {
   float all = reach * mix(1., uSpills, big), last = all * mix(uEnds, 1., big * .5), net = 0., lit = 0.;
   // The flash right around the enemy: whole cells of that net fill with light at once, the nearest ones brightest, and go out one after the other.
   float k = t / mix(uCore.z, uCore.w, big), size = uCore.y * mix(1., 1.35, big) * mix(.8, 1., full), core = 0., hot = 0.; bool flashes = k < 1. && uCore.x > 0. && d < size + uCell * 1.5;
-  if (d < last && (vNet.x > 0. || flashes)) {
+  // Nothing of the net is lit before the ring has come by.
+  float came = t - (1. - sqrt(max(0., 1. - min(1., d / all)))) * .7;
+  if (d < last && ((vNet.x > 0. && came > 0.) || flashes)) {
     vec2 p = vLand / uCell + vNet.z; p += (vec2(cloud(p * 1.3), cloud(p * 1.3 + 57.)) - .5) * uMess * .9;
-    vec2 i = floor(p), f = fract(p), to = vec2(0.), id = i; float near = 9., edge = 9.;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(float(x), float(y)), v = c + seat(i + c) - f; float l = dot(v, v); if (l < near) { near = l; to = v; id = i + c; } }
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(float(x), float(y)), v = c + seat(i + c) - f, e = v - to; if (dot(e, e) > .0001) edge = min(edge, dot(.5 * (to + v), normalize(e))); }
-    float own = hash(id + 9.), rough = cloud(p * 2.1 + 13.), thick = mix(.09, .03 + .2 * rough, uMess), web = (1. - smoothstep(thick * .4, thick, edge)) * mix(1., smoothstep(.2, .55, cloud(p * .9 + 91.)), uMess);
-    float since = t - (1. - sqrt(max(0., 1. - min(1., d / all)))) * .7 - own * .08 * uMess; lit = since < 0. ? 0. : exp(-since * mix(4.5, 4., big)) * smoothstep(0., .04, since);
+    vec2 i = floor(p), f = fract(p), to = vec2(0.), id = i; float near = 9., edge = 9.; vec2 seats[9];
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(float(x), float(y)), v = c + seat(i + c) - f; seats[y*3 + x + 4] = v; float l = dot(v, v); if (l < near) { near = l; to = v; id = i + c; } }
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 v = seats[y*3 + x + 4], e = v - to; if (dot(e, e) > .0001) edge = min(edge, dot(.5 * (to + v), normalize(e))); }
+    float own = hash(id + 9.), rough = cloud(p * 2.1 + 13.), thick = mix(.09, .03 + .2 * rough, uMess), web = edge < thick ? (1. - smoothstep(thick * .4, thick, edge)) * mix(1., smoothstep(.2, .55, cloud(p * .9 + 91.)), uMess) : 0.;
+    float since = came - own * .08 * uMess; lit = since < 0. ? 0. : exp(-since * mix(4.5, 4., big)) * smoothstep(0., .04, since);
     float cell = smoothstep(.72, 1., own) * smoothstep(0., .25, edge) * .35;
     if (flashes) {
       float far = length(vAt + to * uCell) / size, goes_ = .5 + .5 * own - .25 * far, on = step(far, 1.) * smoothstep(0., .08, k - far * .12) * (1. - smoothstep(goes_ - .12, goes_ + .12, k));
