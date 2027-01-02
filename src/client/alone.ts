@@ -12,7 +12,7 @@ import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-tr
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { askChests, tryChests } from '../rules/features/chest-try';
 import { layProps } from '../rules/features/props-try';
-import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel, type SewnId } from '../rules/features/feel-try';
+import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, SEWN_IDS, sewnBoard, sewnFeel, sewnNow, wearFeel, type SewnId } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { dressFriend, ladderOf, prepareLadders } from '../rules/features/ladders';
@@ -65,9 +65,10 @@ import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { replace, respot } from '../rules/features/patchwork';
+import { boardWith } from '../rules/features/build';
+import { lay, replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
-import { TANK, useRadiant, useTank } from '../rules/tank-trial';
+import { RADIANT_BOARD, TANK, useRadiant, useTank } from '../rules/tank-trial';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
@@ -359,10 +360,12 @@ export class Alone {
     for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
     adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
   }
-  /** For films of a mixed group (scripts/crowds.mjs): "others=nightglass_halberd.shadow,ramhorn_bow.wind" says what each of the computer's friends holds, and its element. They have no patches for health, so they fall sooner. */
+  /** For films of a mixed group (scripts/crowds.mjs): "others=nightglass_halberd.shadow,ramhorn_bow.wind" says what each of the computer's friends holds, and its element. They have no patches for health, so they fall sooner. The name of a whole patchwork does it too, such as "clones_sword", and "chained" is the tank of the page with Radiance. "&mine=" is the same for you. */
   private dressOthers() {
-    const all = query.get('others')?.split(',') ?? [], { adventure } = this;
-    if (adventure) this.helpers?.members.forEach(({ player }, i) => { const [weapon, element] = all[i]?.split('.') ?? [], feel = weapon ? feelOf({ weapon, offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: element ? [`${element}.weapon`] : [] }) : null; if (feel) wearFeel(adventure, player, feel); });
+    const all = query.get('others')?.split(',') ?? [], mine = query.get('mine'), { adventure } = this;
+    const board = (player: Player, name: string | undefined | null) => { if (name === 'chained') { this.dress(player, 'verbs_both'); adventure!.give(player, { greater_radiance: 1 }); lay(adventure!, player, boardWith(RADIANT_BOARD)); } else if (SEWN_IDS.includes(name as SewnId)) this.dress(player, name as SewnId); else return false; return true; };
+    if (adventure && mine) board(this.you, mine);
+    if (adventure) this.helpers?.members.forEach(({ player }, i) => { if (board(player, all[i])) return; const [weapon, element] = all[i]?.split('.') ?? [], feel = weapon ? feelOf({ weapon, offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: element ? [`${element}.weapon`] : [] }) : null; if (feel) wearFeel(adventure, player, feel); });
   }
   private bring(count: number) {
     if (!this.adventure || !this.helpers) return;

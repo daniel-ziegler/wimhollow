@@ -36,6 +36,10 @@ for (const [name, fight] of [['first1', 'seamantis'], ['first2', 'wartlock'], ['
 const STRONG = 'nightglass_shield,moonwood_lantern,emberwood_greatbow,cloud_staff,nightglass_halberd';
 for (const [name, boss] of [['late1', 'snufferer'], ['late2', 'knightshift']]) FIGHTS[name] = `test=feel&own&time=day&feel=${BEST.sword}&fight=${boss}&party=damage.6.good.best&others=${STRONG}`;
 FIGHTS.late3 = `test=mantis-last&own&time=night&party=damage.6.good.best&others=${STRONG}`;
+/** The newer effects of the elements all at once, which only the lab has: Fire and Wind, Radiance, Shadow and Wind, Lightning and Fire, and the tank whose plates set off a chain. Against a camp, and against one large enemy.
+ *  Each of them again as a friend sees it: "verbs-tank" is the same group from the tank's screen, and so on. */
+const NEWER = { '': ['damage', 'verbs_sword', 'chained,bloom_staff.radiance,clones_sword,bolts_sword,verbs_fire'], '-tank': ['tank', 'chained', 'bloom_staff.radiance,verbs_sword,clones_sword,bolts_sword,verbs_fire'], '-shadow': ['damage', 'clones_sword', 'chained,bloom_staff.radiance,verbs_sword,bolts_sword,verbs_fire'], '-light': ['healer', 'only_radiance', 'chained,verbs_sword,clones_sword,bolts_sword,verbs_fire'] };
+for (const [as, [role, mine, others]] of Object.entries(NEWER)) for (const [name, fight] of [['verbs', 'imp.elite*4,cub.elite*3,whirl.elite*2,hive.elite*2,totter.elite'], ['large', 'moletain.champion'], ['strong', 'cub.champion']]) FIGHTS[`${name}${as}`] = `test=feel&own&time=day&tank=radiant&bodies=on&feel=moonsliver,-,yellow_pendant,leather_boots,board.verbs_sword&fight=${fight}&party=${role}.6.good.first&mine=${mine}&others=${others}`;
 /** Those that only stand in the world itself, which takes longer to open. */
 for (const at of ['barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[at] = `stage=camp-${at}&party=damage.4.good.best&time=day`;
 /** A home in a homeland, with six people. Another one with `--at 484,245`. */

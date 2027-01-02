@@ -16,6 +16,7 @@ import { elementsOf } from '../../elements';
 import { fightOf, type SeenImp } from '../../fight';
 import { tuned } from '../../tune';
 import { isMarked, leading, onFoes } from '../../on-foes';
+import { BODIES } from '../../view/features/element-bodies';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import { stackSymbol } from '../stack-symbols';
@@ -86,8 +87,10 @@ export class StackMarks {
   }
   /** One for each enemy at most, and only where you fight yourself. */
   private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly gusts?: readonly number[] }>, now: number) {
-    if (!onFoes.few || VERBS.on) return has.filter(h => h.many > 0 && h.until > now);
-    if (!isMarked(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now)) return [];
+    const yoursAt = id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss;
+    // On trial all of yours show. With friends around, theirs filled the air over every enemy, so there it takes a blow of yours too, and one that was there stays as long as what it has on its body.
+    if (!onFoes.few || VERBS.on) return has.filter(h => h.many > 0 && h.until > now && (!onFoes.few || this.app.game.people.size < 2 || (now - (yoursAt ?? -1e9) < BODIES.stays && this.elements.yours.includes(h.element))));
+    if (!isMarked(yoursAt, now)) return [];
     const [was] = this.rows.get(id)?.marks.keys() ?? [], one = leading(has, this.elements.yours, now, was); return one ? [one] : [];
   }
   /** Where the health bar of this enemy is, whether it shows or not, and how much room is taken above it. */
