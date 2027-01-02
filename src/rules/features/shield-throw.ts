@@ -76,7 +76,7 @@ function flies(adventure: Adventure, player: Player, flight: Flight): boolean {
 const drops = (adventure: Adventure, player: Player) => { if (flightsIn(adventure).delete(player)) setAway(adventure, player, false); };
 const comes = (adventure: Adventure, player: Player, flight: Flight) => { drops(adventure, player); caught(adventure, player, flight.dir, flight.blow.damage, lastOf(flight.item)); };
 /** The browser of whoever threw it is this far ahead, in tiles: about 150 ms of its way home. */
-const EARLY = 5.5;
+const EARLY = 6.2;
 CATCHES.now = (adventure, player) => {
   const flight = flightsIn(adventure).get(player);
   if (flight && !(flight.back && far(flight.at, player) < EARLY)) return false;
