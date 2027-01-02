@@ -9,8 +9,14 @@ export const MARKS = 10;
 interface Hardness { /** From 1 to MARKS. */ readonly marks: number; /** The strongest enemy that a full group meets. */ readonly rank: number }
 const of = (marks: number, tier: TierId, level = 1): Hardness => ({ marks, rank: rankOf(tier, level) });
 export const HARDNESS: { readonly [I in GameIsle]: Hardness } = {
-  supper: of(1, 'elite'), pier: of(1, 'elite'), ring: of(1, 'elite'), quiet: of(2, 'elite'), watch: of(3, 'master'),
-  well: of(4, 'master'), lair: of(4, 'master'), den: of(4, 'master'), drill: of(4, 'master'), harbour: of(4, 'master'), terraces: of(4, 'master'), tower: of(4, 'elite'), band: of(4, 'elite'), flock: of(4, 'master'), pass: of(4, 'elite'),
-  lamps: of(4, 'champion'), beds: of(4, 'elite'), shields: of(4, 'master'), puffball: of(4, 'champion'), quarry: of(7, 'master'), frozen: of(7, 'champion', 5),
-  court: of(9, 'master'), larder: of(9, 'elite'), brothers: of(9, 'champion'), town: of(9, 'champion'), barracks: of(9, 'champion'),
+  supper: of(1, 'elite'), pier: of(1, 'elite'),
+  ring: of(2, 'elite'), quiet: of(2, 'elite'), watch: of(2, 'master'),
+  lair: of(3, 'master'),
+  den: of(4, 'master'), harbour: of(4, 'master'), terraces: of(4, 'master'), flock: of(4, 'master'), pass: of(4, 'elite'),
+  tower: of(5, 'elite'), lamps: of(5, 'champion'), drill: of(5, 'master'), quarry: of(5, 'master'),
+  beds: of(6, 'elite'), shields: of(6, 'master'),
+  well: of(7, 'master'),
+  band: of(8, 'elite'), puffball: of(8, 'champion'), town: of(8, 'champion'), barracks: of(8, 'champion'),
+  court: of(9, 'master'), larder: of(9, 'elite'), brothers: of(9, 'champion'),
+  frozen: of(10, 'champion', 5),
 };
