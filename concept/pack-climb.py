@@ -65,6 +65,8 @@ def sunk(ground):
     print('sunk plants left out', gone)
 if LOOKS: sunk(f'{to}/climb-ground.webp')
 json.dump(lists, open(f'{view}/climb.json', 'w'), separators=(',', ':'))
+# Where the trees stand, for the rules: some things get through a tree and not through a cliff, and the room below knows no difference.
+json.dump(sorted([list(s) for s in {(round(t[0], 1), round(t[1], 1)) for a in lists.values() if 'trees' in a for t in a['trees']['plants']}]), open(f'{view}/../../../rules/climb-trees.json', 'w'), separators=(',', ':'))
 if LOOKS: import subprocess; subprocess.run([sys.executable, f'{here}/small-climb.py', *only], check=True); sys.exit()
 
 # The ground: how high, sun and snow of everything on one map, and how much room there is around each spot. From the lowest area to the highest: what lies higher covers the rest, and its cliffs keep people off in front of them.

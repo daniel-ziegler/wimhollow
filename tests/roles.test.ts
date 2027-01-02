@@ -23,7 +23,8 @@ import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rule
 import { isAway } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf, lay } from '../src/rules/features/patchwork';
-import { isMarked } from '../src/rules/features/nightglass-shield';
+import { GHOST, isMarked } from '../src/rules/features/nightglass-shield';
+import { sentBy } from '../src/rules/features/sent';
 import { setRose } from '../src/rules/features/rose';
 import { foughtWith, isPatchTime, isStepOpen, openStep } from '../src/rules/features/patch-steps';
 import { PATCH_STEPS } from '../src/rules/patch-order';
@@ -929,5 +930,18 @@ describe('the ghost of the Nightglass Shield', () => {
     expect(near.hp).toBeLessThan(a); expect(far.hp).toBe(b);
     const once = near.hp, never = late.hp; ada.z = Z + 5; m.run(50); late.x = X; ada.z = Z + 8; m.run(600);
     expect(far.hp).toBeLessThan(b); expect(near.hp).toBe(once); expect(late.hp).toBe(never);
+  });
+  it('goes through trees with its owner, who never ends up in one, and neither gets through a wall', () => {
+    const tree = (z: number) => ({ id: 900 + z, kind: 'pine' as const, x: X, z, radius: 0.5, size: 1 }), map = { ...OPEN, scenery: [...OPEN.scenery, tree(Z + 3), tree(Z + 6)] };
+    for (const walled of [false, true]) {
+      const { m, ada, press } = thrown(map); if (walled) m.adventure.add('wall', X, Z + 4, { turn: 0 });
+      press(X, Z + 6); m.run(700); const sent = sentBy(m.adventure, ada)!;
+      if (walled) { expect(sent.far).toBeLessThan(4); continue; }
+      const { land } = m.adventure, to = Z + sent.far; expect(Math.abs(to - Z - 6)).toBeLessThan(1.3); expect(land.canWalk(X, to)).toBe(true);
+      press(X, to, true); lungeSteps(sent.far, GHOST.dash).forEach((part, i) => { m.world.receive(ada, i + 1, [{ dx: 0, dz: 0, pull: [0, part], through: true }]); m.run(STEP_MS); });
+      expect(ada.z).toBeCloseTo(to, 1);
+      // Nobody gets through one by only saying so.
+      ada.x = X; ada.z = Z + 1; m.run(3000); m.world.receive(ada, 50, [{ dx: 0, dz: 0, pull: [0, 3], through: true }]); m.run(STEP_MS); expect(Math.hypot(ada.x - X, ada.z - Z - 4)).toBeGreaterThan(0.5);
+    }
   });
 });

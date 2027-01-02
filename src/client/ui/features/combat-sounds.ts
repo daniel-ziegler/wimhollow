@@ -467,6 +467,7 @@ export class FightSounds {
       // Its ghost glides away, its owner rushes after it, and a mark breaks.
       case 'sends': hiss(t, 0.24, 900 * p, 3600 * p, 0.5, 0.03); [1175, 1568].forEach((f, i) => tone(t + i * 0.03, 0.4, f, f * 1.01, 0.06, 'triangle')); break;
       case 'comes': hiss(t, 0.26, 300 * p, 2400 * p, 0.9, 0.05); tone(t, 0.24, 90, 210, 0.3, 'triangle'); tone(t + 0.04, 0.3, 784, 1175, 0.06, 'triangle'); break;
+      case 'arrives': hiss(t, 0.3, 5600, 300, 0.7, 0.002); tone(t, 0.35, 150, 42, 0.95); [988, 1319, 1760].forEach((f, i) => tone(t + i * 0.018, 0.4, f, f * 1.004, 0.09, 'triangle')); break;
       case 'pops': hiss(t, 0.07, 6500, 2400, 0.45, 0.001); tone(t, 0.18, 170, 60, 0.6); [1175, 1760].forEach((f, i) => tone(t + i * 0.02, 0.35, f, f * 1.003, 0.08, 'triangle')); break;
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;

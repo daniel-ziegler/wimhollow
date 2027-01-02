@@ -16,7 +16,7 @@ import { deckAt, NEAR_DECK, type Deck } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
-import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
+import { farToUse, goesThrough, nearestOn, solidRadius, thingInfo, type Thing } from './things';
 import { lifts, tooSteep } from './house';
 import { isFlight, isOn, LANDING, offFlight, onFlight, sizeOf, storyHere, storyOf, tilesUnder } from './flights';
 import { floorAt } from './spots';
@@ -25,7 +25,7 @@ import { formOf, isAcross, isEnd, isLarge, meets, tilesThrough } from './wall-fo
 /** story: how many floors up a person is (flights.ts). Enemies and animals have none and stay on the ground. */
 export interface Body { x: number; z: number; facing: number; story?: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. run: 1 begins a run in place of a dash, 2 goes on with it. pull: tiles that an attack moves them besides, along x and z. */
-export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number]; /** They are somewhere else from now on, and take no step. The server only does this where a feature lets them, and to the spot that it knows: see `jump` in world.ts. */ to?: readonly [x: number, z: number, story: number] }
+export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number]; /** That pull goes through trees and other small scenery, see `passes`. The server only does this where a feature lets them. */ through?: true; /** They are somewhere else from now on, and take no step. The server only does this where a feature lets them, and to the spot that it knows: see `jump` in world.ts. */ to?: readonly [x: number, z: number, story: number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -35,6 +35,9 @@ export interface Changes { felled: number[]; cleared: Cleared[] }
 /** How much of a round stone counts as wall for `reaches`. The rows of stones that make a wall lie close enough for this, and nobody is stopped by a corner that they only graze. */
 const GRAZES = 0.8;
 const TRUNKS: ReadonlySet<SceneryKind> = new Set(['oak', 'pine', 'hollowtree']), LARGE = 0.45;
+/** How wide whoever dashes through trees is for what stops them on the way, and how far past the spot that they aimed at a trunk may take them, in tiles. */
+const SLIM = 0.15, PAST_TRUNK = 1;
+const isRock = (s: Scenery) => s.kind === 'rock' || s.kind === 'boulder', isSmall = (s: Scenery) => !isRock(s) || (s.shape === undefined && s.radius < LARGE);
 const SHOT_HIGH = 0.8; // ground this high stops a shot
 /** tip: it is the end of a wall. */
 interface Circle { x: number; z: number; radius: number; tip?: boolean }
@@ -57,6 +60,8 @@ const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 const TURNED = [[0.985, 0.174], [0.94, 0.342], [0.866, 0.5], [0.766, 0.643], [0.643, 0.766], [0.5, 0.866], [0.342, 0.94], [0.174, 0.985]] as const;
 export class Land {
   readonly objects = new Map<number, PlacedObject>();
+  /** The ids of all rocks, whose solid spots stop more than those of trees do. */
+  private readonly rocks = new Set<number>();
   private readonly byTile = new Map<number, PlacedObject>();
   private readonly mountain: Mountains | null;
   /** Only in worlds with the prototype's features. */
@@ -108,6 +113,7 @@ export class Land {
       // A few bushes have grown on bridges, where nobody could get past them. They aren't drawn either.
       if (grown.radius > 0 && map.wild && isOnBridge(map.wild.decks, grown.x, grown.z, grown.radius)) continue;
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
+      if (isRock(item)) this.rocks.add(item.id);
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }
@@ -352,18 +358,52 @@ export class Land {
     if (this.beyond(x, z)) return (wades ? this.roomIn(x, z) >= PLAYER_RADIUS / 2 - 0.02 : this.hasRoom(x, z, PLAYER_RADIUS / 2)) && this.clearOf(x, z, PLAYER_RADIUS, true);
     return !this.steep(x, z) && (this.dry(x, z) || (!this.level && this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
+  /** Whether a dash that goes through trees gets past here: trees, bushes, small rocks and small things don't stop it. Water, cliffs, large rocks, walls, gates and buildings do. by: whose cave walls count. */
+  canPass(x: number, z: number, by?: object) {
+    if (this.beyond(x, z)) { if (!this.hasRoom(x, z, 0.05) && (this.inMarket(x, z) || !this.mountain!.atTree(x, z))) return false; }
+    else if (this.steep(x, z) || !(this.dry(x, z) || (!this.level && this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1))) return false;
+    for (const cave of (by && this.cavesOf.get(by as Body)) ?? this.caves) if (Math.abs(cave.x - x) < cave.reach && Math.abs(cave.z - z) < cave.reach && cave.solids.some(s => Math.hypot(s.x - x, s.z - z) < s.radius + SLIM)) return false;
+    return this.clearOf(x, z, SLIM, true, true);
+  }
+  /** How far something gets this way that goes through trees, up to `most`, and a little less or further where nobody could stand: whoever dashes there doesn't end up in a trunk. Both sides ask this. */
+  passesTo(from: { x: number; z: number }, dir: number, most: number): number {
+    const sin = Math.sin(dir), cos = Math.cos(dir), at = (long: number) => [from.x + sin * long, from.z + cos * long] as const, stands = (long: number) => { const [x, z] = at(long); return this.canWalk(x, z); };
+    let long = 0;
+    while (long < most) { const next = Math.min(most, long + 0.1), [x, z] = at(next); if (!this.canPass(x, z, from)) break; long = next; }
+    if (stands(long)) return long;
+    // Whichever is nearer: right behind what stands there, or in front of it.
+    for (let off = 0.1, on = long >= most; off < long || on; off += 0.1) {
+      if (on) { const [x, z] = at(long + off); on = off <= PAST_TRUNK && this.canPass(x, z, from); if (on && stands(long + off)) return long + off; }
+      if (off < long && stands(long - off)) return long - off;
+    }
+    return 0;
+  }
+  /** One step of a dash that goes through trees. Where something stops it, they stop too, in front of any trunk. */
+  private passes(body: Body, [dx, dz]: readonly [number, number]) {
+    const far = Math.hypot(dx, dz), pieces = Math.ceil(far / 0.1), from = { x: body.x, z: body.z };
+    for (let i = 1; i <= pieces; i++) {
+      const x = from.x + dx * i / pieces, z = from.z + dz * i / pieces;
+      if (!this.canPass(x, z, body) || (this.raises > 0 && tooSteep(this, body, x, z))) {
+        for (let back = 0; back < 60 && !this.canWalk(body.x, body.z); back++) { const bx = body.x - dx / far * 0.1, bz = body.z - dz / far * 0.1; if (!this.canPass(bx, bz, body)) break; body.x = bx; body.z = bz; }
+        return;
+      }
+      body.x = x; body.z = z;
+      if (body.story !== undefined && this.flights.size) body.story = storyHere(this.flights, body, body.story);
+    }
+  }
   private roomIn(x: number, z: number) { const { u, v } = onMountain(x, z); return this.roomInPool(u, v); }
-  private clearOf(x: number, z: number, radius: number, walls: boolean) {
+  private clearOf(x: number, z: number, radius: number, walls: boolean, /** Trees and other small scenery don't count. */ through = false) {
     // The same as going through solidsNear, but without making anything on the way. A world asks this about a million times while it starts.
     const cx = Math.floor(x), cz = Math.floor(z), hits = (s: Circle) => { const dx = s.x - x, dz = s.z - z, need = s.radius + radius; return Math.abs(dx) < need && Math.abs(dz) < need && Math.hypot(dx, dz) < need - 1e-6; };
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (!this.known(tx, tz)) continue;
       const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
-      if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
-      if (solids) for (const s of solids) if (hits(s.rail ? nearestOnRail(s.rail, x, z) : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
+      if (scenery) for (const s of scenery) if (!(through && isSmall(s)) && hits(s) && !this.felled.has(s.id)) return false;
+      if (solids) for (const s of solids) if (!(through && s.of !== undefined && !s.rail && (s.radius < LARGE || !this.rocks.has(s.of))) && hits(s.rail ? nearestOnRail(s.rail, x, z) : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
       if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
       if (things) for (const thing of things) {
         const wide = solidRadius(thing);
+        if (through && goesThrough(thing)) continue;
         if (wide > 0 && (walls || (thingInfo(thing.kind).grid !== 'edge' && !isFlight(thing))) && hits({ ...nearestOn(thing, { x, z }), radius: wide })) return false;
       }
     }
@@ -520,7 +560,8 @@ export class Land {
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
     quick *= this.hastes.get(body) ?? 1;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
+    if (move.pull && move.through) this.passes(body, move.pull);
+    else this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });

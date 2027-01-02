@@ -168,6 +168,11 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
+/** Landmarks that close a way or are as large as a building. Everything else of a camp is small enough to dash through. */
+const SHUTS: ReadonlySet<string> = new Set(['stakes', 'wall', 'wallface', 'watcher', 'leaner', 'stormpillar', 'stormdoor', 'hoardred', 'hoardgold', 'hoardgreen'] satisfies LandmarkLook[]);
+const LOOSE: ReadonlySet<string> = new Set(['ore_rock', 'rare_tree', 'planter', 'lantern', 'spirit_lamp', 'storage_chest', 'camp_chest', 'hideaway', 'shrine', 'waystone', 'workbench', 'cooking_fire', 'rain_chain', 'furniture', 'test_lamp'] satisfies ThingKind[]);
+/** Whether a dash that goes through trees goes through this too: small things that stand around by themselves, and never a wall, a gate, a building or anything of a puzzle. */
+export const goesThrough = (thing: Thing) => LOOSE.has(thing.kind) || (thing.kind === 'landmark' && !SHUTS.has(String(thing.state.look)) && solidRadius(thing) < 0.8);
 /** How far the posts of a rain chain stand from its middle, along x and along z. */
 export const CHAIN_POST = 0.94;
 /** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door, a canoe or a cooking station. */
