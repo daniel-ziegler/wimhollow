@@ -72,6 +72,8 @@ it('takes nobody through what stands in the way, whatever corners they say they 
     giveSteed(adventure, you); const says = (ask: Record<string, unknown>) => adventure.receive(you, { t: 'ask', feature: 'steed', ask });
     const blocked = near.find(p => !passable(world.land, p.x, p.z))!; expect(blocked).toBeDefined();
     says({ ...at, way: 0 }); now += 200; says({ ...at, way: 0, by: [[at.x, at.z]] }); expect(backs).toBe(0);
+    // Nobody dashes on it either, whatever their browser says.
+    you.boots = { charges: 1, recharge: 1000 }; world.receive(you, you.received + 1, [{ dx: 0, dz: 1, dash: 1 }]); expect(world.dashComes(you)).toBe(false);
     now += 200; says({ ...at, way: 0, by: wrong === 'blocked' ? [[blocked.x, blocked.z]] : wrong }); expect(backs).toBe(1);
   }
 });

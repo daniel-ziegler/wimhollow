@@ -5,6 +5,7 @@
 interface Tip { readonly text: string; readonly touch?: string }
 export const TIPS = {
   paths: { text: 'While running, your mount follows paths by itself unless you steer another way.' },
+  heal: { text: 'Resting heals you slowly. Eat star berries to heal fast.' },
   cook: { text: 'You can cook with ingredients from your farm or the wild to give yourself temporary boosts.' },
   eat: { text: 'You can eat plants raw, too. Each kind helps you in its own way.' },
   mix: { text: 'Try cooking a mix of your own. If it doesn’t work, you get your ingredients back.' },
