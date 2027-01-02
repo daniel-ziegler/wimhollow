@@ -10,8 +10,10 @@
 /* The four songs over the right click, in the order in which a press goes through them. The one you play is lit and larger. */
 #worn .right, #offhand { position: relative; }
 .song-row { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + .75rem); display: flex; align-items: center; gap: .18rem; transform: translateX(-50%); pointer-events: none; }
-.song-row span { display: block; flex: none; width: 1.5rem; height: 1.5rem; opacity: .65; transition: width .12s, height .12s; }
+.song-row span { display: block; flex: none; width: 1.5rem; height: 1.5rem; opacity: .65; transition: width .12s, height .12s, opacity .12s; }
 .song-row span.is { width: 2.4rem; height: 2.4rem; opacity: 1; filter: drop-shadow(0 0 .3rem #fff8e4); }
+/* The first note of a song keeps you on it for a while. */
+.song-row.rests span:not(.is) { opacity: .28; }
 .song-row svg { display: block; width: 100%; height: 100%; }
 .song-row circle.left { fill: none; stroke: var(--song); stroke-width: 6; }
 .right-art.pops { animation: song-pops .34s cubic-bezier(.2, 1.5, .4, 1); }

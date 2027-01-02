@@ -31,7 +31,8 @@ import { CLICKS, rightCosts } from '../../../rules/clicks';
 import { dashesWith, RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
-import { asksFor, nextSong, playsNow } from '../../songs';
+import { SONG } from '../../../rules/songs';
+import { asksFor, nextSong, playsNow, restsFor } from '../../songs';
 
 export const isPendantKey = (code: string) => code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyF';
 /** In tiles: how near to the mouse an enemy has to be to aim at it, and how far away one is still aimed at without a mouse. */
@@ -70,12 +71,14 @@ export const abilities: StartScreen = app => {
   for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2>${effectLines([{ does: { k: 'use', use: 'pendant' } }])}</div>` : `<div class="tip-text"><h2>${ITEMS[id as ItemId].name}</h2>${rightPart(id as ItemId, 'all')}</div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
 
-  /** With the Moonwood Harp the right click goes on to the next song, in the middle of anything and as often as they press. Only after Shift is it an ability like any other. */
+  /** With the Moonwood Harp the right click goes on to the next song, in the middle of anything and as often as they press, until the first note of it is out: that one keeps them on it for a while (`SONG.rests`). Only after Shift is it an ability like any other. */
   const tunes = () => heldIn(game.worn, 'offhand') === 'moonwood_lantern' && !playsNow(game).ready;
   /** When the strong song was last pressed. A second press right after it is most likely the same one, so it changes nothing. */
-  let sung = -Infinity;
+  let sung = -Infinity, /** Until when a press that came just before they may change still counts. */ changes = 0;
   const tune = (now: number) => {
     if (now < sung + 300) return;
+    const rests = restsFor(game, now);
+    if (rests > 0) { if (rests <= REMEMBERS) changes = now + rests + 100; else { signs.refuse('right'); signs.refuse(slots.offhand.button); } return; }
     const song = nextSong(playsNow(game).song); asksFor(game, song); app.ask('harp', { song }); app.foretell('harp', { t: 'plays', who: game.you, song, ready: false });
   };
   /** What is held to charge it, and the feature that hears of it. */
@@ -244,6 +247,7 @@ export const abilities: StartScreen = app => {
     },
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
+      if (changes && (now > changes || !tunes() || unable())) changes = 0; else if (changes && restsFor(game, now) <= 0) { changes = 0; tune(now); }
       if (follows && (now > follows || unable() || !ghostOut() || follow(now))) follows = 0;
       if (shift) { if (!energy() || fight.isDown) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }
       if (right) {
@@ -269,7 +273,7 @@ export const abilities: StartScreen = app => {
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
       const surge = energy() === 'blue' && releaseOf(game).surge;
       signs.show('weapon', { surge, ...(fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing) });
-      const second = { surge: surge || (heldIn(game.worn, 'offhand') === 'moonwood_lantern' && playsNow(game).ready), ...(ghostOut() && ghostOut()!.switches !== 0 ? { left: 0, every: 0, on: true, ...(ghostOut()!.switches && { charges: [ghostOut()!.switches!, SWITCHES] as const }) } : heldIn(game.worn, 'offhand') === 'moonwood_lantern' ? { left: 0, every: 0 } : waitOf('offhand', now)), short: !affords(now) && !ghostOut()?.switches, locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
+      const second = { surge: surge || (heldIn(game.worn, 'offhand') === 'moonwood_lantern' && playsNow(game).ready), ...(ghostOut() && ghostOut()!.switches !== 0 ? { left: 0, every: 0, on: true, ...(ghostOut()!.switches && { charges: [ghostOut()!.switches!, SWITCHES] as const }) } : heldIn(game.worn, 'offhand') === 'moonwood_lantern' ? { left: tunes() ? restsFor(game, now) : 0, every: SONG.rests } : waitOf('offhand', now)), short: !affords(now) && !ghostOut()?.switches, locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
       const dashes: SlotState = boots ? { flits: dash.flies > 0, left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.min(boots.charges, dash.charge), boots.charges] } : { left: 0, every: 0 };
