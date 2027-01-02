@@ -53,6 +53,8 @@ export interface SlotBuild {
   readonly holds?: number; readonly drums?: number; readonly drinks?: number; readonly brims?: number; readonly bleeds?: true;
   /** See `Change` and features/tough.ts. */
   readonly plates?: number; readonly dares?: number;
+  /** On trial, see features/area-patches.ts. */
+  readonly flames?: number; readonly halos?: number;
   /** See Core.cools, and the Cuckoo Clock: 1 is as usual. */
   readonly cools?: number; readonly ticks?: number;
   /** The Simmering Pot, see simmer.ts: so much more in total, but over 2 seconds. */
@@ -114,12 +116,12 @@ export type BoardId = keyof typeof LAID;
 export const BOARDS: Readonly<Record<BoardId, { readonly name: string }>> = LAID;
 const isBoardId = (value: unknown): value is BoardId => typeof value === 'string' && Object.hasOwn(LAID, value);
 /** A board of these, with pockets under its patches and no more, but never fewer than everyone begins with. */
-export function boardWith(rows: readonly Row[]): Board {
+export function boardWith(rows: readonly Row[], pockets = NEW_BOARD.spaces.length): Board {
   const pieces = rows.map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
   const worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(c => keyOf(...c))), spaces = [...under];
   // What is missing lies beside those, or else where it does for everyone. It can't lie under gear.
   for (const c of [...under.flatMap(([x, y]): Cell[] => [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]), ...NEW_BOARD.spaces]) {
-    if (spaces.length >= NEW_BOARD.spaces.length) break;
+    if (spaces.length >= pockets) break;
     if (inField(c) && !worn.has(keyOf(...c)) && !keys.has(keyOf(...c))) { keys.add(keyOf(...c)); spaces.push(c); }
   }
   return { spaces, pieces };
@@ -136,7 +138,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, grudge: ownGrudge(item), elements: own ? [own] : [], element: own ?? null }; }
     const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks, plates, dares, simmers } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, ...(core.embers && { embers: core.embers }), ...(core.might && core.might !== 1 && { might: core.might }), ...(core.level && { level: core.level }), efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(plates && { plates }), ...(dares && { dares }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
+    return { item, elements: core.elements, element: core.elements[0] ?? null, ...(core.embers && { embers: core.embers }), ...(core.might && core.might !== 1 && { might: core.might }), ...(core.level && { level: core.level }), efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(plates && { plates }), ...(dares && { dares }), ...(core.flames && { flames: core.flames }), ...(core.halos && { halos: core.halos }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, rings, health, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }

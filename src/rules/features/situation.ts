@@ -6,7 +6,7 @@ import { FIRST, WITH_NEEDLE } from '../teaches';
 import { isThingKind } from '../things';
 import type { Player } from '../world';
 import { growHealth, heal, healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
-import { CAT_BOARD, HEART_BOARD, RADIANT_BOARD, TANK, TANK_BOARD } from '../tank-trial';
+import { areaBoard, CAT_BOARD, HEART_BOARD, IDEA_BOARDS, IDEA_POCKETS, RADIANT_BOARD, TANK, TANK_BOARD } from '../tank-trial';
 import { bag } from './bag';
 import { boardWith } from './build';
 import { noFirstBench } from './crafting';
@@ -73,6 +73,8 @@ export class Situation {
     this.still = asked.get('still') !== null;
     this.space = Math.max(0.5, Math.min(3, Number(asked.get('space')) || 1));
     for (const [name, count] of foes) {
+      // The lab's buttons write it among the enemies.
+      if (name === 'still') { this.still = true; continue; }
       const comer = comerOf(name);
       if (comer) for (let i = 0; i < count && this.comers.length < MOST; i++) this.comers.push(comer); else if (isGiant(name)) this.boss = name; else if (name.startsWith('only.')) this.only = attackOf(name.slice(5)); else this.unknown.push(name);
     }
@@ -111,9 +113,9 @@ export class Situation {
     if (asked.get('first') !== null) wearAll(adventure, player, Object.fromEntries(worn.map(item => [wornIn(item), item])));
     else if (adventure.gear && worn.length) {
       const at = (slot: ReturnType<typeof wornIn>) => worn.find(item => wornIn(item) === slot) ?? null;
-      liftPockets(adventure, player, 11);
+      liftPockets(adventure, player, TANK.ideas || TANK.areas ? IDEA_POCKETS : 11);
       lay(adventure, player, boardFor({ weapon: at('weapon') ?? 'thorn_sword', offhand: at('offhand'), pendant: at('pendant'), patch: worn.find(isPatch) ?? null } as Choice));
-      if (TANK.on) lay(adventure, player, boardWith(TANK.cat ? CAT_BOARD : TANK.hearts ? HEART_BOARD : TANK.radiant ? RADIANT_BOARD : TANK_BOARD));
+      if (TANK.on) lay(adventure, player, TANK.ideas ? boardWith(IDEA_BOARDS.pinwheel.begins, IDEA_POCKETS) : TANK.areas ? boardWith(areaBoard('candle', 'begins'), IDEA_POCKETS) : boardWith(TANK.cat ? CAT_BOARD : TANK.hearts ? HEART_BOARD : TANK.radiant ? RADIANT_BOARD : TANK_BOARD));
       const on = Object.values(wornBy(adventure, player));
       for (const item of worn) if (wornIn(item) && !on.includes(item)) this.unknown.push(`${item} (not worn)`);
     }

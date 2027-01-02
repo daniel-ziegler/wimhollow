@@ -69,7 +69,7 @@ import { boardWith } from '../rules/features/build';
 import { lay, replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
 import { usePendants } from '../rules/features/tank-pendants';
-import { RADIANT_BOARD, TANK, useCat, useEdge, useHearts, useRadiant, useTank } from '../rules/tank-trial';
+import { RADIANT_BOARD, TANK, useAreas, useCat, useEdge, useHearts, useIdeas, useRadiant, useTank } from '../rules/tank-trial';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
@@ -105,7 +105,7 @@ const NIGHT = TRY.includes('show=night');
 const LADDERS = TEST !== null && query.has('ladders');
 /** Patches help everything they touch, on trial (rules/patch-touch.ts). */
 /** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
-if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); }
+if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); if (query.get('tank') === 'areas') { useCat(); useAreas(); } }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
@@ -175,7 +175,7 @@ export class Alone {
     let arrived = false;
     const kept = keptLook(), begun: SavedAdventure = made ? { ...NEW_ADVENTURE, things: made.things, nextThing: Math.max(0, ...made.things.map(t => t.id)) + 1, recipes: made.recipes.filter(isRecipeId), notes: made.notes } : NEW_ADVENTURE;
     this.adventure = extra ? new Adventure(this.world, { ...begun, notes: [...begun.notes, ...(!TRY && !BEGINS && !kept.length ? asNote(PLAIN) : kept)] }, {
-      now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, watch: () => performance.now(), solo: true, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
+      now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, watch: () => performance.now(), random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
@@ -187,7 +187,8 @@ export class Alone {
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     if (HUNT && this.helpers && this.adventure) { const { adventure } = this; this.helpers.hunts = friend => readyFriend(adventure, this.you, friend); }
     if (CAMPS && this.helpers && this.adventure) { const { adventure } = this; this.helpers.camps = true; this.helpers.hunts = friend => { adventure.joined(friend); dressForCamps(adventure, friend, this.helpers!.count); }; }
-    COMES.below = hands.touch && innerWidth < innerHeight;
+    // What to try stands at the upper left of a lab page, so there they come from below too.
+    COMES.below = query.has('tank') || (hands.touch && innerWidth < innerHeight);
     this.situation = TEST !== null && this.adventure ? new Situation(this.adventure, this.you, query, isLone(name)) : null;
     this.situation?.prepare();
     if (LADDERS && this.adventure && this.helpers) { const { adventure } = this; prepareLadders(adventure, ladderOf(query.get('ladders'))); this.helpers.hunts = friend => dressFriend(adventure, friend); }

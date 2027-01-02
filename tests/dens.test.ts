@@ -6,6 +6,8 @@ import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
 import { densOf, harm, impsIn, spawnFoe } from '../src/rules/features/combat';
 import { DENS } from '../src/rules/features/dens';
+import { ownStepNote } from '../src/rules/features/guide-steps';
+import { fightersIn } from '../src/rules/features/kinds/for-few';
 import { toGrove } from '../src/rules/features/grove';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { nextNight, phaseAt, ROUND_MS } from '../src/rules/daytime';
@@ -223,4 +225,15 @@ it('a camp is smaller and weaker for somebody alone, grows once a friend is in t
   expect(both.length).toBeGreaterThan(0); expect(both.some(i => alone.includes(i))).toBe(false); expect(both.every(i => !i.fit)).toBe(true);
   // And they stay from then on.
   run(1000); expect(here().map(i => i.id)).toEqual(both.map(i => i.id));
+});
+
+it('friends who are still on their first trail count in fights only while everyone is on it', () => {
+  const keep = () => {}, made = new World(LANDS[WORLDS.divided]());
+  const adventure = new Adventure(made, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, false, true, true);
+  const [ada, ben] = ['Ada', 'Ben'].map(name => { const one = made.join(name, 0); adventure.joined(one); return one; });
+  expect(fightersIn(adventure)).toBe(2);
+  adventure.remember(ownStepNote(adventure.key(ada!)), 'sew');
+  expect(fightersIn(adventure)).toBe(1);
+  adventure.remember(ownStepNote(adventure.key(ben!)), 'sew');
+  expect(fightersIn(adventure)).toBe(2);
 });

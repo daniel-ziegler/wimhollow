@@ -527,20 +527,22 @@ export const bag: StartScreen = app => {
   function toolOf(item: ItemId) { return game.gear ? toolSlotOf(item) : undefined; }
   /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
   const callOf = (item: ItemId) => (isSeed(item) ? 'seed' : item);
-  const calling = () => { if (open || hand !== null || waits || !placed || inFight() || inCave(game)) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
+  const calling = () => { if (open || hand !== null || waits || !placed || inFight() || inCave(game) || inCanoe()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
   /** The signs that this person has seen, all seeds as one, and how long the others have shown so far. */
   const called = new Set(kept.read<string[]>('called') ?? []), callSeen = new Map<string, number>();
   onForget(() => { for (const had of [everHad, newPatches, peeked, called, callSeen]) had.clear(); });
   const inFight = () => fightOf(game).inCombat;
+  /** On the river nobody can do what a sign asks for. */
+  const inCanoe = () => document.body.classList.contains('in-canoe');
   /** How many there are. One that shows something else about itself, such as its water, only says so from two up. */
   const many = (item: ItemId, n: number) => `${overlay(item)}${overlay(item) && n < 2 ? '' : `<b class="count">${n}</b>`}`;
   const dash = dashOf(game);
   let calls = -1, lookedAt = 0, dashCalls = false;
   /** Over the boots until you dash for the first time. One sign at a time beside the bar, so it waits for the wand's. */
-  const dashCalling = () => !open && calls !== WAND && dash.calls && !called.has('dash');
+  const dashCalling = () => !open && !inCanoe() && calls !== WAND && dash.calls && !called.has('dash');
   /** Over the pendant, after the dash and the wand. */
   let energyCalls: Energy | null = null;
-  const energyCalling = () => { const energy = !TANK.on && !open && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
+  const energyCalling = () => { const energy = !TANK.on && !open && !inCanoe() && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
   /** Counts how long the sign that shows now was really in sight. After that it never comes back. */
   function countCall(ms: number) {
     if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.getElementById('loading')) return;
@@ -1689,11 +1691,12 @@ export const bag: StartScreen = app => {
       // All that comes while you fight is said in one go after it.
       // The moment of a new level comes first, and then the recipes that it brings.
       if (now < newPocket.busyUntil) { sayAt = Math.max(sayAt, newPocket.busyUntil); bigAt = Math.max(bigAt, newPocket.busyUntil); }
+      if (now < showing.after) { sayAt = Math.max(sayAt, showing.after); bigAt = Math.max(bigAt, showing.after); }
       if (news.length) { const won = isWon(); if (covered || moments.inFight(game, now, won)) sayAt = Math.max(sayAt, now + (won ? WON_AFTER_MS : SAID_NEXT_MS)); else if (now >= sayAt && !isArriving(now)) sayAll(); }
       if (now - trailAt > 500) { trailAt = now; finished(); }
       frameBig(now, covered);
       // At the station they are hidden (cooking.css), so they wait until people leave it.
-      moments.frame(now, game, covered || isBig() || document.body.matches('.at-pot, .at-table'));
+      moments.frame(now, game, covered || isBig() || now < showing.after || document.body.matches('.at-pot, .at-table'));
       showing.big = news.some(n => n.mine) || gifts.length > 0 || cards.length > 0; showing.waits = showing.big || moments.own || now < newPocket.busyUntil;
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.

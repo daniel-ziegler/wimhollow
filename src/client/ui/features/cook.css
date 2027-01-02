@@ -18,6 +18,12 @@
 #riddle .pot i, #riddle .pot button { box-sizing: border-box; width: 3.2rem; height: 3.2rem; min-height: 0; margin-top: .3rem; padding: .3rem; border-radius: 50%; }
 #riddle .pot i { display: block; border: 2.5px dashed #c9c4e6; }
 #riddle .pot button { border: 3px solid var(--ink); background: #ffdf86; cursor: pointer; }
+/* What goes into the pot hops up and is gone from here, one after the other, while the same food flies to the cook. */
+#riddle .pours button { animation: pours .34s cubic-bezier(.4, 0, .9, .5) both; }
+#riddle .pours div:nth-child(2) button { animation-delay: var(--every); }
+#riddle .pours div:nth-child(3) button { animation-delay: calc(var(--every) * 2); }
+#riddle .pours div:nth-child(4) button { animation-delay: calc(var(--every) * 3); }
+@keyframes pours { 35% { transform: translateY(-.9rem) scale(1.12); opacity: 1; } 100% { transform: translateY(1.6rem) scale(.3); opacity: 0; } }
 #riddle img { display: block; width: 100%; height: 100%; object-fit: contain; }
 #riddle .says { min-height: 1.7em; display: grid; place-items: center; color: #6b4a34; text-wrap: balance; }
 #riddle .larder { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }

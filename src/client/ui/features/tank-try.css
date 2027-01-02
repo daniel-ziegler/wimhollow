@@ -10,3 +10,8 @@ body:has(#bag:not([hidden])) #tank-try { visibility: hidden; }
   #tank-try { left: .5rem; right: 7.5rem; top: auto; bottom: 13rem; gap: .3rem; } #tank-try b { min-width: 100%; } #tank-try button { min-height: 2rem; padding: 0 .6rem; font-size: .82rem; }
   #tank-try .fold { display: block; } #tank-try:not(.open) div { display: none; }
 }
+#layout-score { display: none; position: fixed; left: 50%; top: .5rem; z-index: 40; translate: -50% 0; padding: .4rem .9rem; border: 2px solid #2b2140; border-radius: .9rem; background: #fbf3dc; color: #2b2140; font: 600 .95rem/1.25 Fredoka, sans-serif; text-align: center; pointer-events: none; }
+body:has(#bag:not([hidden])) #layout-score { display: block; }
+#layout-score b { font-size: 1.3rem; } #layout-score small { display: block; font-size: .8rem; font-weight: 500; }
+#layout-score i { display: block; height: .5rem; margin: .2rem 0; border-radius: .3rem; background: linear-gradient(90deg, #58b36a calc(var(--part) * 100%), #d8c9a8 0); }
+@media (max-aspect-ratio: 1/1) { #layout-score { left: auto; right: 3.6rem; top: .25rem; translate: none; padding: .2rem .6rem; font-size: .8rem; } #layout-score b { font-size: 1rem; } #layout-score small { font-size: .7rem; } #layout-score i { height: .25rem; margin: .1rem 0; } }
