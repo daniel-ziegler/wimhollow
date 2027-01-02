@@ -6,13 +6,14 @@ import { DENS } from '../src/rules/features/dens';
 import { beginStage } from '../src/rules/features/stages';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
-import { nowAt } from '../src/rules/moved';
 import { far } from '../src/rules/numbers';
 import type { Thing } from '../src/rules/things';
-import { standsWell, WAYSTONE_IDS, WAYSTONES, type WaystoneId } from '../src/rules/waystones';
+import { standsWell, stoneAt, WAYSTONE_IDS, type WaystoneId } from '../src/rules/waystones';
 import { World } from '../src/rules/world';
 import { openBeachGate } from '../src/rules/features/beach-gate';
 import { pass } from '../src/rules/features/waystones-passed';
+import { mender } from '../src/rules/features/mender';
+import { MENDER_AT } from '../src/rules/mender';
 import { waystones } from '../src/rules/features/waystones';
 import { reached } from './all-lands';
 
@@ -28,7 +29,7 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   adventure.joined(you);
   expect(adventure.thingsOf('waystone').map(t => t.state.stone).sort()).toEqual([...WAYSTONE_IDS].sort());
   for (const id of WAYSTONE_IDS) {
-    expect(far(stone(id), nowAt(LANDS[WORLDS.divided](), WAYSTONES[id])), id).toBeLessThan(8);
+    expect(far(stone(id), stoneAt(LANDS[WORLDS.divided](), id)), id).toBeLessThan(8);
     expect(densOf(adventure).all.filter(den => far(den, stone(id)) < DENS.waystone).map(den => den.kind), `homes of enemies at ${id}`).toEqual([]);
   }
   for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
@@ -67,6 +68,11 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   const passed = `waystones-passed:${adventure.key(you)}`; adventure.remember(passed, null);
   adventure.joined(you); expect(adventure.recall(passed)).toEqual(expect.arrayContaining(['beach', 'hollow', 'birches'])); expect(adventure.recall(passed)).not.toContain('glow');
 
+  // Talking to the Mender gives each person the one beside her, for nothing.
+  run(9000); const other = world.join('Other', 0), has = (p: typeof you) => (notes.get(`waystones:${adventure.key(p)}`) as { bought?: string[] } | undefined)?.bought ?? [];
+  adventure.joined(other); adventure.moveTo(you, MENDER_AT.x + 3, MENDER_AT.z + 1); expect(has(you)).not.toContain('glow');
+  mender.ask!(adventure, you, { met: true }); expect([has(you).includes('glow'), has(other).includes('glow')]).toEqual([true, false]);
+
   // Even an enemy right beside the stone leaves whoever wakes there alone, and goes for them anywhere else.
   const sees = () => { const foe = [1, -1].map(n => spawnFoe(adventure, 'whirl', you.x + 3 * n, you.z)).find(f => f)!; run(3000); const { target } = foe; foe.state = 'dead'; return target; };
   adventure.moveTo(you, stone('hollow').x + 1.5, stone('hollow').z + 1.5); run(1000);
@@ -82,5 +88,5 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   expect(later.thingsOf('waystone').length).toBe(WAYSTONE_IDS.length);
   expect(far(later.thingsOf('waystone').find(t => t.state.stone === 'birches')!, inside)).toBeLessThan(2);
   expect(later.thingsOf('waystone').filter(t => !standsWell(later.land.map, t))).toEqual([]);
-  expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach', 'hollow'] });
+  expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach', 'hollow', 'glow'] });
 }, 120_000);

@@ -3,8 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { far } from '../numbers';
-import { nowAt } from '../moved';
-import { hasWaystones, isAmongCanoes, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
+import { hasWaystones, isAmongCanoes, isWaystoneId, priceOf, standsWell, stoneAt, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
 import { isRiding, makeWay } from './canoe';
 import { isDown, keepSafe, mindsIn } from './combat';
 import { inCombat } from './in-combat';
@@ -93,7 +92,7 @@ function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   bought.add(id);
   save(adventure, player, id);
 }
-/** Someone gives them one, such as the old spirit its own: from then on they can go there, without paying. */
+/** Someone gives them one, such as the old spirit or the Mender the one beside them: from then on they can go there, without paying. */
 export function power(adventure: Adventure, player: Player, id: WaystoneId) {
   const { bought, lit } = mineOf(adventure, player);
   if (bought.has(id) || !hasWaystones(adventure.land.map)) return;
@@ -132,11 +131,11 @@ export const waystones: Feature = {
     const has = hasWaystones(adventure.land.map), there = new Set<unknown>();
     for (const old of adventure.thingsOf('waystone')) {
       const { stone } = old.state;
-      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, nowAt(adventure.land.map, waystoneOf(stone))) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
+      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, stoneAt(adventure.land.map, stone)) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
     }
     if (!has) return;
     for (const id of WAYSTONE_IDS) {
-      const at = there.has(id) ? null : roomFor(adventure, nowAt(adventure.land.map, waystoneOf(id)));
+      const at = there.has(id) ? null : roomFor(adventure, stoneAt(adventure.land.map, id));
       if (!at) continue;
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(at.x + dx, at.z + dz);
       adventure.add('waystone', at.x, at.z, { stone: id });
