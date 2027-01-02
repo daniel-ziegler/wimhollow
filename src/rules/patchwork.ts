@@ -6,6 +6,7 @@ import { COSTS, SPIRIT } from './spirit';
 import { rightWait } from './clicks';
 import { CLOTH, LIKED, LIKES, PLACES, type Like, type PlacesOn } from './patch-places';
 import { SPOTS, spotsIn, type SpotsOn } from './patch-spots';
+import { TOUCH, WISP, type Gifts } from './patch-touch';
 import { energyIn, isItemId, itemInfo, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
 /** The field is this many squares wide and tall. */
@@ -83,6 +84,10 @@ export interface PieceInfo {
   loner?: true;
   /** The Burdock: so much armor for each enemy close by, see features/tough.ts. */
   clings?: number;
+  /** On trial: what it does for each kind of gear that it touches, see patch-touch.ts. */
+  gifts?: Gifts;
+  /** On trial: patches that touch it stop working. */
+  chokes?: true;
   /** The Bluebell: whoever wears it takes this part less damage. */
   guards?: number;
   /** What it gives whoever wears it and everyone near them, see features/near.ts. */
@@ -516,7 +521,7 @@ export const feeds = (item: ItemId): boolean => !!PIECES[item]?.conducts || !!PI
 /** What a patch draws from the pendant each time it does something, or 0. With the newer kind of gear only. */
 export function drawOf(item: ItemId): number {
   const does = PIECES[item]?.chain?.does;
-  return SPIRIT.on && does && does in COSTS ? COSTS[does as keyof typeof COSTS] : 0;
+  return SPIRIT.on && !TOUCH.on && !(WISP.on && item === 'healing_patch') && does && does in COSTS ? COSTS[does as keyof typeof COSTS] : 0;
 }
 /** The element that a patch or an older pendant is for. */
 export const elementOf = (item: ItemId): Element | undefined => PIECES[item]?.turns;
@@ -533,6 +538,7 @@ function idles(board: Board, id: number, { arrows, areas, chains, off, currents 
   const { item } = board.pieces[id]!, info = PIECES[item]!;
   if (wearOf(item) || info.free || info.conducts) return false;
   if (off.has(id)) return true;
+  if (info.gifts) return !arrows.some(a => a.from === id);
   if (info.chain) return !chains.some(l => l.from === id);
   if (isElemental(item)) return !currents.some(c => c.by.includes(id));
   if (info.sewn && 'area' in info.sewn || info.raises || info.counts && !info.arrows.length) return !areas.some(a => a.from === id && a.feels.length);
@@ -586,7 +592,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>();
-  pieces.forEach(({ item, rose }, id) => { const links = spots.has(id) ? Infinity : linksOf(item) + (rose ? ROSE.rooms : 0); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, plates: 0, dares: 0, bleeds: false, hastens: 0, ticks: 0, simmers: 0, cools: 0, added: [] }); });
+  pieces.forEach(({ item, rose }, id) => { const links = spots.has(id) || TOUCH.on && linksOf(item) ? Infinity : linksOf(item) + (rose ? ROSE.rooms : 0); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, plates: 0, dares: 0, bleeds: false, hastens: 0, ticks: 0, simmers: 0, cools: 0, added: [] }); });
   /** Arrows that end at a patch: those of Sun Buttons. */
   const beams = new Set<string>();
   const show = (r: Reach, state: ArrowState, element: Element | null) => {
@@ -622,12 +628,12 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     const inWay = needs === 'light' ? lightOf({ ...pieces[id]!, item: pieces[by!]!.item }).flatMap(c => owner.get(keyOf(...c)) ?? [])[0] : inside(id, zoneOf(pieces[by!]!.item)!).find(o => !infos[o]!.free);
     if (inWay !== undefined) off.set(id, inWay);
   });
-  infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.smothers) for (const o of inside(id, touch)) if (!infos[o]!.free && pieces[o]!.item !== pieces[id]!.item) off.set(o, id); });
+  infos.forEach(({ sewn, chokes }, id) => { if (chokes || sewn && 'area' in sewn && sewn.smothers) for (const o of inside(id, touch)) if (!infos[o]!.free && pieces[o]!.item !== pieces[id]!.item) off.set(o, id); });
   const stopped = new Set(off.keys());
   infos.forEach((_, id) => { const sewn = sewnOf(id), o = sewn && 'push' in sewn && !stopped.has(id) ? sharp(id) : null; if (o !== null && !infos[o]!.free && pieces[o]!.item !== pieces[id]!.item && !off.has(o)) off.set(o, id); });
   // Then spirit energy. It goes from the pendant into whatever touches it, and on through connectors and the patches of chains, so one connected patch feeds the whole chain. This is the only place that says how patches connect.
   const flows: Flow[] = [];
-  if (SPIRIT.on && !wired) {
+  if (SPIRIT.on && !wired && !TOUCH.on) {
     const source = pieces.findIndex(p => energyIn(p.item)), wet = new Set([source]);
     const thirsty = pieces.map((_, id) => id).filter(id => !off.has(id) && drawOf(pieces[id]!.item) > 0);
     if (source >= 0) for (const from of wet) for (const [x, y] of cells[from]!) WAYS.forEach(([dx, dy], way) => {
@@ -768,7 +774,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     const from = all.filter(id => { const by = off.has(id) || idle.has(id) ? null : does(id); return by !== null && (TAGS[pieces[by]!.item]?.includes(tag) || cores.get(id)?.elements.includes(tag) || cores.get(id)?.embers?.includes(tag) || imbued.get(id)?.includes(tag)); });
     return { count: from.length, from, much: from.length ? tidy(from.reduce((n, id) => n + muchOf(id), 0) / from.length) : 1 };
   };
-  const tags = Object.fromEntries(TAG_IDS.map(tag => [tag, tagged(tag)])) as Record<Tag, Tagged>, counts = Object.fromEntries(TAG_IDS.map(tag => [tag, tags[tag].count])) as Record<Tag, number>;
+  const tags = Object.fromEntries(TAG_IDS.map(tag => [tag, tagged(tag)])) as Record<Tag, Tagged>, counts = Object.fromEntries(TAG_IDS.map(tag => [tag, TOUCH.on ? 0 : tags[tag].count])) as Record<Tag, number>;
   /** What each patch that counts something finds in its area. */
   const found = new Map(all.flatMap((id): [number, number[]][] => { const by = off.has(id) ? null : does(id), { zone, of } = (by !== null && infos[by]!.counts) || {}; return zone && of ? [[id, inside(id, zone).filter(o => ((KIND_IDS as readonly string[]).includes(of) ? isKind(o, of as Kind) : tags[of as Tag].from.includes(o)))]] : []; }));
   // The newer kind of gear has no Buckle: one that is there does nothing.
@@ -812,7 +818,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const moments: Moment[] = [], spread = new Map<number, number>(), areas: Area[] = [...[...sunny].map(([id, feels]): Area => ({ from: id, cells: squaresOf(pieces[id]!, touch), feels })), ...[...found].map(([id, feels]) => ({ from: id, cells: squaresOf(pieces[id]!, infos[does(id)!]!.counts!.zone), feels }))], waits = new Map<Core, number>();
   const paid = new Set<number>(), slotOf = (id: number) => wornIn(pieces[id]!.item)!;
   // Chains. A patch in one works if something can set it off: a fight, gear at its back, or a patch that works and points at it.
-  const chained = all.filter(id => infos[id]!.chain && !off.has(id)), takes = (id: number) => { const { chain, sewn } = infos[id]!; return !off.has(id) && (!!chain?.does || (!!sewn && ('moment' in sewn || 'hurries' in sewn))); };
+  const chained = TOUCH.on ? [] : all.filter(id => infos[id]!.chain && !off.has(id)), takes = (id: number) => { const { chain, sewn } = infos[id]!; return !off.has(id) && (!!chain?.does || (!!sewn && ('moment' in sewn || 'hurries' in sewn))); };
   const outs = new Map(chained.map(id => [id, infos[id]!.arrows.flatMap((a, nth) => follow(pointsAt(id, a), id, nth, [], true))])), backs = new Map(chained.filter(id => infos[id]!.chain!.does).map(id => [id, follow(pointsAt(id, [0, L]), id, 9).find(r => r.to !== null && cores.has(r.to)) ?? null]));
   const onTo = (id: number) => (infos[id]!.chain!.does === 'uses' ? [] : outs.get(id)!.filter(r => r.to !== null && r.to !== id && takes(r.to))), alive = new Set(chained.filter(id => infos[id]!.chain!.starts || backs.get(id))), fed = new Set<number>();
   for (const id of alive) for (const { to } of onTo(id)) { fed.add(to!); if (infos[to!]!.chain) alive.add(to!); }
@@ -839,6 +845,41 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     // Its green arrow stays away where another patch sets it off instead.
     const at = pointsAt(id, [0, L]);
     if (chain.does && (back || !fed.has(id))) shown.set(`${id}:back`, { from: id, x: at.x, y: at.y, way: at.way, state: works && back ? 'on' : 'off', element: null, to: back?.to ?? null, back: 'sets' });
+  }
+  if (TOUCH.on) {
+    /** Everything that a patch touches, once each. */
+    const touches = (id: number) => { const met = new Set<number>(); return stepsFrom(id).filter(s => !off.has(s.to) && !met.has(s.to) && met.add(s.to)); };
+    const marks = (steps: readonly Step[]) => steps.forEach((s, nth) => { show({ ...s, nth, via: [] }, 'on', null); });
+    for (const id of all.filter(i => infos[i]!.gifts && !off.has(i))) {
+      const { item } = pieces[id]!, much = muchOf(id);
+      marks(touches(id).filter(({ to }) => {
+        const core = cores.get(to), gift = core && infos[id]!.gifts![slotOf(to)];
+        if (!core || !gift) return false;
+        const { change, moment } = gift;
+        if (change) {
+          for (const key of ['stronger', 'quicker', 'bigger', 'grudge', 'steals', 'crits', 'finishes', 'finales', 'grander', 'plates'] as const) core[key] += change[key] ?? 0;
+          core.added.push({ from: id, does: item, change });
+        }
+        if (moment) {
+          // Two that do the same after the same thing add up.
+          const same = moments.findIndex(m => m.gives === moment.gives && m.back === slotOf(to)), had = moments[same];
+          if (had) moments[same] = { ...had, much: had.much + moment.much * much }; else moments.push({ from: id, item, gives: moment.gives, back: slotOf(to), front: 'weapon', much: moment.much * much });
+        }
+        core.used++;
+        return true;
+      }));
+    }
+    // A patch of a chain is set off by all gear that it touches, and sets off all others of a chain that it touches. Each goes off once in one chain (features/chains.ts).
+    const linked = all.filter(i => infos[i]!.chain && !off.has(i)), next = new Map(linked.map(id => [id, touches(id).filter(s => infos[s.to]!.chain?.does)])), gear = new Map(linked.map(id => [id, infos[id]!.chain!.does ? touches(id).filter(s => cores.has(s.to)) : []]));
+    const alive = new Set(linked.filter(id => infos[id]!.chain!.starts ? next.get(id)!.length : gear.get(id)!.length));
+    for (const id of alive) for (const { to } of next.get(id)!) alive.add(to);
+    for (const id of alive) {
+      const { item } = pieces[id]!, link = { ...infos[id]!.chain!, from: id, item, much: muchOf(id), fronts: [], next: next.get(id)!.map(s => s.to), elements: imbued.get(id) ?? [], ...((levels.get(id) ?? 1) > 1 && { might: levels.get(id)! }) }, backs = gear.get(id)!.map(s => slotOf(s.to));
+      for (const back of backs.length ? backs : [null]) chains.push({ ...link, back });
+      for (const { to } of gear.get(id)!) { const core = cores.get(to)!; core.used++; core.added.push({ from: id, does: item, starts: true }); }
+      // Where two set each other off, one stitch is enough.
+      marks([...gear.get(id)!, ...next.get(id)!.filter(s => !(alive.has(s.to) && s.to < id && infos[id]!.chain!.does && infos[s.to]!.chain!.does))]);
+    }
   }
   const daisies: Daisy[] = [], hurriers: number[] = [];
   for (const id of all.filter(i => sewnOf(i) && !off.has(i)).sort((a, b) => cells[a]![0]![1] - cells[b]![0]![1] || cells[a]![0]![0] - cells[b]![0]![0])) {
@@ -917,8 +958,8 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     if (works && !copy && found && source !== null) carry(found, null);
   }
   for (const id of off.keys()) if (!infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: p.to, via: [] }, 'off', null); });
-  if (SPIRIT.on && stepOf(counts.lightning)) for (const core of cores.values()) core.quicker += BONUS.lightning.quicker * tags.lightning.much;
-  if (SPIRIT.on && stepOf(counts.life)) for (const core of cores.values()) if (slotOf(core.placed) === 'weapon') core.steals = tidy(core.steals + BONUS.life.steals * tags.life.much);
+  if (SPIRIT.on && !TOUCH.on && stepOf(counts.lightning)) for (const core of cores.values()) core.quicker += BONUS.lightning.quicker * tags.lightning.much;
+  if (SPIRIT.on && !TOUCH.on && stepOf(counts.life)) for (const core of cores.values()) if (slotOf(core.placed) === 'weapon') core.steals = tidy(core.steals + BONUS.life.steals * tags.life.much);
   for (const core of cores.values()) { core.efficacy = soft(core.efficacy); core.grudge = Math.max(SOFT.least, core.grudge); core.stronger = Math.max(SOFT.least, soft(core.stronger)); core.quicker = Math.min(SOFT.quickest, Math.max(SOFT.least, core.quicker) / (waits.get(core) ?? 1));
     const less = core.hastens, dash = itemInfo(core.item).dash?.recharge;
     // The Speed of a weapon is about its swings, and that of a pendant about its energy, so what shortens their cooldowns stays apart. Boots do nothing but wait.
@@ -927,6 +968,8 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   for (const id of all) if (infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); if (!shown.has(`${id}:${nth}`)) show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: null, via: [] }, 'off', null); });
 
   const healths = new Map<number, number>();
+  // Hearts of all kinds are one family: each one that touches another gives a little more.
+  if (TOUCH.on) for (const id of all) if (infos[id]!.health && !off.has(id)) spread.set(id, (spread.get(id) ?? infos[id]!.health!) + TOUCH.heart * new Set(stepsFrom(id).filter(s => infos[s.to]!.health && !off.has(s.to)).map(s => s.to)).size);
   const giving: { -readonly [K in keyof Near]: number } = {};
   for (const id of all) { const gives = off.has(id) ? undefined : infos[id]!.near; if (gives) for (const key of ['heals', 'guards', 'stronger', 'steals'] as const) if (gives[key]) giving[key] = tidy((giving[key] ?? 0) + gives[key] * muchOf(id)); }
   let health = 0, guards = 0, clings = 0;

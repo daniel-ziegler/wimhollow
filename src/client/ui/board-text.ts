@@ -1,5 +1,6 @@
 // What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
+import { TOUCH } from '../../rules/patch-touch';
 import { SPOTS } from '../../rules/patch-spots';
 import { spotsAt } from '../../rules/patchwork';
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
@@ -187,7 +188,7 @@ export function stoppedBy(board: Board, id: number, does: Working = work(board))
 /** The patches that give an element to something. */
 const elementsAt = (board: Board, to: number, does: Working) => [...new Set(does.currents.filter(c => c.to === to && isElemental(board.pieces[c.by[0]!]!.item)).flatMap(c => c.by))];
 /** Whether one patch stops the other by touching it: a Hot Coal or a Bramble Thorn, or a Loner of the same kind. */
-const stops = (board: Board, by: number, id: number) => { const a = board.pieces[by]!, b = board.pieces[id]!, sewn = pieceOf(a.item)!.sewn, near = within(b, 1).some(c => cellsOf(a).some(o => o[0] === c[0] && o[1] === c[1])); return near && (a.item === b.item ? !!pieceOf(a.item)!.loner : !!sewn && ('push' in sewn || 'area' in sewn && !!sewn.smothers)); };
+const stops = (board: Board, by: number, id: number) => { const a = board.pieces[by]!, b = board.pieces[id]!, sewn = pieceOf(a.item)!.sewn, near = within(b, 1).some(c => cellsOf(a).some(o => o[0] === c[0] && o[1] === c[1])); return near && !!pieceOf(a.item)!.chokes || near && (a.item === b.item ? !!pieceOf(a.item)!.loner : !!sewn && ('push' in sewn || 'area' in sewn && !!sewn.smothers)); };
 function whyOf(board: Board, id: number, does: Working): Why | null {
   const why = reasonFor(board, id, does);
   if (why?.k !== 'needs' || SPOTS.on === 'off') return why;
@@ -203,7 +204,9 @@ function reasonFor(board: Board, id: number, does: Working): Why | null {
   if (isDry(does, id)) return dry;
   if (info.conducts) return !SPIRIT.on ? needs({ what: 'energy' }) : !does.flows.some(f => f.to === id) ? dry : does.flows.some(f => f.from === id) ? null : needs({ what: 'draws', place: 'touching' });
   const by = does.off.get(id);
-  if (by !== undefined) { const item = itemAt(by), { sewn } = pieceOf(item)!, lacks = !stops(board, by, id) && info.needs; return { k: lacks ? lacks === 'light' ? 'dark' : 'calm' : item === placed.item ? 'another' : sewn && 'area' in sewn ? 'touches' : 'pointed', item }; }
+  if (TOUCH.on && by === undefined && info.gifts) return mine.length ? null : needs({ what: 'gear', place: 'touching' });
+  if (TOUCH.on && by === undefined && info.chain) return does.chains.some(l => l.from === id) ? null : needs({ what: info.chain.starts ? 'triggered' : 'gear', place: 'touching' });
+  if (by !== undefined) { const item = itemAt(by), { sewn } = pieceOf(item)!, lacks = !stops(board, by, id) && info.needs; return { k: lacks ? lacks === 'light' ? 'dark' : 'calm' : pieceOf(item)!.chokes ? 'touches' : item === placed.item ? 'another' : sewn && 'area' in sewn ? 'touches' : 'pointed', item }; }
   // An element patch works once it reaches something. Where other elements were stronger everywhere, it says which.
   if (isElemental(placed.item)) {
     if (does.currents.some(c => c.by.includes(id))) return null;

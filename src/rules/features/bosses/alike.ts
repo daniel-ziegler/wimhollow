@@ -30,7 +30,7 @@ export const HOMEWARD = Math.PI / 4;
 
 /** What someone is told about the part that a boss dropped. The recipe of its patch comes with the first pendant (`WITH_PENDANT`) or a later step of the patches (patch-order.ts), so for some people it isn't there yet. */
 export const aboutPart = (adventure: Adventure, player: Player, whose: 'Its' | 'Her', part: ItemId, patch: ItemId & RecipeId) =>
-  adventure.hasLearned(player, patch) || ((WITH_PENDANT as readonly RecipeId[]).includes(patch) && hadPendant(adventure, player)) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch. Craft it in your Patchwork.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
+  adventure.hasLearned(player, patch) || ((WITH_PENDANT as readonly RecipeId[]).includes(patch) && hadPendant(adventure, player)) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch. You can craft it anywhere.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
 
 /** So close to where a boss lives, in tiles, it waits for people to step aside before it comes back, and for so many seconds. Then its body moves them aside, or it would never come while a friend waits for it right there. */
 const ASIDE = { near: 3, waits: 8 } as const;
