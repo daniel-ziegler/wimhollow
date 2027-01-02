@@ -217,7 +217,7 @@ export const WEAPONS = {
     { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 350, contact: 220, damage: 11, stagger: 18, push: 1, pull: 0.85, reach: 2, arc: 1, charges: true },
     { time: 390, contact: 220, damage: 5, stagger: 10, push: 0.3, pull: 0.4, reach: 2.35, arc: Math.PI, charges: true, leads: true },
-    { time: 820, contact: 240, damage: 20, stagger: 34, push: 7, pull: 1.5, seeks: 1.4, reach: 2.6, arc: 1.2, charges: true },
+    { time: 820, contact: 200, damage: 20, stagger: 34, push: 7, pull: 1.5, seeks: 1.4, reach: 2.6, arc: 1.2, charges: true },
   ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true, walks: 1 }, then: [
     // It hits whoever they pass on the way, at that moment (`RAMS` in nightglass-shield.ts), and nobody by itself.
     { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true, walks: 1 },

@@ -1,7 +1,7 @@
 // A glimmer of light that flies off from you, straight toward something that your Treasure map marks nearby, once, and is gone. It is the light of the Emberwood Greatbow (view/ether.ts), in the color of the find. Which finds, and when one is announced again: client/find-leads.ts.
 import * as THREE from 'three';
 import { clamp } from '../../../rules/numbers';
-import { findLead, findLeads, LEAD_TONES, leadId, toldFor } from '../../find-leads';
+import { findLeads, LEAD_TONES, leadId, toldFor } from '../../find-leads';
 import type { Find } from '../../finds-near';
 import type { Game } from '../../game';
 import { Ether } from '../ether';
@@ -31,7 +31,7 @@ function live(game: Game): Scene {
     group, first: () => [make().mesh],
     welcome() { for (const id of [...flying.keys()]) forget(id); },
     frame(now) {
-      const passed = Math.min(100, now - before), on = findLead.how === 'glimmer' || findLead.how === 'both', leads = on ? findLeads(game) : [], you = game.me?.shown, clock = performance.now(); before = now;
+      const passed = Math.min(100, now - before), leads = findLeads(game), you = game.me?.shown, clock = performance.now(); before = now;
       if (!you || (!leads.length && !flying.size)) return;
       for (const find of leads) {
         const id = leadId(find), age = toldFor(find, clock);

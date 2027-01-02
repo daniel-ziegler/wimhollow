@@ -24,8 +24,8 @@ const TRYING = BOSS_KINDS.some(kind => TRY.includes(`show=${kind}`));
 const nameOf = (kind: BossKind, last: boolean) => (last ? 'The Midnight Seamantis' : NAMES[kind]);
 /** The first time that the paper dolls close around you. */
 const RING = 'The paper dolls are closing in! Break one of them to get out.', RINGED = 'met-dolls';
-/** Its health shows for whoever is this near, in tiles. */
-const NEAR = 14;
+/** Its health shows for whoever comes this near, in tiles. It goes only once they are much further away, and have been for a while: with one distance for both, the bar and the wide view came and went with every step across it (Tobias, in-game comment 1133). */
+const NEAR = 14, LEAVES = { far: 27, after: 3000 };
 const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'Brightbeard', snufferer: 'The Pandragon' };
 /** The two bosses after the Tollstorm have no songs of their own yet, so they borrow the waltz of the Seamantis. */
 const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' || kind === 'snufferer' ? 'seamantis' : kind}` as const;
@@ -64,7 +64,7 @@ export const bosses: StartScreen = app => {
   /** Whether you are tied right now. */
   let bound = false, shadowed = false, ringed = false, isLast = false;
   /** Whose health the bar shows. */
-  let shown: BossKind | null = null, rising = false, named = 0, before = 0, calming = false, since = 0;
+  let shown: BossKind | null = null, rising = false, named = 0, before = 0, calming = false, since = 0, /** When you were last anywhere near it. */ close = 0;
   const hide = (kind: BossKind) => { if (shown !== kind) return; shown = null; bar.hidden = true; storm.classList.remove('on'); if (kind === 'snufferer') app.room(null); calm(); };
   const calm = () => { if (rising) app.look(null); rising = false; title.hidden = true; clearTimeout(named); };
 
@@ -122,7 +122,8 @@ export const bosses: StartScreen = app => {
         if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3 && m.act !== 'feast') { kept.write(SHADOWS, met + 1); app.say(isLast ? CLONE : SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') darken(((m.more.dusk ?? []) as [number, number][]).find(([id]) => id === app.game.you)?.[1] ?? 0);
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined, m.more.ring as Parameters<typeof tied>[1]);
-        const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
+        const away = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z); if (away < LEAVES.far) close = performance.now();
+        const near = away < NEAR || (shown === kind && performance.now() - close < LEAVES.after);
         if (!near) { hide(kind); return; }
         shown = kind;
         if (m.act === 'rise' && !rising && m.age < 1) {

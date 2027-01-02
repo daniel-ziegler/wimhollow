@@ -44,6 +44,7 @@ import { SPIRIT, type Energy } from '../../../rules/spirit';
 import { WITH_PENDANT } from '../../../rules/teaches';
 import { spiritOf } from '../../spirit';
 import { batteryOf, batteryOver, cellBack, isCell, isSip, sipBack } from './patchwork-battery';
+import { TANK } from '../../../rules/tank-trial';
 import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { leadCard } from './lead-card';
@@ -198,7 +199,8 @@ function levelMark(cells: readonly Cell[], level: number, element: Kind, top: bo
 }
 /** The order in which chains go off, above the light and the arrows. */
 function chainNumbers(pieces: readonly Placed[], does: Working): string {
-  const orders = does.chains.length ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
+  // On the pages for the tank the card beside it shows the order, with pictures.
+  const orders = does.chains.length && !TANK.on ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
   return orders && `<g class="runs-over">${orders}</g>`;
 }
 /** A patch that uses energy and isn't connected: a drop with nothing in it. */
