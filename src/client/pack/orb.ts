@@ -27,11 +27,13 @@ const MANNERS: Record<OrbOf, Manner> = {
   wind: { colors: ['#57a59c', '#a5ddd0', '#e6fbf3', '#ffffff', '#bdeee2'], torn: 1, fast: 1.3, turns: 1.9, flares: 0, sharp: 0, light: 0.45, tail: 4.8 },
 };
 
-/** How far the square reaches around its middle, in its own radius: to the front, to both sides, and behind it past the end of its tail. */
-const ROOM = { front: 3.2, side: 3.1, back: 2.6 } as const;
-const VERTEX = /* glsl */`uniform vec3 uAt, uA, uB; uniform float uLong, uNear; out vec2 vP;
-void main() { vP = vec2(mix(-max(${ROOM.front.toFixed(1)}, uLong + ${(ROOM.back - 1).toFixed(1)}), ${ROOM.front.toFixed(1)}, uv.x), mix(-${ROOM.side.toFixed(1)}, ${ROOM.side.toFixed(1)}, uv.y)); vec4 v = viewMatrix*vec4(uAt + uA*vP.x + uB*vP.y, 1.); v.z += uNear; gl_Position = projectionMatrix*v; }`;
-const FRAGMENT = /* glsl */`precision highp float; in vec2 vP; out vec4 o;
+/** How far its light reaches in its own radius, and how much further behind it for each radius of its tail. The square is as large as that, or the light would end in a straight line. */
+const LIGHT = { far: '3.05', tail: '.32' } as const;
+/** How steeply the camera looks down: so much higher is what stands one tile closer to it. */
+const STEEP = '.643';
+const VERTEX = /* glsl */`uniform vec3 uAt, uA, uB; uniform float uLong, uNear; out vec2 vP; out float vHigh;
+void main() { float far = ${LIGHT.far} + .1; vP = vec2(mix(-far*(1. + ${LIGHT.tail}*uLong), far, uv.x), mix(-far, far, uv.y)); vec3 w = uAt + uA*vP.x + uB*vP.y; vHigh = w.y + uNear*${STEEP}; vec4 v = viewMatrix*vec4(w, 1.); v.z += uNear; gl_Position = projectionMatrix*v; }`;
+const FRAGMENT = /* glsl */`precision highp float; in vec2 vP; in float vHigh; out vec4 o;
 uniform vec3 uColors[5]; uniform float uTime, uSeed, uLong, uSolid, uLight; uniform vec4 uHow; uniform vec2 uMore;
 ${NOISE}
 // How many flares it has around it and how far each one reaches here. They bend, grow and shrink by themselves, and a few are much longer than the others.
@@ -69,7 +71,7 @@ void main() {
   // The edge lets a little of the ground through, and tears off into nothing at the end of the tail.
   float solid = body*mix(.5 + 2.6*clamp(h, 0., .16), 1., m)*(1. - .55*smoothstep(.45, 1., back));
   // Its light: strong close by and far away almost nothing, and longer behind it.
-  vec2 g = vec2(vP.x < 0. ? vP.x/(1. + .32*uLong) : vP.x, vP.y); float gd = length(g), fall = max(0., 1. - gd/3.05); float light = uLight*(.8*exp(-gd*gd*.62) + .36*exp(-gd*gd*.2))*fall*(.92 + .08*sin(T*9.));
+  vec2 g = vec2(vP.x < 0. ? vP.x/(1. + ${LIGHT.tail}*uLong) : vP.x, vP.y); float gd = length(g), fall = max(0., 1. - gd/${LIGHT.far})*smoothstep(0., .7, vHigh); /* Where it would go into the ground it fades before. */ float light = uLight*(.8*exp(-gd*gd*.62) + .36*exp(-gd*gd*.2))*fall*(.92 + .08*sin(T*9.));
   // Soft rays reach out of one that shines, each by itself, and wander slowly.
   if (uHow.w > 0.) { float ray = ns(vec2(cos(a*1. + T*.12)*3.1 + 7., sin(a*1. + T*.12)*3.1 + T*.35 + uSeed))*.6 + ns(vec2(cos(a - T*.2)*6. + 20., sin(a - T*.2)*6. + uSeed))*.4; light += uLight*min(1., uHow.w*1.6)*.85*smoothstep(.5, .74, ray)*exp(-gd*.95)*fall*smoothstep(.5, 1., gd); }
   float veil = light*.66*(1. - solid);
@@ -99,7 +101,7 @@ export class Orb {
     const u = this.mesh.material.uniforms, { light: own, tail: long, flares: usual } = this.manner; X.set(1, 0, 0).applyQuaternion(facing); Y.set(0, 1, 0).applyQuaternion(facing);
     const a = way ? W.copy(way as THREE.Vector3).dot(X) : 1, b = way ? W.dot(Y) : 0, n = Math.hypot(a, b) || 1;
     u.uAt!.value.copy(at); u.uA!.value.copy(X).multiplyScalar(a / n * r).addScaledVector(Y, b / n * r); u.uB!.value.copy(X).multiplyScalar(-b / n * r).addScaledVector(Y, a / n * r);
-    u.uTime!.value = this.begins + now / 1000; u.uLong!.value = way ? long * clamp(tail) : 0; u.uSolid!.value = solid; u.uLight!.value = own * light; u.uNear!.value = 0.35 + r; u.uHow!.value.w = flares ?? usual; this.mesh.visible = r > 0.004 && solid > 0.01;
+    u.uTime!.value = this.begins + now / 1000; u.uLong!.value = way ? long * clamp(tail) : 0; u.uSolid!.value = solid; u.uLight!.value = own * light; u.uNear!.value = 0.35 + 1.5 * r; u.uHow!.value.w = flares ?? usual; this.mesh.visible = r > 0.004 && solid > 0.01;
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.material.dispose(); }
 }
