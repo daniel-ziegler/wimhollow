@@ -1,10 +1,10 @@
 // When you see that an enemy hit you. The rules decide it as its blow begins, and everyone sees enemies a little later than the rules, so the flash came while the blow was still
-// drawn back. With this, an enemy catches up while it draws back, and the flash waits until its blow is there. On trial: `/?test=feel&blows=met`.
+// drawn back. With this, an enemy catches up while it draws back, and the flash waits until its blow is there. `/?test=feel&blows=today` shows it as it was.
 import type { ImpKind } from '../rules/features/kinds';
 import type { SeenImp } from './fight';
 
 /** lead: by how much it catches up, and lands: how long a blow takes to get to you, in milliseconds. near: whose blow it can have been, in tiles. fast: what goes faster than this is leaping, in tiles a second, and has to land where it is drawn. */
-export const MEETS = { on: false, lead: 75, lands: 45, near: 7, fast: 3 };
+export const MEETS = { on: true, lead: 75, lands: 45, near: 7, fast: 3 };
 /** Whose blow counts for the rules in the moment in which it begins. Others, such as the Totterstack, count later, when people see it land anyway. */
 const AT_ONCE: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'thistlurk', 'huffball', 'barkguard', 'fleecer', 'oompaw']);
 const CALM: ReadonlySet<string> = new Set(['sprout', 'idle', 'chase', 'hurt', 'dead', 'lurk', 'tired', 'stunned', 'dizzy', 'topple']);
