@@ -521,6 +521,9 @@ function energyGoal(game: Game): Goal[] {
 }
 /** What to do while the Seamantis doesn't wake yet, because everyone has to be ready and there. */
 const WAITING = { behind: 'Wait for your friends to catch up', apart: 'Meet your friends at the Seamantis' } as const;
+/** What the friend who is furthest behind has to do next. Only waiting told nobody how to help them. The list shows a goal's words as HTML, and a name can't have any in it (rules/names.ts). */
+const STILL: { readonly [S in GuideStep]?: string } = { puzzle: 'solve the first puzzle', bench: 'put down a workbench', axe: 'craft an axe', wood: 'cut down a tree', pick: 'craft a pickaxe', rock: 'break a gray rock', garden2: 'solve the second puzzle', planter: 'put down a planter', seed: 'plant a gem seed', garden3: 'solve the third puzzle', sword: 'craft a weapon', imps: 'beat thistle imps', boots: 'craft Woven Boots' };
+const waitingFor = ({ why, who }: NonNullable<GoalsNews['waits']>): string => { const still = who && STILL[who.step]; return still ? `Wait for ${who.name}, who still has to ${still}` : WAITING[why]; };
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
 /** Whether the Seamantis still waits for you in her glade: until you have beaten her, and once more as the Midnight Seamantis after both bosses behind the storm doors. */
@@ -754,7 +757,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     boots: () => craft('Craft Woven Boots', 'leather_boots'),
     mantis: () => {
       const at = map.mantis, waits = now === 'mantis' && fightOf(game).boss?.resting !== false ? TOLD.get(game)?.waits : undefined;
-      return { text: waits ? WAITING[waits.why] : (now === 'mantis' ? !isFighting(game) : !isPast('mantis')) ? 'Find the Seamantis' : 'Beat the Seamantis', ...(waits && { count: `${waits.ready}/${waits.all}` }), places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: waits ? (waits.why === 'behind' ? 'go.wait' : 'go.meet') : 'go.mantis', leads: 'new.mantis' };
+      return { text: waits ? waitingFor(waits) : (now === 'mantis' ? !isFighting(game) : !isPast('mantis')) ? 'Find the Seamantis' : 'Beat the Seamantis', ...(waits && { count: `${waits.ready}/${waits.all}` }), places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: waits ? (waits.why === 'behind' ? 'go.wait' : 'go.meet') : 'go.mantis', leads: 'new.mantis' };
     },
     sew: () => ({ text: sewOn('patch'), names: { Patchwork: 'patchwork' }, places: () => [], line: 'go.sew', about: 'now.sew' }),
   };
