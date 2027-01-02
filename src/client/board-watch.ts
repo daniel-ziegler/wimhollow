@@ -63,14 +63,14 @@ export class BoardWatch {
     const on = boardElement(), shows = on?.checkVisibility() ?? false, practises = document.getElementById('patch-practice') !== null;
     if (practises !== this.practises) { this.practises = practises; this.add('practice', practises ? 'starts' : 'ends'); }
     if (on && shows && !this.open) {
-      this.open = { on, at: this.now(), offered: '' };
+      this.open = { on, at: performance.now(), offered: '' };
       this.add('open', performance.now() - this.byAt < 2500 ? this.by : '', this.board as unknown as Plain, this.numbers(on));
       if (this.heard !== on) { this.heard = on; this.follow(on); }
     } else if (!shows && this.open) {
       this.rested();
       const { at, on: was } = this.open;
       this.open = null;
-      this.add('close', Math.round(this.now() - at), this.board as unknown as Plain, this.numbers(was));
+      this.add('close', Math.round((performance.now() - at) / 1000), this.board as unknown as Plain, this.numbers(was));
     }
     if (!this.open) return;
     const offered = [...this.open.on.querySelectorAll<HTMLElement>('.picks [data-pick]')].filter(e => !e.classList.contains('waits')).map(e => e.dataset.pick!), all = offered.join();

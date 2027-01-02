@@ -17,8 +17,13 @@ import { hasReached, isOnOwn, wasMantisBeaten } from './guide-steps';
 const SHARED: readonly unknown[] = ['branch', 'stone', 'gem_seed', 'brook_flax'];
 /** For each further person who plays, this share of what lies there gets one more beside it. Up to MOST people count. */
 const SHARE = 0.6, MOST = 4;
-/** Of brook flax all of it, because friends who start together all want their first bags at once. */
-const shareOf = (item: unknown) => (item === 'brook_flax' ? 1 : SHARE);
+/** Fewer sticks and stones: with more, Becca found far too many lying around in a group. Of brook flax all of it, because friends who start together all want their first bags at once. */
+const SHARES: { readonly [item: string]: number | undefined } = { branch: 0.3, stone: 0.3, brook_flax: 1 };
+const shareOf = (item: unknown) => SHARES[String(item)] ?? SHARE;
+/** Whether the one lying there gets an extra one for this many people. Always the same answer, so a smaller share only takes some of them away. */
+const getsExtra = (item: unknown, id: number, group: number) => chance(id, group, 337) < shareOf(item);
+/** An extra stick or stone from when there were more of them. */
+const isTooMany = ({ state }: Thing) => (state.item === 'branch' || state.item === 'stone') && Number(state.group) > 1 && !getsExtra(state.item, Number(state.of), Number(state.group));
 /** The extra ones come where nobody is this close, in tiles. */
 const UNSEEN = 14;
 /** How often to look, and how many come at once, so that a group arriving isn't hundreds of messages in one moment. */
@@ -30,11 +35,10 @@ export const CROWDED = { most: 12, within: 12 };
 /** Whether this world has beaten the Seamantis, ever. Tobias: from then on there are far too many stones. So nobody gets extra ones any more, and those at ponds take as long as everything else. */
 export const hasStonesEnough = (adventure: Adventure) => adventure.recall(backAt('seamantis')) !== undefined;
 const isExtraStone = ({ state }: Thing) => state.item === 'stone' && Number(state.group) > 1;
-/** Takes the extra stones away again, which only `layForGroup` lays. What people drop or put down is `loot` and stays. A few at a time where nobody sees it, or all at once while a world opens. */
-export function clearExtraStones(adventure: Adventure, most = AT_ONCE) {
-  if (!hasStonesEnough(adventure)) return;
-  const people = [...adventure.players.values()];
-  for (const thing of adventure.thingsOf('pickup').filter(t => isExtraStone(t) && people.every(p => far(p, t) >= UNSEEN)).slice(0, most)) adventure.remove(thing);
+/** Takes extra stones away again once there are enough, and always the extra sticks and stones that are too many. Only `layForGroup` lays those. What people drop or put down is `loot` and stays. A few at a time where nobody sees it, or all at once while a world opens. */
+export function clearExtra(adventure: Adventure, most = AT_ONCE) {
+  const people = [...adventure.players.values()], enough = hasStonesEnough(adventure);
+  for (const thing of adventure.thingsOf('pickup').filter(t => ((enough && isExtraStone(t)) || isTooMany(t)) && people.every(p => far(p, t) >= UNSEEN)).slice(0, most)) adventure.remove(thing);
 }
 
 type Closed = readonly (Spot & { radius: number })[];
@@ -113,7 +117,7 @@ export function layForGroup(adventure: Adventure, closed: () => Closed, hidden: 
   const people = [...adventure.players.values()], many = Math.min(people.length, MOST);
   if (!many || adventure.now - (looked.get(adventure) ?? -EVERY_MS) < EVERY_MS) return;
   looked.set(adventure, adventure.now);
-  clearExtraStones(adventure);
+  clearExtra(adventure);
   if (many < 2) return;
   let none = full.get(adventure);
   if (!none) full.set(adventure, none = new Set());
@@ -126,7 +130,7 @@ export function layForGroup(adventure: Adventure, closed: () => Closed, hidden: 
     if (near < UNSEEN + 4) continue;
     for (let group = 2; group <= many; group++) {
       const key = `${thing.id}:${group}`;
-      if (chance(thing.id, group, 337) < shareOf(thing.state.item) && !have.has(key) && !none.has(key)) wanted.push({ thing, group, key, near });
+      if (getsExtra(thing.state.item, thing.id, group) && !have.has(key) && !none.has(key)) wanted.push({ thing, group, key, near });
     }
   }
   if (!wanted.length) return;

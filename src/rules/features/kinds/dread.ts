@@ -37,28 +37,30 @@ export const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt', 'imp'
 export const sturdyOf = (kind: ImpKind, rank: number): number => (isDread(kind, rank) ? kind === 'bellstilt' ? BLOOM.sturdy[tierOf(rank)] ?? 1 : (SMALL.has(kind) ? STURDY_SMALL : STURDY)[tierOf(rank)] ?? 1 : 1);
 export const fierceOf = (kind: ImpKind, rank: number): number => (isDread(kind, rank) ? FIERCE[tierOf(rank)] ?? 1 : 1);
 export const mostOf = (kind: ImpKind, rank: number): number | undefined => (isDread(kind, rank) && FIERCE[tierOf(rank)] ? HEAVY.most : undefined);
+/** One that goes easy on people has the attack of an Elite all the same once this part of its harm is left. */
+const SIGNS_FROM = 0.75;
 /** Whether this one has the attack of an Elite. */
-export const isScary = ({ kind, rank = 0, mild }: { readonly kind: ImpKind; readonly rank?: number; readonly mild?: number | undefined }) => !mild && isDread(kind, rank) && isFrom('elite', rank);
+export const isScary = ({ kind, rank = 0, mild }: { readonly kind: ImpKind; readonly rank?: number; readonly mild?: number | undefined }) => (!mild || mild >= SIGNS_FROM) && isDread(kind, rank) && isFrom('elite', rank);
 /** In the wild one person often meets an Elite alone, and nobody wins alone against a scary one (`npm run balance:lone`). So there they are as before: `mild` stands on that enemy, with the part of its harm that is left, and `health` is the part of its health. The same goes for strongholds, where even good groups of four won only about half of their fights with the scary ones. Only the camps (camp-grounds/) have those, and those that are meant for one or two people go easy on so few (`ease`). */
 export const isWildMild = (kind: ImpKind, rank: number): boolean => !LIKED.has(kind) && isDread(kind, rank) && isFrom('elite', rank);
 /** Whether one that comes into the world here is such a mild one. The lab has only scary ones. */
 export const isMildAt = (map: WorldMap, kind: ImpKind, rank: number, at: { readonly x: number; readonly z: number }): boolean => !DREAD.below && isWildMild(kind, rank) && !inCampAt(map, at);
 export const mildOf = (kind: ImpKind, rank: number): { health: number; harm: number } => ({ health: 1 / sturdyOf(kind, rank), harm: 1 / fierceOf(kind, rank) });
-/** What an Elite of a small camp is for so few people, next to a mild one: so many times its health and its harm. Four meet all its attacks, but a small kind such as an imp isn't yet as sturdy as in a large camp: from three to four its health would be more than twice as much (6 instead of 2.5), and four did worse than three. With the full strength right from the second person on, a pair took seven times as long as somebody alone, and a friend made it harder (`npm run balance:crowds`). */
-export const FEW: { readonly [people: number]: { readonly health: number; readonly harm: number } } = { 1: { health: 1, harm: 1 }, 2: { health: 1.7, harm: 1 }, 3: { health: 2.5, harm: 1.3 }, 4: { health: 3.5, harm: Infinity } };
+/** What an Elite of a small camp is for so few people, next to a mild one: so many times its health and its harm. It gets stronger step by step: four meet its big attack, with about four fifths of its harm, and only five the quick hits in between (NICKS) and all of its harm and health. When all of that came at four, four fighters without a tank or healer won 0 of 12 where three won 12. With the full strength right from the second person on, a pair took seven times as long as somebody alone, and a friend made it harder (`npm run balance:crowds`). */
+export const FEW: { readonly [people: number]: { readonly health: number; readonly harm: number } } = { 1: { health: 1, harm: 1 }, 2: { health: 1.7, harm: 1 }, 3: { health: 2.5, harm: 1.3 }, 4: { health: 3.5, harm: 1.6 } };
 /** Stands for a camp that goes easy on nobody. */
 export const FULL = 5;
 const partFor = (kind: ImpKind, rank: number, people: number): { health: number; harm: number } => {
   const few = FEW[people], mild = mildOf(kind, rank);
   return few ? { health: Math.min(1, mild.health * few.health), harm: Math.min(1, mild.harm * few.harm) } : { health: 1, harm: 1 };
 };
-/** Settles one that nobody has touched yet for so many people: mild for one, sturdier for two and three, with all its attacks from four on, and in full for FULL. Says whether anything changed. */
+/** Settles one that nobody has touched yet for so many people: mild for one, sturdier for two and three, with its big attack for four, and in full for FULL. Says whether anything changed. */
 export function ease(imp: { readonly kind: ImpKind; readonly rank: number; lasts?: number; mild?: number; eased?: number }, people: number): boolean {
   const { kind, rank, eased = FULL } = imp, now = Math.min(FULL, Math.max(1, people));
   if (eased === now || !isWildMild(kind, rank)) return false;
   imp.lasts = (imp.lasts ?? 1) * partFor(kind, rank, now).health / partFor(kind, rank, eased).health;
   imp.eased = now;
-  if (now < 4) imp.mild = partFor(kind, rank, now).harm; else delete imp.mild;
+  if (now < FULL) imp.mild = partFor(kind, rank, now).harm; else delete imp.mild;
   return true;
 }
 /** Call it after any change of what makes them last longer. */

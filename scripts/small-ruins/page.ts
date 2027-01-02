@@ -47,7 +47,7 @@ function spread(sharp) {
 /** Breaks a text into lines that fill a plate as large as they can. */
 function linesOf(text, wide, tall) {
   const words = text.split(' '), most = longOf('M', 10); let best = null;
-  for (let long = 60; long < 900; long += 4) { const lines = []; let line = ''; for (const w of words) { const next = line ? `${line} ${w}` : w; if (line && longOf(next, 10) > long) { lines.push(line); line = w; } else line = next; } lines.push(line); const widest = Math.max(...lines.map(l => longOf(l, 10))), size = Math.min(.115, wide / widest * 10, tall / (lines.length * 1.5 - .5)); if (!best || size > best.size + 1e-4) best = { size, lines }; }
+  for (let long = 60; long < 900; long += 4) { const lines = []; let line = ''; for (const w of words) { const next = line ? `${line} ${w}` : w; if (line && longOf(next, 10) > long) { lines.push(line); line = w; } else line = next; } lines.push(line); const widest = Math.max(...lines.map(l => longOf(l, 10))), size = Math.min(.125, wide / widest * 10, tall / (lines.length * 1.5 - .5)); if (!best || size > best.size + 1e-4) best = { size, lines }; }
   return best;
 }
 window.paintRuin = id => {

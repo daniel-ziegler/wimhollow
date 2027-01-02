@@ -137,6 +137,19 @@ describe('raised floors, windows and styles', () => {
     expect(goes(21.5, 21.5, 0, 1).z).toBeGreaterThan(24.5);
     expect(goes(21.5, 21.5, 1, 0).x).toBeLessThan(23.1);
   });
+  it('swap a whole roof at once, whichever way it is turned in hand, and give back all that it was made of', () => {
+    const ann = join('Ann', 9), { x, z } = ann.me, at = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }, roofs = () => [...room['world'].land.ofKind('roof')];
+    for (let i = 0; i < 20; i++) ann.say({ t: 'ask', feature: 'testing', ask: { give: 'stone' } });
+    const before = ann.bag();
+    for (const dx of [0, 1, 2]) ann.ask({ build: 'roof', x: at.x + dx, z: at.z, style: 'oak' });
+    ann.ask({ build: 'roof', x: at.x, z: at.z, style: 'oak', cut: 'chimney', on: 0 });
+    expect(roofs()).toHaveLength(3);
+    ann.ask({ build: 'roof', over: roofs()[2]!.id, style: 'clay', turn: 1 });
+    expect(roofs().map(t => `${t.state.style} ${t.state.turn} ${t.state.cut ?? ''}`).sort()).toEqual(['clay 0 ', 'clay 0 ', 'clay 0 chimney']);
+    for (let i = 0; i < 4; i++) for (const t of roofs()) ann.ask({ take: t.id });
+    expect(roofs()).toHaveLength(0);
+    expect(ann.bag()).toEqual(before);
+  });
   it('give back exactly what they took, also in place of another piece', () => {
     const ada = join('Ada', 5), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', ...spot!.edge, style: 'leaf' });

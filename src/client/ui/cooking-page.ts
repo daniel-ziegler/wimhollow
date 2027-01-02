@@ -102,7 +102,16 @@ export function cookSign(hints = true): string {
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i>${says && `<small>${says}</small>`}</div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
-export const CARD_MS = { plain: 3200, new: 5500 } as const;
+export const CARD_MS = { plain: 1600, new: 2800 } as const;
+/** The last click or key of the cooking itself often comes just as the card does, and must not close it unseen. */
+const CARD_LEAST_MS = 350;
+/** The next click or key closes the card of a finished dish, and still does what it was for. Call it before the window listens to keys itself. */
+export function closeOnNext(card: HTMLElement) {
+  let since = 0;
+  new MutationObserver(() => { if (!card.hidden) since = performance.now(); }).observe(card, { attributeFilter: ['hidden'] });
+  const close = (e: Event) => { if (!card.hidden && !(e as KeyboardEvent).repeat && performance.now() - since > CARD_LEAST_MS) card.hidden = true; };
+  addEventListener('pointerdown', close, true); addEventListener('keydown', close, true);
+}
 /** Where the finished dish is. The server has put it there by the time this is asked, and lays it on the ground if the bag is full. */
 export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft kept">${bag[item] ? `In your bag: ${bag[item]}` : 'Your bag is full, so it lies beside you.'}</p>`;
 /** Says once that you reached a new level, or nothing. */
