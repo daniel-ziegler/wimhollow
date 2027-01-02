@@ -19,10 +19,10 @@ export const heatAfter = (burned: number) => EMBER.from + (EMBER.to - EMBER.from
 /** blows, least: as in FLASH. part: what each Glow does to everyone near with each hit. weaker: so much less harm from whoever a ring hits. stronger: so much more damage for whoever made it, and for friends within `near` of it. Times in milliseconds. A new ring only renews them. */
 export const LIGHT = { blows: 0.15, least: 4, part: 0.01, weaker: 0.4, weakFor: 5000, stronger: 0.25, strongFor: 5000, near: 5 };
 /** Really different versions of each, to choose between on that page. features/base-ways.ts does what is more than numbers.
- * fire: it grows hotter by itself, or your Finisher lights the ground and everyone who stands there burns hotter the more you feed it.
- * shadow: your clone only copies you, or it also repeats your last Finisher when you dash through its target.
- * radiance: a ring goes off on the enemy, or a light falls out of it, which somebody has to fetch. */
-export const WAYS: { fire: 'grows' | 'bonfire'; shadow: 'copies' | 'through'; radiance: 'rings' | 'lights' } = { fire: 'grows', shadow: 'copies', radiance: 'rings' };
+ * fire: it grows hotter by itself, or your Finisher lights the ground and everyone who stands there burns hotter the more you feed it, or your Finisher makes the fire on its target hotter and throws it on everyone near.
+ * shadow: your clone only copies you, or it also repeats your last Finisher when you dash through its target, or it strikes along with a Finisher from the open side of its target.
+ * radiance: a ring goes off on the enemy, or a light falls out of it, which somebody has to fetch, or your Finisher makes one burst out of all enemies near that are full of it. */
+export const WAYS: { fire: 'grows' | 'bonfire' | 'torch'; shadow: 'copies' | 'through' | 'side'; radiance: 'rings' | 'lights' | 'dawn' } = { fire: 'grows', shadow: 'copies', radiance: 'rings' };
 export const usualWays = () => { WAYS.fire = 'grows'; WAYS.shadow = 'copies'; WAYS.radiance = 'rings'; };
 /** The really different ones. */
 export const boldWays = () => { WAYS.fire = 'bonfire'; WAYS.shadow = 'through'; WAYS.radiance = 'lights'; };
@@ -32,6 +32,12 @@ export const BONFIRE = { reach: 1.7, wider: 0.35, widest: 3.8, heat: 1, hotter: 
 export const THROUGH = { part: 1, near: 0.7, keeps: 8000 };
 /** lands: how long a light is in the air. far: how far from the enemy it comes down. near: how close somebody has to come. lasts: after this it goes off by itself. times, reach: how hard and how far the ring of one that was fetched goes, and `alone` how hard one that wasn't. most: so many lie there at once, and then the oldest goes off. */
 export const LIGHTS = { lands: 420, far: 2.4, near: 1, lasts: 6000, times: 2, reach: 4, alone: 1, most: 6 };
+/** heat: of whoever starts to burn, as in BONFIRE. Each Finisher makes its target hotter by `step`, up to `hottest`, and everyone within `near` of it then burns as hot and as full. */
+export const TORCH = { heat: 0.35, step: 0.4, hottest: 2.5, near: 3 };
+/** part: how much of the Finisher the clone does on top of what it copies anyway. wide: how far from the middle of the open side you may stand, and turns, more: how far on the next one opens, to either side, all in radians. */
+export const SIDE = { part: 1, wide: 1.05, turns: 1.5, more: 0.9 };
+/** part: of the Finisher's damage, for the first enemy that is full of Glow. Each further one within `near` adds `more` of that, and each Glow too many `extra`. reach: of the burst, and `wider` for each of them, up to `widest`. */
+export const DAWN = { part: 0.5, near: 4.5, more: 0.45, extra: 0.06, reach: 2.6, wider: 0.45, widest: 5.5 };
 /** What is different in their Hold. */
 export const baseHold = (element: Element, hold: Hold): Hold =>
   element === 'shadow' && BASES.shadow && hold.marks ? { ...hold, marks: { ...hold.marks, part: DARK.part } }

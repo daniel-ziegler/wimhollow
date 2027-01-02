@@ -9,11 +9,12 @@ const CROWDS = [['One that never falls', 'cub.elite,still'], ['One strong enemy'
 const LONG = [['A boss', 'seamantis'], ['Five that fight', 'imp.veteran*5'], ['Ten that fight', 'imp.veteran*10'], ['One that never falls', 'cub.elite,still']] as const;
 /** The versions of each element, and what turns each of them on. */
 const FORMS = [
-  { name: 'Fire', ways: [['Grows by itself', () => { WAYS.fire = 'grows'; }], ['A place you hold', () => { WAYS.fire = 'bonfire'; }]] },
-  { name: 'Shadow', ways: [['Your clone copies you', () => { WAYS.shadow = 'copies'; }], ['Dash through', () => { WAYS.shadow = 'through'; }]] },
-  { name: 'Radiance', ways: [['Rings', () => { WAYS.radiance = 'rings'; }], ['Lights to fetch', () => { WAYS.radiance = 'lights'; }]] },
+  { name: 'Fire', ways: [['Grows by itself', () => { WAYS.fire = 'grows'; }], ['A place you hold', () => { WAYS.fire = 'bonfire'; }], ['Throw the heat', () => { WAYS.fire = 'torch'; }]] },
+  { name: 'Shadow', ways: [['Your clone copies you', () => { WAYS.shadow = 'copies'; }], ['Dash through', () => { WAYS.shadow = 'through'; }], ['Strike from the open side', () => { WAYS.shadow = 'side'; }]] },
+  { name: 'Radiance', ways: [['Rings', () => { WAYS.radiance = 'rings'; }], ['Lights to fetch', () => { WAYS.radiance = 'lights'; }], ['One burst of all light', () => { WAYS.radiance = 'dawn'; }]] },
 ] as const;
-const chosen = (name: string) => { const all = FORMS.find(f => f.name === name)!.ways; return all[+(WAYS.fire === 'bonfire' && name === 'Fire' || WAYS.shadow === 'through' && name === 'Shadow' || WAYS.radiance === 'lights' && name === 'Radiance')]![1]; };
+const ORDER = { Fire: ['grows', 'bonfire', 'torch'], Shadow: ['copies', 'through', 'side'], Radiance: ['rings', 'lights', 'dawn'] } as const;
+const chosen = (name: keyof typeof ORDER) => { const now: string = { Fire: WAYS.fire, Shadow: WAYS.shadow, Radiance: WAYS.radiance }[name]; return FORMS.find(f => f.name === name)!.ways[(ORDER[name] as readonly string[]).indexOf(now)]![1]; };
 /** again: puts the same gear on once more, because how many elements it can have depends on the rule. */
 interface Page { foes(): string; meets(foes: string): void; again(): void }
 export function verbsTry({ mark, pressed }: Pick<ReturnType<typeof marking>, 'mark' | 'pressed'>, page: Page, boards: HTMLElement, group = false, ...others: HTMLElement[]): HTMLElement {

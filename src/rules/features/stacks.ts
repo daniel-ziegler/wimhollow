@@ -2,8 +2,8 @@
 // Only with SPIRIT.on so far. Everywhere else an element does what elements.ts says.
 // Whoever hits an enemy adds to the same stacks, so friends build them up together. Only those of shadow belong to one person each (`darken`). Harm from here is never a hit of its own: it puts nothing on.
 import type { Adventure, Note } from '../adventure';
-import { BASES, BONFIRE, DARK, heatAfter, LIGHT, warmth, WAYS } from '../base-elements';
-import { fallsFrom, heatAt } from './base-ways';
+import { BASES, BONFIRE, DARK, heatAfter, LIGHT, TORCH, warmth, WAYS } from '../base-elements';
+import { fallsFrom, heatAt, torchOf } from './base-ways';
 import { CLONES_MORE } from '../element-verbs';
 import { STEP_MS } from '../config';
 import { bent, ELEMENTALS, MIXES, mixed, rulesFor, type Bend, type Hold, type Rules } from '../elementals';
@@ -120,7 +120,7 @@ function clones(adventure: Adventure, who: Enemy) {
   }
 }
 /** How hot a fire burns by now, as a part of what it usually does. */
-const warm = (adventure: Adventure, s: Stack | undefined, who: Enemy) => (!BASES.fire || !s ? 1 : WAYS.fire === 'bonfire' ? heatAt(adventure, who) : heatAfter(adventure.now - s.lit));
+const warm = (adventure: Adventure, s: Stack | undefined, who: Enemy) => (!BASES.fire || !s ? 1 : WAYS.fire === 'bonfire' ? heatAt(adventure, who) : WAYS.fire === 'torch' ? torchOf(s) : heatAfter(adventure.now - s.lit));
 /** One more stack for somebody who is full of it. Returns whether it did something at once. */
 function onFull(element: Element, s: Stack, extra: number): boolean { if (element === 'wind' || (FLASH.on && element === 'radiance')) { s.over += extra; return false; } return element === 'fire'; }
 function flareUp(adventure: Adventure, player: Player, at: readonly { who: Enemy; many: number }[]) {
@@ -178,10 +178,14 @@ FOR_NOW.push((adventure, player, build) => {
 export interface Ring { at: Mark; who?: Enemy; damage: number; reach: number; near: Enemy[]; from: Stack }
 const gaveLight = new WeakSet<Enemy>(), isFull = (adventure: Adventure, player: Player, s: Stack) => s.many >= rulesFor('radiance', buildOf(adventure, player).bends).most;
 const lightOf = (s: Stack) => Math.max(LIGHT.least, s.gained * LIGHT.blows);
+/** What somebody has of an element now, and whether that is all the Glow that fits. */
+export const stackOn = (adventure: Adventure, who: Enemy, element: Element): Stack | undefined => worldOf(adventure).on.get(who)?.get(element);
+export const glows = (adventure: Adventure, player: Player, who: Enemy): Stack | null => { const s = stackOn(adventure, who, 'radiance'); return s && isFull(adventure, player, s) ? s : null; };
 /** What the light is worth that falls out of an enemy as it is beaten, or null if it wasn't full of Glow. */
 export function lastLight(adventure: Adventure, player: Player, who: Enemy): number | null { const s = worldOf(adventure).on.get(who)?.get('radiance'); return s && isFull(adventure, player, s) ? lightOf(s) : null; }
 /** Glow on top of a full enemy goes off in a flash, and the enemy keeps all that it has. */
 function flash(adventure: Adventure, player: Player, hits: readonly { who: Enemy }[]) {
+  if (BASES.radiance && WAYS.radiance === 'dawn') return;
   const { on } = worldOf(adventure), { now } = adventure, lit: Ring[] = [];
   for (const who of new Set(hits.map(h => h.who))) {
     const s = on.get(who)?.get('radiance');
@@ -433,7 +437,7 @@ export const stacks: Feature = {
   },
 };
 /** How hot a fire looks, from 0 to 1. */
-const hotOf = (adventure: Adventure, s: Stack, who: Enemy) => Math.round((WAYS.fire === 'bonfire' ? Math.min(1, heatAt(adventure, who) / BONFIRE.hottest) : warmth(adventure.now - s.lit)) * 20) / 20;
+const hotOf = (adventure: Adventure, s: Stack, who: Enemy) => Math.round((WAYS.fire === 'bonfire' ? Math.min(1, heatAt(adventure, who) / BONFIRE.hottest) : WAYS.fire === 'torch' ? torchOf(s) / TORCH.hottest : warmth(adventure.now - s.lit)) * 20) / 20;
 const levelled = (adventure: Adventure, who: Enemy, s: Stack, of: Element, now: number): [level?: number, gusts?: number[], hot?: number] => (FLASH.on && of === 'radiance' ? [1 + Math.min(FLASH.every - 1, Math.floor(s.over + 0.001)), s.blown.length ? s.blown.map(until => Math.round(until - now)) : undefined] : VERBS.on ? s.blown.length ? [levelOf(s), s.blown.map(until => Math.round(until - now)), BASES.fire && of === 'fire' ? hotOf(adventure, s, who) : undefined] : BASES.fire && of === 'fire' ? [1, [], hotOf(adventure, s, who)] : [1] : []);
 function seen(adventure: Adventure): Extract<StacksNews, { t: 'on' }> {
   const { now } = adventure, all = [...worldOf(adventure).on].filter(([who]) => !isGone(adventure, who));

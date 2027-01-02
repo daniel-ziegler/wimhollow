@@ -1,7 +1,7 @@
 // On trial in the lab (/?test=element-bases, WAYS in ../base-elements.ts): what Fire, Shadow and Radiance do in their really different versions.
 // Fire: a Finisher lights the ground where it lands. Shadow: a dash through the clone's target brings your last Finisher once more. Radiance: lights fall out of glowing enemies, for anyone to fetch.
 import type { Adventure, Note } from '../adventure';
-import { BASES, BONFIRE, LIGHT, LIGHTS, THROUGH, WAYS } from '../base-elements';
+import { BASES, BONFIRE, DAWN, LIGHT, LIGHTS, SIDE, THROUGH, TORCH, WAYS } from '../base-elements';
 import { VERBS } from '../element-verbs';
 import { far, round } from '../numbers';
 import type { Player } from '../world';
@@ -11,15 +11,15 @@ import type { Feature } from './feature';
 import { isLast } from './healing';
 import { kindOf } from './kinds';
 import { rulesFor } from '../elementals';
-import { clone, cloneBeside, fresh, handOn, lastLight, markOf, ring, type Enemy, type Mark } from './stacks';
+import { clone, cloneBeside, fresh, handOn, glows, lastLight, markOf, ring, stackOn, type Enemy, type Mark, type Stack } from './stacks';
 
 interface Fire { id: number; by: Player; x: number; z: number; reach: number; heat: number; until: number; next: number }
 interface Light { id: number; by: Player; x: number; z: number; /** Where it came from. */ of: { x: number; z: number }; damage: number; born: number }
 /** ready: the Finisher that the clone can still repeat, and until when. seen: their dashes so far. going: one is on its way. */
 interface Dancer { ready: { hit: Struck; until: number } | null; seen: number; going: boolean; x: number; z: number; told: string }
-interface World { fires: Fire[]; lights: Light[]; people: Map<Player, Dancer>; hits: Struck[]; next: number; told: string }
+interface World { fires: Fire[]; lights: Light[]; people: Map<Player, Dancer>; hits: Struck[]; next: number; told: string; /** The open side of whoever each one's clone stands at, as an angle from there. */ sides: Map<Player, { who: Enemy; angle: number }> }
 const worlds = new WeakMap<Adventure, World>();
-const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { fires: [], lights: [], people: new Map(), hits: [], next: 1, told: '' }).get(adventure)!;
+const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { fires: [], lights: [], people: new Map(), hits: [], next: 1, told: '', sides: new Map() }).get(adventure)!;
 
 export type BaseWaysNews =
   /** All fires and lights that are there. Times in milliseconds: how long a fire still burns, and since when a light is there. */
@@ -31,10 +31,18 @@ export type BaseWaysNews =
   /** Only for whoever it is about: the clone at this one waits for a dash, or nobody's does. */
   | { t: 'ready'; at: Mark | null }
   /** They went through it. */
-  | { t: 'through'; by: number; at: Mark };
+  | { t: 'through'; by: number; at: Mark }
+  /** Fire goes from one to these others. */
+  | { t: 'thrown'; from: Mark; to: Mark[] }
+  /** Only for whoever it is about: strike from this side of this enemy. */
+  | { t: 'side'; at: Mark | null; angle: number }
+  /** A Finisher from there. */
+  | { t: 'struck'; at: Mark }
+  /** The light of all these goes off at one. */
+  | { t: 'dawn'; from: Mark[]; to: Mark };
 const tell = (adventure: Adventure, news: BaseWaysNews, player?: Player) => { adventure.news('baseWays', news as unknown as Note, player); };
 
-const has = (adventure: Adventure, player: Player, element: 'fire' | 'shadow') => { const { elements = [], embers = [] } = buildOf(adventure, player).slots.weapon ?? {}; return elements.includes(element) || embers.includes(element); };
+const has = (adventure: Adventure, player: Player, element: 'fire' | 'shadow' | 'radiance') => { const { elements = [], embers = [] } = buildOf(adventure, player).slots.weapon ?? {}; return elements.includes(element) || embers.includes(element); };
 /** How hot whoever stands here burns. */
 export function heatAt(adventure: Adventure, at: { x: number; z: number }): number {
   return worldOf(adventure).fires.reduce((most, f) => (far(f, at) <= f.reach ? Math.max(most, f.heat) : most), BONFIRE.outside);
@@ -42,7 +50,7 @@ export function heatAt(adventure: Adventure, at: { x: number; z: number }): numb
 /** How far the edge of an enemy is from its middle, in tiles. */
 const wide = (who: Enemy) => ('kind' in who ? kindOf(who).target * 0.6 : 1.3);
 
-STRUCK.push((adventure, struck) => { if (VERBS.on && (BASES.fire || BASES.shadow) && isLast(adventure, struck.player, struck.move)) worldOf(adventure).hits.push(struck); });
+STRUCK.push((adventure, struck) => { if (VERBS.on && (BASES.fire || BASES.shadow || BASES.radiance) && isLast(adventure, struck.player, struck.move)) worldOf(adventure).hits.push(struck); });
 
 const out = new WeakSet<Enemy>();
 KILLED.push((adventure, player, imp) => {
@@ -94,6 +102,37 @@ function fetch(adventure: Adventure) {
   }
 }
 
+const torches = new WeakMap<Stack, number>();
+export const torchOf = (s: Stack) => torches.get(s) ?? TORCH.heat;
+/** The fire on whoever a Finisher hit gets hotter, and everyone near catches it as it is. */
+function throws(adventure: Adventure, player: Player, who: Enemy) {
+  const s = stackOn(adventure, who, 'fire'); if (!s) return;
+  const heat = Math.min(TORCH.hottest, torchOf(s) + TORCH.step), { most } = rulesFor('fire', buildOf(adventure, player).bends); torches.set(s, heat);
+  const near = enemiesNear(adventure, who, TORCH.near + wide(who)).filter(o => o !== who);
+  for (const o of near) { const had = stackOn(adventure, o, 'fire')?.many ?? 0; if (had < s.many) handOn(adventure, 'fire', s, o, s.many - had, most); const own = stackOn(adventure, o, 'fire'); if (own) torches.set(own, Math.max(torchOf(own), heat)); }
+  tell(adventure, { t: 'thrown', from: markOf(who), to: near.map(markOf) });
+}
+/** One burst out of everyone near who is full of Glow. They keep it. */
+function dawn(adventure: Adventure, player: Player, { who, damage }: Struck) {
+  const lit = enemiesNear(adventure, who, DAWN.near + wide(who)).flatMap(o => { const s = glows(adventure, player, o); return s ? [{ o, s }] : []; }); if (!lit.length) return;
+  const extra = lit.reduce((sum, { s }) => sum + s.over, 0), reach = Math.min(DAWN.widest, DAWN.reach + DAWN.wider * lit.length);
+  for (const { s } of lit) { s.over = 0; s.gained = 0; }
+  tell(adventure, { t: 'dawn', from: lit.map(({ o }) => markOf(o)), to: markOf(who) });
+  ring(adventure, player, [{ at: markOf(who), damage: damage * DAWN.part * (1 + DAWN.more * (lit.length - 1)) * (1 + DAWN.extra * extra), reach, near: enemiesNear(adventure, who, reach), from: fresh(adventure, player) }], p => p === player || far(p, who) <= LIGHT.near);
+}
+/** Keeps the open side of whoever the clone stands at. hit: a Finisher of this moment. */
+function sides(adventure: Adventure, player: Player, hit?: Struck) {
+  const { sides } = worldOf(adventure), who = has(adventure, player, 'shadow') ? cloneBeside(adventure, player) : null; let own = sides.get(player);
+  const open = (angle: number) => { sides.set(player, own = { who: who!, angle: round(angle) }); tell(adventure, { t: 'side', at: markOf(who!), angle: own.angle }, player); };
+  if (!who) { if (own) { sides.delete(player); tell(adventure, { t: 'side', at: null, angle: 0 }, player); } return; }
+  const here = Math.atan2(player.x - who.x, player.z - who.z);
+  if (own?.who !== who) { open(here + (adventure.random() < 0.5 ? 1 : -1) * SIDE.turns); return; }
+  if (!hit || hit.who !== who || Math.abs(Math.atan2(Math.sin(here - own.angle), Math.cos(here - own.angle))) > SIDE.wide) return;
+  const { angle } = own; tell(adventure, { t: 'struck', at: markOf(who) });
+  open(angle + (adventure.random() < 0.5 ? 1 : -1) * (SIDE.turns + adventure.random() * SIDE.more));
+  clone(adventure, player, [hit], angle + Math.PI, SIDE.part);
+}
+
 /** How close the way from a to b comes to somebody. */
 function passes(a: { x: number; z: number }, b: { x: number; z: number }, who: { x: number; z: number }): number {
   const dx = b.x - a.x, dz = b.z - a.z, long = dx * dx + dz * dz, u = long ? Math.max(0, Math.min(1, ((who.x - a.x) * dx + (who.z - a.z) * dz) / long)) : 0;
@@ -117,18 +156,22 @@ function dance(adventure: Adventure, player: Player) {
 
 export const baseWays: Feature = {
   gear: true,
-  left(adventure, player) { const world = worldOf(adventure); world.people.delete(player); world.fires = world.fires.filter(f => f.by !== player); world.lights = world.lights.filter(l => l.by !== player); },
+  left(adventure, player) { const world = worldOf(adventure); world.people.delete(player); world.sides.delete(player); world.fires = world.fires.filter(f => f.by !== player); world.lights = world.lights.filter(l => l.by !== player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, hits = world.hits.splice(0);
-    if (!VERBS.on && !world.fires.length && !world.lights.length && !world.told) return;
-    const fire = VERBS.on && BASES.fire && WAYS.fire === 'bonfire', shadow = VERBS.on && BASES.shadow && WAYS.shadow === 'through';
+    if (!VERBS.on && !world.fires.length && !world.lights.length && !world.told && !world.sides.size) return;
+    const fire = VERBS.on && BASES.fire && WAYS.fire === 'bonfire', shadow = VERBS.on && BASES.shadow && WAYS.shadow === 'through', side = VERBS.on && BASES.shadow && WAYS.shadow === 'side';
     for (const player of new Set(hits.map(h => h.player))) {
       // Several that one blow hits count once, for the one that took the most.
       const [most] = hits.filter(h => h.player === player).sort((a, b) => b.damage - a.damage);
       if (fire && has(adventure, player, 'fire')) light(adventure, player, most!.who);
+      if (VERBS.on && BASES.fire && WAYS.fire === 'torch' && has(adventure, player, 'fire')) throws(adventure, player, most!.who);
+      if (VERBS.on && BASES.radiance && WAYS.radiance === 'dawn' && has(adventure, player, 'radiance')) dawn(adventure, player, most!);
+      if (side) sides(adventure, player, hits.find(h => h.player === player && h.who === world.sides.get(player)?.who));
       if (shadow && has(adventure, player, 'shadow')) { const d = world.people.get(player); if (d) d.ready = { hit: most!, until: now + THROUGH.keeps }; }
     }
     if (fire) burn(adventure); else world.fires = [];
+    if (side) for (const player of adventure.players.values()) sides(adventure, player); else if (world.sides.size) { for (const player of world.sides.keys()) tell(adventure, { t: 'side', at: null, angle: 0 }, player); world.sides.clear(); }
     if (WAYS.radiance === 'lights') fetch(adventure); else world.lights = [];
     if (shadow) for (const player of adventure.players.values()) dance(adventure, player);
     else for (const [player, d] of world.people) { if (d.told) tell(adventure, { t: 'ready', at: null }, player); world.people.delete(player); }

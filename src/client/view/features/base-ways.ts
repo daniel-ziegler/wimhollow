@@ -2,7 +2,7 @@
 // All three lie flat on the ground in one draw. The flames themselves, and what happens in a moment, are the effects of client/pack/.
 import * as THREE from 'three';
 import type { BaseWaysNews } from '../../../rules/features/base-ways';
-import { LIGHTS } from '../../../rules/base-elements';
+import { LIGHTS, SIDE, TORCH } from '../../../rules/base-elements';
 import { clamp } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
@@ -12,7 +12,7 @@ import { share } from '../../others';
 import { heightAt } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
 
-const MOST = 40, KIND = { fire: 0, light: 1, sign: 2 } as const;
+const MOST = 40, KIND = { fire: 0, light: 1, sign: 2, side: 3 } as const;
 /** high: how far a light floats over the ground, and how high it is thrown, in tiles. big: how large it is. goes: in milliseconds, how long before its end a fire gets smaller and a light begins to blink. */
 const LOOK = { high: 0.75, throws: 1.5, big: 0.44, goes: 1400, every: 110 };
 const AT = new THREE.Matrix4(), TURN = new THREE.Quaternion(), PLACE = new THREE.Vector3(), SIZE = new THREE.Vector3();
@@ -40,6 +40,11 @@ void main() {
     // A ring of gold to step into, which closes like a clock as its time runs out.
     float ring = 1. - smoothstep(.06, .1, abs(d - .8)), left = step(fract(a / 6.2832 + .25), vOwn.z), pool = smoothstep(.8, .1, d) * .38;
     c = mix(vec3(.94, .62, .14), vec3(1., .93, .6), ring * .7 + .2 * sin(uTime * 4. + vOwn.w)); o = max(pool, ring * mix(.25, .95, left));
+  } else if (vOwn.x > 2.5) {
+    // The open side to strike from: a piece of ring, from close to the enemy to where a blade still reaches. It lights up while you stand there.
+    float off = abs(atan(sin(atan(vAt.x, vAt.y) - vOwn.z), cos(atan(vAt.x, vAt.y) - vOwn.z))), inside = smoothstep(0., .05, (1.05 - off) * d) * smoothstep(.3, .36, d) * (1. - smoothstep(.95, 1., d));
+    float edge = inside * max(1. - smoothstep(.03, .07, (1.05 - off) * d), max(1. - smoothstep(.37, .42, d), smoothstep(.88, .92, d))), flow = .5 + .5 * sin(d * 16. + uTime * 6.);
+    c = mix(vec3(.3, .12, .52), vec3(.84, .62, 1.), max(edge, flow * .35 + vOwn.w * .35)); o = max(edge * .95, inside * (.38 + .25 * vOwn.w));
   } else {
     // Two arrows of shadow, one on each side of the way through: dash here.
     float spin = uTime * 1.6, s = abs(fract((a + spin) / 6.2832 * 4.) - .5) * 2., head = smoothstep(.0, .05, .2 - abs(d - .8) - .2 * (1. - s)), rim = 1. - smoothstep(.035, .06, abs(d - .94));
@@ -68,12 +73,12 @@ void main() { float d = length(vAt), t = uTime * .9 + vOwn.y, s = sin(t) * .22, 
 interface Fire { id: number; x: number; z: number; reach: number; heat: number; /** What it has now, on its way there. */ shown: number; until: number; lit: number }
 interface Light { id: number; x: number; z: number; from: readonly [x: number, z: number]; born: number }
 function live(game: Game): Scene {
-  const group = new THREE.Group(), flat = flats(), star = stars(), elements = elementsOf(game), fight = fightOf(game), fires = new Map<number, Fire>(); let lights: Light[] = [], ready: { id: number; x: number; z: number; since: number } | null = null, before = 0;
+  const group = new THREE.Group(), flat = flats(), star = stars(), elements = elementsOf(game), fight = fightOf(game), fires = new Map<number, Fire>(); let lights: Light[] = [], ready: { id: number; x: number; z: number; since: number } | null = null, side: { at: readonly [id: number, x: number, z: number]; angle: number; since: number } | null = null, before = 0;
   group.add(flat.mesh, star.mesh);
   const where = (l: Light, now: number) => { const t = clamp((now - l.born) / LIGHTS.lands), go = 1 - (1 - t) ** 1.6; return { x: l.from[0] + (l.x - l.from[0]) * go, z: l.from[1] + (l.z - l.from[1]) * go, y: LOOK.high + LOOK.throws * 4 * t * (1 - t) * 0.5 + 0.06 * Math.sin(now / 300 + l.id) }; };
   return {
     group, grounded: true, early: true,
-    welcome() { fires.clear(); lights = []; ready = null; },
+    welcome() { fires.clear(); lights = []; ready = side = null; },
     news(news) {
       const m = news as unknown as BaseWaysNews, now = performance.now();
       if (m.t === 'all') {
@@ -86,7 +91,14 @@ function live(game: Game): Scene {
         const { x, z } = l, body = () => { const p = game.people.get(who)?.shown ?? { x, z }; return { x: p.x, y: 0.75, z: p.z }; };
         elements.drawn.push({ element: 'radiance', ms: 900, draw: fx => { fx.open('radiance', () => ({ x, y: LOOK.high, z }), null, 1.1, 0.9, []); fx.strand('radiance', () => ({ x, y: LOOK.high, z }), body, { run: 100, stay: 90, go: 200, size: 0.8, bow: 0.15 }); fx.lift('radiance', body, 7, 750); } });
       } else if (m.t === 'ready') ready = m.at && { id: m.at[0], x: m.at[1], z: m.at[2], since: now };
-      else { const [, x, z] = m.at; elements.drawn.push({ element: 'shadow', ms: 800, draw: fx => { fx.ring('shadow', x, z, 0.3, 1.9, 320); fx.lift('shadow', () => ({ x, y: 0.5, z }), 7, 650); } }); }
+      else if (m.t === 'side') side = m.at && { at: m.at, angle: m.angle, since: now };
+      else if (m.t === 'thrown') {
+        const at = ([id, x, z]: readonly [number, number, number]) => () => { const i = id ? fight.imps.get(id) : undefined; return { x: i?.x ?? x, y: 0.6, z: i?.z ?? z }; }, [, x, z] = m.from;
+        elements.drawn.push({ element: 'fire', ms: 800, draw: fx => { fx.ring('fire', x, z, 0.3, TORCH.near * 1.05, 320); for (const to of m.to.slice(0, 8)) fx.strand('fire', at(m.from), at(to), { run: 130, stay: 90, go: 200, size: 1.2, bow: 0.25, many: 2 }); } });
+      } else if (m.t === 'dawn') {
+        const at = ([id, x, z]: readonly [number, number, number]) => () => { const i = id ? fight.imps.get(id) : undefined; return { x: i?.x ?? x, y: 0.7, z: i?.z ?? z }; };
+        elements.drawn.push({ element: 'radiance', ms: 800, draw: fx => { for (const from of m.from.slice(0, 8)) if (from[0] !== m.to[0]) fx.strand('radiance', at(from), at(m.to), { run: 90, stay: 80, go: 220, size: 1.3, bow: 0.15, many: 2 }); fx.open('radiance', at(m.to), null, 1 + 0.25 * m.from.length, 1, []); } });
+      } else { const [, x, z] = m.at; elements.drawn.push({ element: 'shadow', ms: 800, draw: fx => { fx.ring('shadow', x, z, 0.3, 1.9, 320); fx.lift('shadow', () => ({ x, y: 0.5, z }), 7, 650); } }); }
     },
     frame(now) {
       const ease = 1 - Math.exp(-Math.min(100, now - before) / 120); before = now; let n = 0, s = 0;
@@ -102,6 +114,13 @@ function live(game: Game): Scene {
         if (s < MOST) { const big = LOOK.big * 1.9 * (0.6 + 0.4 * clamp(age / 150)) * (1 + 0.06 * Math.sin(now / 220 + l.id)); star.mesh.setMatrixAt(s, AT.compose(PLACE.set(at.x, heightAt(at.x, at.z) + at.y, at.z), TURN.copy(TO_EYE), SIZE.set(big, big, big))); star.own.setXY(s++, blink, l.id % 7); }
       }
       if (ready) { const imp = ready.id ? fight.imps.get(ready.id) : undefined, at = ready.id ? imp : fight.boss; if (at && imp?.state !== 'dead') lay(KIND.sign, at.x, at.z, ready.id ? 1.15 : 2.5, clamp((now - ready.since) / 140), 0, 0, 0.07); }
+      if (side) {
+        const imp = side.at[0] ? fight.imps.get(side.at[0]) : undefined, at = side.at[0] ? imp : fight.boss, me = game.people.get(game.you)?.shown;
+        if (at && imp?.state !== 'dead') {
+          const here = me ? Math.atan2(me.x - at.x, me.z - at.z) - side.angle : 9, stands = Math.abs(Math.atan2(Math.sin(here), Math.cos(here))) <= SIDE.wide, big = side.at[0] ? 2.3 : 3.6, t = clamp((now - side.since) / 220);
+          lay(KIND.side, at.x, at.z, big * (0.7 + 0.3 * t), t, side.angle, +stands, 0.07);
+        }
+      }
       flat.uniforms.uTime.value = star.uniforms.uTime.value = now / 1000 % 1000;
       flat.mesh.count = n; flat.mesh.visible = n > 0; if (n) flat.mesh.instanceMatrix.needsUpdate = flat.own.needsUpdate = true;
       star.mesh.count = s; star.mesh.visible = s > 0; if (s) star.mesh.instanceMatrix.needsUpdate = star.own.needsUpdate = true;
