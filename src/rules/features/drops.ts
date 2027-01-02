@@ -10,6 +10,7 @@ import { isFrom, levelOfChampion, powerOf, tierOf } from './kinds/ranks';
 import { isPatchTime } from './patch-steps';
 import { hasSewn } from './patchwork';
 import { silkFor } from './silk';
+import { campsGive } from './camp-grounds/treasures';
 import { RARE_ODDS } from './rarer';
 
 export { RARE_ODDS };
@@ -53,7 +54,8 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
   if (tasty && mayHave(adventure, player, tasty) && (isFirst(tasty) || isFrom('champion', rank) || adventure.random() < TASTY)) found.push(tasty);
-  const chance = ((RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0) * rare;
+  // Where there are camps, those give it, and for sure.
+  const chance = campsGive(adventure.land.map) ? 0 : ((RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0) * rare;
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
   found.push(...silkFor(adventure, player, tier, levelOfChampion(rank), silk));
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;

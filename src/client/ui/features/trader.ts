@@ -5,6 +5,7 @@ import { MOVES } from '../../../rules/features/homeward';
 import { SLOTS } from '../../../rules/slots';
 import { holds, PACK_ITEMS, packOf, spacesIn, itemInfo, listItems, type ItemId, type Items } from '../../../rules/items';
 import { isLarger, LESSON_IDS, LESSONS, PACK_PRICES, priceOf, WARES, type Lesson, type Ware } from '../../../rules/features/trader';
+import { campsGive, isTreasure, swapsFor, TREASURES, type Treasure } from '../../../rules/features/camp-grounds/treasures';
 import { fightOf } from '../../fight';
 import { STALL, STALL_IDS, type StallPatch } from '../../../rules/builds';
 import { buildsNow } from '../../builds';
@@ -165,6 +166,13 @@ export const trader: StartScreen = app => {
     };
     return `<article class="packs"><h3>Backpacks</h3><div class="three">${PACK_ITEMS.map(one).join('')}</div></article>`;
   }
+  /** Which treasure of the camps someone is looking at, which it swaps for others. */
+  let wants: Treasure = TREASURES[0];
+  function treasureCard(): string {
+    const { bag } = game;
+    if (!campsGive(game.land.map)) return '';
+    return `<article class="swaps"><h3>Camp treasures</h3><p>Big enemy camps guard these. I swap them, too.</p><div class="picks">${TREASURES.map(id => `<button type="button" data-wants="${id}" aria-pressed="${id === wants}">${picture(id, false, true)}<span>${itemInfo(id).name}</span><small>You have ${bag[id] ?? 0}</small></button>`).join('')}</div>${swapsFor(wants).map((price, way) => pay(price, `data-swap="${way}"`, 'Swap')).join('')}</article>`;
+  }
   /** What it sells that is worth the most, always in the same place. The second line is Becca's. */
   function steedCard(): string {
     if (!isNewer()) return '';
@@ -211,7 +219,7 @@ export const trader: StartScreen = app => {
   function draw() {
     if (!open) return;
     const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
-    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}${buildsNow.stall ? stall() : `<div class="all">${steedCard()}${backpackCard()}${sold().map(wareCard).join('')}${LESSON_IDS.map(lessonCard).join('')}${furnitureCards(pay)}${stones().map(stoneCard).join('')}</div>${isFarther() ? `<p class="farther"><q>${FARTHER}</q></p>` : ''}`}</div>`;
+    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}${buildsNow.stall ? stall() : `<div class="all">${steedCard()}${backpackCard()}${treasureCard()}${sold().map(wareCard).join('')}${LESSON_IDS.map(lessonCard).join('')}${furnitureCards(pay)}${stones().map(stoneCard).join('')}</div>${isFarther() ? `<p class="farther"><q>${FARTHER}</q></p>` : ''}`}</div>`;
     if (html === drawn) return;
     const top = fresh.join() === seen ? wares.querySelector('.in')?.scrollTop ?? 0 : 0;
     seen = fresh.join();
@@ -220,6 +228,9 @@ export const trader: StartScreen = app => {
   }
   wares.addEventListener('click', e => {
     const on = e.target as Element, home = on.closest<HTMLElement>('[data-home]')?.dataset.home, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, lesson = on.closest<HTMLElement>('[data-lesson]')?.dataset.lesson, stone = on.closest<HTMLElement>('[data-stone]')?.dataset.stone, pack = on.closest<HTMLElement>('[data-pack]')?.dataset.pack, patch = on.closest<HTMLElement>('[data-patch]')?.dataset.patch, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
+    const want = on.closest<HTMLElement>('[data-wants]')?.dataset.wants, way = on.closest<HTMLElement>('[data-swap]')?.dataset.swap;
+    if (isTreasure(want)) { wants = want; draw(); return; }
+    if (way !== undefined) { app.ask('trader', { treasure: wants, way: Number(way) }); return; }
     const backpack = on.closest<HTMLElement>('[data-backpack]')?.dataset.backpack;
     if (on.closest('.shut')) leave(); else if (on.closest('[data-steed]')) { if (e.detail < 2) app.ask('steed', { buy: true }); } else if (on.closest('[data-name]')) handOver.renames(); else if (backpack) app.ask('trader', { backpack }); else if (home) choose(home === 'moves' ? 'moves' : 'first'); else if (ware) { buying = ware === 'homeward_button'; if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (lesson) app.ask('trader', { learn: lesson }); else if (stone) app.ask('waystones', { buy: stone }); else if (patch) app.ask('trader', { patch }); else if (pack) app.ask('furnishing', { buy: pack }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.

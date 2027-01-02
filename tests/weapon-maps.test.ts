@@ -74,7 +74,7 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   buy('silver_shield'); expect(own()).toEqual(['harvest_sickle', 'silver_shield']);
 
   // One map leads to all that a boss teaches.
-  adventure.give(you, { pale_silk: 4 });
+  adventure.give(you, { golden_mane: 1, whirl_eye: 1, mountain_heart: 1 });
   buy('nightglass_shield'); expect(own()).not.toContain('nightglass_shield');
   hasBeen(adventure, you, ['southdoor']);
   buy('nightglass_shield'); expect(own()).toEqual(expect.arrayContaining(['nightglass_shield', 'nightglass_daggers']));

@@ -26,6 +26,8 @@ import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
 import { BEE } from '../../rules/features/bee';
 import { SOFTENS, WHIRLS } from '../../rules/features/larder';
+import { isTreasure, type Treasure } from '../../rules/features/camp-grounds/treasures';
+import { RARE_KINDS } from '../../rules/features/rares';
 import { DROPS, INGREDIENTS_OF, RARE_DROPS, TROPHIES } from '../../rules/features/drops';
 import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
@@ -220,6 +222,10 @@ const bare = (name: string) => name.replace(/^the /, '');
 /** Several of them. Some are called by what they hold, such as Rose quartz, and that has no plural. */
 const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase().replace(/ ?rock$/, '')} rocks`.trim() });
 
+/** Whether this world has camps, which then give the treasures that strong enemies drop elsewhere (camp-grounds/treasures.ts). Set by ui/features/rally.ts. */
+export const CAMPS_HERE = { on: false };
+const CAMPS_WITH: Readonly<Record<Treasure, Source['from']>> = { golden_mane: 'valleycamps', whirl_eye: 'hollowcamps', mountain_heart: 'mountaincamps' };
+
 /** Everywhere that this comes from. */
 export function sourcesOf(item: ItemId): Source[] {
   const all: Source[] = [], lies = LIES[item];
@@ -239,7 +245,9 @@ export function sourcesOf(item: ItemId): Source[] {
   if (item === 'violet_silk') all.push({ from: 'silks' }, { from: 'bosses' }, { from: 'champions' }, { from: 'chests' });
   if (item === 'golden_silk') all.push({ from: 'silks' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id && !FARM_ONLY.includes(id)).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
-  for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
+  const fromCamps = CAMPS_HERE.on && isTreasure(item);
+  if (fromCamps) all.push({ from: CAMPS_WITH[item] }, ...RARE_KINDS.filter(kind => RARE_DROPS[kind] === item).map((kind): Source => ({ from: { name: `the rare ${kindNow(kind).one}` } })), { from: 'swaps' });
+  for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item && !fromCamps) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as (keyof typeof TROPHIES)[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
   // Two wild plants with the same fruit can stand in the same place.
   return all.filter((source, i) => all.findIndex(o => JSON.stringify(o) === JSON.stringify(source)) === i);

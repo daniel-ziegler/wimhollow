@@ -19,6 +19,7 @@ import { ease, FULL } from '../kinds/dread';
 import { fitTo, peopleIn } from '../kinds/for-few';
 import { lastsAt } from '../kinds/lasting';
 import { FEW_PEOPLE, type Few } from './few-people';
+import { treasureIn } from './treasures';
 import { gainXp } from '../levels';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
@@ -45,6 +46,7 @@ export interface Camp {
   readonly eases?: true;
   /** For one or two people, each group that comes later lacks its second enemy, and the others are one rank lower (`cameFor`). */
   readonly fewer?: true;
+  /** The silk in its last chest. The treasure of its land comes on top (treasures.ts), and nothing else: Tobias wants no odds and ends there. */
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
   readonly xp?: number;
@@ -451,8 +453,9 @@ export class Stage {
     if (this.done) return;
     this.done = true; this.says = says; this.remember();
     const people = this.here.length + this.missing.length, share = 1 + FRIENDS.more * Math.min(FRIENDS.most, Math.max(0, people - 1));
-    const all: Partial<Record<ItemId, number>> = Object.fromEntries(Object.entries(this.camp.gives).map(([item, many]) => [item, Math.ceil(many * share)]));
-    if (people > 1) this.says = `Cleared by ${NUMBERS[people] ?? 'many'} of you, so everyone gets more. It is full again tomorrow night.`;
+    // The treasure first, because the first is what people are shown. It doesn't grow with friends.
+    const all: Partial<Record<ItemId, number>> = { ...treasureIn(this.site.id), ...Object.fromEntries(Object.entries(this.camp.gives).map(([item, many]) => [item, Math.ceil(many * share)])) };
+    if (people > 1) this.says = `Cleared by ${NUMBERS[people] ?? 'many'} of you, so everyone gets more silk. It is full again tomorrow night.`;
     if (this.leads) this.says += ` ${this.leads}`;
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
     const xp = this.camp.xp ?? CLEARED[this.camp.level];

@@ -12,7 +12,7 @@ import type { View } from '../view/view';
 import { picture } from '../ui/pictures';
 import { Around, type Target, type Told } from './info';
 import { Lines, type Lined } from './line';
-import { hardMarks } from '../ui/hard-marks';
+import { hardMarks, treasureSign } from '../ui/hard-marks';
 import { dressCard } from './rank-sign';
 import { tierOf } from '../../rules/features/kinds/ranks';
 import { ReadBack } from './read-back';
@@ -71,7 +71,7 @@ class Card {
     root.classList.toggle('brief', brief); root.classList.toggle('low', share < 0.35);
     if (words === this.said) return;
     this.said = words;
-    part.face.innerHTML = face; part.name.textContent = told.name; dressCard(root, part.sign, part.level, target.side === 'foe' && !target.boss ? told.rank ?? 0 : null); part.what.textContent = told.what; part.hard.innerHTML = told.camp ? hardMarks(told.camp) : ''; part.text.textContent = told.text;
+    part.face.innerHTML = face; part.name.textContent = told.name; dressCard(root, part.sign, part.level, target.side === 'foe' && !target.boss ? told.rank ?? 0 : null); part.what.textContent = told.what; part.hard.innerHTML = told.camp ? hardMarks(told.camp) + treasureSign(told.camp) : ''; part.text.textContent = told.text;
     // Lines of even length leave the box as wide as one long line, so it is drawn in to what they really take.
     part.text.style.width = ''; if (!brief) { const lines = document.createRange(); lines.selectNodeContents(part.text); const wide = lines.getBoundingClientRect().width;
     if (wide) part.text.style.width = `${Math.ceil(wide) + 1}px`; }

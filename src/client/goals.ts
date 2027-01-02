@@ -11,6 +11,7 @@ import type { GoalsNews } from '../rules/features/goals';
 import { lateHome, type LateKind } from '../rules/features/late';
 import { CAMPS } from '../rules/features/camp-grounds';
 import { CLEARED } from '../rules/features/camp-grounds/stage';
+import { treasureOf } from '../rules/features/camp-grounds/treasures';
 import { entranceOf } from '../rules/camps-land';
 import { BASICS } from '../rules/recipe-book';
 import { STATION } from '../rules/station';
@@ -373,7 +374,8 @@ function campGoal(game: Game, { camp, rare }: GoalsNews): Goal[] {
   const id = camp?.next, site = game.land.map.camps?.find(site => site.id === id);
   if (!id || !site || (rare?.next && !isDismissed(game, `rare.${rare.next.kind}`)) || goesBack(game)) return [];
   const { name, xp, level } = CAMPS[id];
-  return [{ text: `Clear an enemy camp for ${xp ?? CLEARED[level]} XP: ${name}`, done: false, id: `camp.${id}`, about: 'now.camp', reached: () => TOLD.get(game)?.camp?.beaten.includes(id) === true, places: () => [{ ...entranceOf(site), wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] }];
+  const has = treasureOf(id);
+  return [{ text: `Clear an enemy camp for ${has ? `${has.many} ${itemInfo(has.item).name} and ` : ''}${xp ?? CLEARED[level]} XP: ${name}`, done: false, id: `camp.${id}`, about: 'now.camp', reached: () => TOLD.get(game)?.camp?.beaten.includes(id) === true, places: () => [{ ...entranceOf(site), wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] }];
 }
 /** The patches of Golden silk, the strongest there are, and the first level that any of them comes at. */
 const GOLDEN = RECIPE_IDS.filter(id => 'golden_silk' in RECIPES[id].needs && isPatch(RECIPES[id].makes)), GOLDEN_FROM = Math.min(...GOLDEN.map(id => FROM_LEVEL[RECIPES[id].makes] ?? 1));
