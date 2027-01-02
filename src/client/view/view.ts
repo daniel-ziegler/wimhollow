@@ -209,13 +209,18 @@ export class View {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
     all.add(...groups); all.position.copy(this.focus);
     this.scene.add(all); this.scene.updateMatrixWorld();
+    const until = performance.now() + most;
+    // All shaders first, a few at a time. The picture after that would otherwise wait for every one of them at once.
+    await this.shaders.catchUp(this.scene, this.camera, until);
+    await this.shaders.meet(this.scene, share => pause(share * 0.4), until);
+    await this.shaders.lay(this.scene, this.camera, () => pause(0.4), until);
     cullBatches(this.scene, this.camera, () => {});
     this.renderer.setViewport(0, 0, 32, 32);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
-    const until = performance.now() + most;
+    await pause(0.4);
     await this.shaders.catchUp(this.scene, this.camera, until);
-    await this.shaders.rehearse(this.scene, this.camera, pause, until);
+    await this.shaders.rehearse(this.scene, this.camera, share => pause(0.4 + share * 0.6), until);
     this.scene.remove(all);
     if (this.forest) await this.backdrop.rehearse(this.shaders, this.forest.behindFirst(), this.camera, until);
   }
