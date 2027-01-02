@@ -26,7 +26,9 @@ export const toad: StartScreen = app => {
   title.innerHTML = '<span>Boss fight</span><strong>The Wartlock</strong>';
   document.getElementById('hud')!.append(title);
   let rising = false, named = 0;
-  const calm = () => { if (rising) app.look(null); rising = false; title.hidden = true; clearTimeout(named); };
+  /** The same class as for the other bosses (bosses.css): no signs over the buttons while the camera shows it. */
+  const rises = (now: boolean) => { rising = now; document.body.classList.toggle('boss-rises', now); };
+  const calm = () => { if (rising) { app.look(null); rises(false); } title.hidden = true; clearTimeout(named); };
   /** What the last blows took stays pale for a moment. */
   const lost = bar.querySelector('b')!;
   let before = 0, calming = false;
@@ -60,10 +62,11 @@ export const toad: StartScreen = app => {
         const act = actName(m.act), near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
         bossIs('boss-wartlock', act !== 'beaten' && !isTucked(act), m, app.game.position);
         if (act === 'rise' && !rising && near && m.age < TOAD.rise.bursts) {
-          rising = true;
-          app.look({ x: m.x, z: m.z, wide: 9, deep: 7 });
+          rises(true);
+          // Deep enough for the tip of its hat and for you in front of it.
+          app.look({ x: m.x, z: m.z, wide: 9, deep: 9.5 });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, (TOAD.rise.bursts - m.age) * 1000);
-        } else if (rising && act !== 'rise') { rising = false; app.look(null); }
+        } else if (rising && act !== 'rise') { rises(false); app.look(null); }
         // The outfits to choose from after it falls take a while to work out, so that begins with the fight.
         if (near && !isTucked(act) && !app.game.outfits.length) REWARD.forEach(isReady);
         // In its shell it isn't an enemy yet.

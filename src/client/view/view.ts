@@ -110,6 +110,8 @@ export class View {
   private readonly edges = new Edges();
   private readonly backdrop = new Backdrop();
   readonly shaders: Shaders;
+  /** Everything that shows in this picture. */
+  private readonly shows: THREE.Object3D[] = [];
   private sharpness = 1;
   /** How finely it draws. Phones have more points than the finest shows, but nobody tells them apart in motion, and each one costs. */
   private level: Level = FINEST;
@@ -464,7 +466,8 @@ export class View {
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
-    cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
+    this.shows.length = 0;
+    cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); }, this.shows);
     lap('sorting');
     this.forest?.sendMore(this.renderer); sendComing(this.renderer, this.forest?.hurried ?? false);
     if (!this.blind && !this.covered) {
@@ -473,7 +476,7 @@ export class View {
       lap('sending pictures');
       if (this.forest) { this.backdrop.still = this.look !== null; this.backdrop.frame(this.renderer, this.shaders, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs); }
       lap('backdrop');
-      this.shaders.wait(this.scene, this.camera, now);
+      this.shaders.wait(this.scene, this.camera, now, this.shows);
       lap('shaders');
       this.renderer.render(this.scene, this.camera);
       // For scripts/cut-off.mjs, which draws each effect once more by itself and looks at its edges.

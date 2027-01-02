@@ -12,7 +12,7 @@ import { enter, status } from '../connection';
 import { consent } from '../consent';
 import { agreeMore } from './agree-more';
 import { forgetFirsts } from '../firsts';
-import { byTeam, copy, friends, hasTeamKey, FriendsError, hostLink, invited, inviteLink, returning, type Friend, type HostLink } from '../friends';
+import { byTeam, copy, friends, hasTeamKey, FriendsError, hostLink, invited, inviteLink, inviteUsed, returning, type Friend, type HostLink } from '../friends';
 import { NO_FILL } from './no-fill';
 import { CREDITS, PRIVACY } from './small-print';
 import { says, waitsForWorld } from './start-button';
@@ -164,6 +164,7 @@ export class Front {
   private show(page: Page, again = false) {
     const { box, saves, last } = this, from = box.dataset.shows;
     this.asked = page === 'privacy' && (from === 'new' || from === 'join') ? from : null;
+    if (page !== 'join' && page !== 'privacy') inviteUsed();
     this.only(page);
     box.dataset.shows = page;
     if (page === 'new' || page === 'join') this.say('');
@@ -257,7 +258,7 @@ export class Front {
   /** A new world is new to them too, also in what this page has seen since they asked for it. */
   private anew = false;
   private leave(save: Saved | Friend | null) {
-    if (this.anew) forgetFirsts();
+    inviteUsed(); if (this.anew) forgetFirsts();
     for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front', 'bar-in-button'); this.box.remove(); if (save && 'host' in save) this.visit(save); else this.go(save);
   }
 }

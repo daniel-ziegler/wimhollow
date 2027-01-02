@@ -291,6 +291,8 @@ export abstract class Boss {
   protected readonly xp: number = BOSS.xp;
   /** Which of those after the Tollstorm it is, which give something of their own (../late.ts). */
   protected readonly late: LateKind | null = null;
+  /** Whether a message says what you got as it falls. Without one, the cards alone say it, and nothing covers the fall. */
+  protected readonly speaks: boolean = true;
   /** The silk that everyone gets each time. */
   protected readonly silk: Items = BOSS_SILK;
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
@@ -302,7 +304,8 @@ export abstract class Boss {
     return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [rare]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[rare].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
   }
   private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
-  private reward(p: Player) {
+  /** `missed`: they weren't there when it fell. */
+  private reward(p: Player, missed = false) {
     if (!this.owed.delete(p)) return;
     const { adventure } = this, note = missedNote(this.late ?? this.kind, adventure.key(p)), { items, says } = this.partOf(p);
     this.parts.delete(p);
@@ -311,7 +314,7 @@ export abstract class Boss {
     adventure.give(p, items);
     for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
     const words = `You beat ${this.name.replace('The', 'the')}! ${says}`;
-    if (this.farewell.gives) this.words.set(p, words); else adventure.say(p, words);
+    if (this.farewell.gives || (!this.speaks && missed)) this.words.set(p, words); else if (this.speaks) adventure.say(p, words);
   }
   /** Someone goes before it was handed out. */
   settle(p: Player) { this.reward(p); this.words.delete(p); if (this.fights && this.hitBy.has(p.id)) this.leavers.add(this.adventure.key(p)); }
@@ -322,7 +325,7 @@ export abstract class Boss {
     const missed = this.adventure.recall(missedNote(this.late ?? this.kind, key));
     if (!missed) return;
     this.owed.add(p); if (missed !== ITEMS_ONLY) gainXp(this.adventure, p, this.xp, 'fight');
-    this.reward(p);
+    this.reward(p, true);
     // Nobody saw it fall, so there is nothing to wait for.
     const words = this.words.get(p);
     if (words) { this.words.delete(p); this.adventure.say(p, words); }
@@ -434,6 +437,8 @@ export abstract class Boss {
   /** For seeing it fall: it is dazed with its last bit of health until somebody hits it. Call it again and again. Whether it still stands. */
   dazes(): boolean {
     if (this.act === 'beaten' || this.gone) return false;
+    // While it gets up again, or changes, it has to end that first.
+    if (this.untouched) return true;
     if (this.act !== 'stunned') { this.crowd = 1; this.stagger = 0; this.hitBy.clear(); this.begin('stunned'); }
     this.health = 1; this.age = Math.min(this.age, steps(1));
     return true;

@@ -13,15 +13,21 @@ const GATE = { near: 5, away: 10, few: 4, every: 600 } as const;
 /** The door at the start, and the gate before the boss, which has a light for each group that has to fall for it. leads: what waits behind it. */
 function doors(s: Stage, inner: number, keepers: readonly Keeper[], leads: string) {
   for (const u of [-41.4, inner]) for (const r of [-3.5, 3.5]) s.put('stormpillar', r, u, FRONT);
-  const door = s.gate([-2.2, -42], [2.2, -42], 'stormdoor', 'stormdooropen'), gate = s.gate([-2.2, inner], [2.2, inner], 'stormdoor', 'stormdooropen'), at = s.at(0, inner);
-  const squads = keepers.map(([, squad]) => squad), said = new Set<number>();
+  const door = s.gate([-2.2, -42], [2.2, -42], 'stormdoor', 'stormdooropen'), gate = s.gate([-2.2, inner], [2.2, inner], 'stormdoor', 'stormdooropen'), at = s.at(0, inner), before = s.at(0, -42);
+  const squads = keepers.map(([, squad]) => squad), said = new Set<number>(), hums = new Set<number>();
   let up = squads.filter(q => q.left).length, next = 0, told = '';
   s.leads = `The gate at the top is open: ${leads}`;
   if (lateOpen(s.adventure)) door.fall();
   if (s.done || (squads[0]?.foes.length === 0 && !up)) gate.fall();
-  if (!door.open) s.says = 'The door hums like the great storm on the mountain. As long as that storm goes on, nobody gets in.';
   s.each(() => {
     if (!door.open && lateOpen(s.adventure)) { door.fall(); s.says = 'The storm is over, and the door is open.'; }
+    // To everyone who stands before it, because outside the camp nobody reads what the camp says.
+    if (!door.open) for (const p of s.adventure.players.values()) {
+      const off = far(p, before);
+      if (off > GATE.away) hums.delete(p.id);
+      if (off > GATE.near || hums.has(p.id)) continue;
+      hums.add(p.id); s.adventure.say(p, 'The door hums like the great storm on the mountain. As long as that storm goes on, nobody gets in.');
+    }
     if (!gate.open) for (const [slab, squad] of keepers) { const post = gate.posts[slab]!, worn = squad.left ? LIGHT.lit : LIGHT.out; if (post.state.worn !== worn) s.adventure.change(post, { worn }); }
     const left = keepers.filter(([, squad]) => squad.left), many = left.reduce((n, [, squad]) => n + squad.left, 0), were = up;
     up = left.length;
