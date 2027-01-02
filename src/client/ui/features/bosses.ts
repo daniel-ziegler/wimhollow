@@ -93,7 +93,7 @@ export const bosses: StartScreen = app => {
     if (!many) return;
     moon = document.createElement('div'); moon.className = 'dusk'; moon.tabIndex = 0; moon.dataset.tip = moon.dataset.at = 'dusk'; moon.setAttribute('role', 'img');
     moon.setAttribute('aria-label', `${many} Shadow: hits of the Midnight Seamantis do ${Math.round(many * DUSK.part * 100)}% more damage to you`);
-    moon.innerHTML = stackSymbol('shadow', many, DUSK.most, '#c565ff', '#f0a6f2'); document.getElementById('hearts')?.append(moon);
+    moon.innerHTML = stackSymbol('shadow', many, DUSK.most, '#c9405e', '#ee9aa4'); document.getElementById('hearts')?.append(moon);
   };
 
   if (TRYING) {

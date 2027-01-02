@@ -6,7 +6,7 @@ import { PlaySave } from '../src/server/play-save';
 import type { Database, Row } from '../src/server/save';
 
 const A = 'a'.repeat(24), B = 'b'.repeat(24);
-const good = { who: A, run: B, part: 0, build: 'abc', land: 'divided-6', browser: 'Chrome on Windows', chip: 'Intel UHD', seconds: 120, timed: 100, gaps: [[16, 6000]], places: [[16, 32, 120]], at: [20, 40], goal: 'Find the Seamantis', did: [['beat', 'imp', 3]], when: [[12.5, 'took', 'ladybird', 20, 40]], board: [[12, 'set', [], [['ladybird', 3, 4, 1]], 1], [13, 'rest', 'mosquito', 800]] };
+const good = { who: A, run: B, part: 0, build: 'abc', land: 'divided-6', browser: 'Chrome on Windows', chip: 'Intel UHD', seconds: 120, timed: 100, gaps: [[16, 6000]], places: [[16, 32, 120]], at: [20, 40], goal: 'Find the Seamantis', did: [['beat', 'imp', 3]], when: [[12.5, 'took', 'ladybird', 20, 40]], board: [[12, 'set', [], [['ladybird', 3, 4, 1]], 1], [13, 'rest', 'mosquito', 800]], link: { late: [[0, 2000], [30, 12]], back: [90, 140, 600], slow: 20, shown: 80, put: 3, breaks: 1 } };
 const send = (more: object = {}) => JSON.stringify({ ...good, ...more });
 
 it('takes only what the privacy text says', () => {

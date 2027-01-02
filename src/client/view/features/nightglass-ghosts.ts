@@ -29,6 +29,8 @@ const own = (e: string | null | undefined): Element | null => (e && e !== 'frost
 const EYE = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0.733, 0, 'YXZ'));
 /** How far the bash pushes one ahead, in tiles, and for how long. How far those of the last turn drift out as it lands. */
 const PUSHED = { far: 1.5, ms: 240 }, DRIFTS = 0.7;
+/** The huge bash at the end. While they turn and draw back, ghosts of the shield close in on it, one every so many milliseconds, and it glows more and more. Then a giant one goes ahead. from: how much larger they begin, and takes: how long each is on its way. */
+const CHARGES = { every: 62, takes: 150, from: 1.1, glow: 0.9 }, STREAKS = { every: 24, takes: 190, from: 1.15, wide: 0.1 }, CRASHES = { far: 2.1, ms: 330, grows: 1.15 };
 /** How they go to it: into the dark and out of it again, as with the daggers, only broader. */
 const TRIP = tuned('nightglass_shield', 'The dash', { goes: 35, comes: 150, back: 60, wide: 1.7, fade: 300, smoke: 14 }, { goes: ['Time to vanish, ms', 10, 200], comes: ['Comes out after, ms', 50, 400], back: ['Time to come out, ms', 10, 300], wide: ['Width of the streak', 0, 4], fade: ['The streak fades in, ms', 30, 1000], smoke: ['Puffs of dark', 0, 40] });
 /** The cut through somebody on the way of a dash: how long it is, in tiles, and how long it stays. */
@@ -97,13 +99,33 @@ export function ghosts(game: Game) {
         if (swing.weapon !== 'nightglass_shield' || fight.down.has(who) || !fight.busy(who, now)) continue;
         const ms = msOf(swing, now), { contact } = moveIn(swing.weapon, swing.move), at = game.people.get(who)?.shown, joint = carriedOn.get(who)?.joint;
         if (!at || !joint) continue;
-        // The way of each slash, with one after another where the shield just was. The last turn has them all around.
-        const spins = swing.move === moves.length - 1;
-        if ((swing.move < 2 || spins) && ms > contact - (spins ? 170 : 50) && ms < contact + (spins ? 90 : 45) && now - (last.get(swing) ?? -1e9) >= LOOKS.every * (spins ? 1.5 : 1)) {
+        // The way of each slash, with one after another where the shield just was. The turn has them all around, and they get stronger as it charges.
+        const spins = swing.move === moves.length - 2, crashes = swing.move === moves.length - 1;
+        if ((swing.move < 2 || spins) && ms > contact - (spins ? 170 : 50) && ms < contact + (spins ? 150 : 45) && now - (last.get(swing) ?? -1e9) >= LOOKS.every * (spins ? 1.5 : 1)) {
           last.set(swing, now); joint.updateWorldMatrix(true, false);
           const e = joint.matrixWorld.elements, dir = Math.atan2(e[12]! - at.x, e[14]! - at.z);
-          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: grounded(joint.matrixWorld), by: who, strong: LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
+          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: grounded(joint.matrixWorld), by: who, strong: spins ? LOOKS.slashes * (0.6 + 0.9 * clamp((ms - contact + 170) / 320)) : LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
         }
+        // It charges from the beginning of the turn until the huge bash sets off.
+        const turned = WEAPONS.nightglass_shield.moves[moves.length - 2]!.time, sets = moves[moves.length - 1]!.contact - 20, charged = spins ? ms / (turned + sets) : crashes && ms < sets ? (turned + ms) / (turned + sets) : 0;
+        if (charged > 0) {
+          const since = charged * (turned + sets), strong = smooth(clamp(charged * 1.1)); joint.updateWorldMatrix(true, false); const held = grounded(joint.matrixWorld);
+          hush(who !== game.you);
+          for (let n = Math.floor(since / CHARGES.every); n >= 0 && since - n * CHARGES.every < CHARGES.takes; n--) {
+            const q = (since - n * CHARGES.every) / CHARGES.takes, { on } = next(true, 0.25 * strong * q, strong * Math.sin(Math.PI * Math.min(1, q * 0.8 + 0.1)));
+            on.matrix.copy(held).scale(size.setScalar(1 + CHARGES.from * (1 - q) ** 1.5)); on.matrixWorldNeedsUpdate = true;
+          }
+          // Streaks of light run into it from all around, more and more of them.
+          const e = held.elements, mx = e[12]!, my = Math.max(0.35, e[13]!), mz = e[14]!;
+          for (let n = Math.floor(since / STREAKS.every); n >= 0 && since - n * STREAKS.every < STREAKS.takes; n--) {
+            const q = (since - n * STREAKS.every) / STREAKS.takes, begins = n * STREAKS.every / (turned + sets), a = n * 2.4 + swing.at % 7, up = Math.sin(n * 1.7) * 0.6, far = STREAKS.from * (0.75 + 0.5 * begins), head = far * (1 - q) ** 1.4, tail = Math.min(far, head + 0.55 * (0.4 + q)), points: RibbonPoint[] = [];
+            for (let i = 0; i <= 6; i++) { const r = tail + (head - tail) * i / 6, b = a + r * 0.55; points.push({ p: new THREE.Vector3(mx + Math.sin(b) * r, Math.max(0.08, my + up * r), mz + Math.cos(b) * r), gone: r, age: 0.1, wide: STREAKS.wide * (0.6 + 0.6 * begins) * (i / 6) ** 0.7 }); }
+            airOf(game).ribbon(points, (0.45 + 0.55 * begins) * Math.min(1, q * 4), 0.2 + n * 0.13 % 0.6, tintOf('nightglass_shield', null));
+          }
+          const { on } = next(true, 0.35 * strong, CHARGES.glow * strong); on.matrix.copy(held).scale(size.setScalar(1.06 + 0.05 * strong * Math.sin(now / 24))); on.matrixWorldNeedsUpdate = true;
+          hush(false);
+        }
+        if (crashes && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); const matrix = grounded(joint.matrixWorld); for (const [late, part] of [[0, 1], [45, 0.6]] as const) echoes.push({ at: now + late, ms: CRASHES.ms, matrix, by: who, strong: part, dir: swing.dir, far: CRASHES.far * (0.55 + 0.45 * part), grows: CRASHES.grows }); }
         if (swing.move === 2 && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); echoes.push({ at: now, ms: PUSHED.ms, matrix: grounded(joint.matrixWorld), by: who, strong: 1, dir: swing.dir, far: PUSHED.far, grows: 0.35 }); }
         if (swing.move === DASHES && !done.has(swing)) { done.add(swing); hush(who !== game.you); trips.begin(who, TRIP, Math.max(TRIP.comes, (swing.holds ?? 0) + contact / swing.quick)); hush(false); }
       }
@@ -117,7 +139,7 @@ export function ghosts(game: Game) {
       for (const swing of last.keys()) if (![...fight.swings.values()].includes(swing)) last.delete(swing);
       echoes = echoes.filter(e => now - e.at < e.ms);
       for (const e of echoes) {
-        const q = (now - e.at) / e.ms, goes = (1 - (1 - q) ** 2) * e.far, left = 1 - smooth(q); hush(e.by !== game.you);
+        if (now < e.at) continue; const q = (now - e.at) / e.ms, goes = (1 - (1 - q) ** 2) * e.far, left = 1 - smooth(q); hush(e.by !== game.you);
         const { on } = next(true, left * e.strong, left * e.strong * 0.8);
         on.matrix.copy(e.matrix);
         if (e.grows) on.matrix.scale(size.setScalar(1 + e.grows * q));
