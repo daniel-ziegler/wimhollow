@@ -18,7 +18,7 @@ import { tuned } from '../../tune';
 import { onBlade } from '../people';
 import type { FeatureView, Scene } from './scene';
 
-const LOOKS = tuned('moonwood_lantern', 'Notes that bounce', { size: 0.86, tail: 260, wide: 0.075, high: 0.42, bends: 0.16, around: 0.36, chips: 2, halo: 1.5 }, { size: ['Size of a note, tiles', 0.1, 1.5], tail: ['How long its tail is, ms', 40, 500], wide: ['Width of its tail', 0.02, 0.4], high: ['How high it bounces between two', 0, 2.5], bends: ['How far it swings to the side', 0, 1.5], around: ['Notes around whoever feels a song', 0, 0.8], chips: ['Small notes that hop off where one bounces', 0, 8], halo: ['Light around the harp in a hand', 0, 3] });
+const LOOKS = tuned('moonwood_lantern', 'Notes that bounce', { size: 0.86, tail: 420, wide: 0.06, high: 0.42, bends: 0.16, around: 0.36, chips: 2, halo: 1.5, ghosts: 3 }, { size: ['Size of a note, tiles', 0.1, 1.5], tail: ['How long its tail is, ms', 40, 500], wide: ['Width of its tail', 0.02, 0.4], high: ['How high it bounces between two', 0, 2.5], bends: ['How far it swings to the side', 0, 1.5], around: ['Notes around whoever feels a song', 0, 0.8], chips: ['Small notes that hop off where one bounces', 0, 8], halo: ['Light around the harp in a hand', 0, 3], ghosts: ['Faint copies behind a note', 0, 6] });
 const WALKS = tuned('moonwood_lantern', 'Walking', { walks: WEAPONS.moonwood_lantern.walks }, { walks: ['Walking speed while you play', 0, 1] }, () => { Object.assign(WEAPONS.moonwood_lantern, { walks: WALKS.walks }); });
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 type Three = readonly [string, string, string];
@@ -38,7 +38,11 @@ function stamp(pen: CanvasRenderingContext2D, song: number, x: number, y: number
   pen.save(); pen.translate(x, y); pen.scale(size / 48, size / 48); if (shape !== 'note') { pen.translate(24, 24); pen.rotate(tilt * Math.PI / 180); pen.translate(-24, -24); } pen.lineJoin = 'round';
   pen.fillStyle = pen.strokeStyle = color; pen.lineWidth = 3;
   for (const [far, tone, times] of [[size * 0.3, deep, 1], [size * 0.2, color, 2], [size * 0.07, pale, 1]] as const) { pen.shadowBlur = far; pen.shadowColor = tone; for (let i = 0; i < times; i++) pen.fill(path, 'evenodd'); }
-  pen.shadowBlur = 0; pen.stroke(path); const g = pen.createLinearGradient(0, 4, 0, 44); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, pale); g.addColorStop(1, color); pen.fillStyle = g; pen.fill(path, 'evenodd'); pen.restore();
+  pen.shadowBlur = 0; const g = pen.createLinearGradient(0, 4, 0, 44); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, pale); g.addColorStop(1, color);
+  // A sign has to be read. A note is more like mist with light in it: what was filled for its glow is taken out again, and only part of it comes back, a little less toward the bottom.
+  if (shape === 'note') { pen.globalCompositeOperation = 'destination-out'; pen.globalAlpha = 0.7; pen.fillStyle = '#000'; pen.fill(path, 'evenodd'); pen.globalCompositeOperation = 'source-over'; const mist = pen.createLinearGradient(0, 2, 0, 46); mist.addColorStop(0, '#ffffffff'); mist.addColorStop(0.5, `${pale}e0`); mist.addColorStop(1, `${pale}b0`); pen.globalAlpha = 1; pen.shadowBlur = size * 0.05; pen.shadowColor = pale; pen.fillStyle = mist; pen.fill(path, 'evenodd'); }
+  else { pen.stroke(path); pen.fillStyle = g; pen.fill(path, 'evenodd'); }
+  pen.restore();
 }
 const noteMap = (song: number) => canvasOf(192, 192, pen => stamp(pen, song, 48, 48, 96));
 /** What the song does to whoever it comes to, see `sign` and `broken` in client/songs.ts. */
@@ -50,7 +54,7 @@ const signMap = (song: number) => canvasOf(420, 210, pen => {
 });
 
 type V = THREE.Vector3;
-interface Fly { by: number; song: number; ribbon: Ribbon; sprite: THREE.Sprite; from: V; to: V; who: number | null; foe: number | null; at: number; ms: number; side: number; was: { at: number; p: V }[]; ended: number; sizes: number }
+interface Fly { by: number; song: number; ribbon: Ribbon; sprite: THREE.Sprite; from: V; to: V; who: number | null; foe: number | null; at: number; ms: number; side: number; was: { at: number; p: V }[]; ended: number; sizes: number; /** Faint copies of it, where it was a moment ago. */ ghosts: THREE.Sprite[] }
 /** A small one that hops off where a note bounces, on along its way. */
 interface Chip { sprite: THREE.Sprite; from: V; way: number; speed: number; up: number; turn: number; at: number; by: number }
 /** What the song does, as it jumps out of somebody it came to: up from a friend, and broken and down again from an enemy. */
@@ -93,7 +97,7 @@ function live(game: Game): Scene {
   const last = new Map<number, number>();
   const spriteOf = (map: THREE.Texture, order: number) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); s.renderOrder = order; group.add(s); return s; };
   const away = (s: THREE.Sprite) => { group.remove(s); s.material.dispose(); };
-  const drop = (id: number, f: Fly) => { group.remove(f.ribbon.mesh); f.ribbon.dispose(); away(f.sprite); flies.delete(id); };
+  const drop = (id: number, f: Fly) => { group.remove(f.ribbon.mesh); f.ribbon.dispose(); away(f.sprite); for (const g of f.ghosts) away(g); flies.delete(id); };
   const flat = new THREE.PlaneGeometry(2, 2);
   const swirl = (song: number, x: number, z: number, far: number, ms: number, many: number, by: number) => {
     const mesh = new THREE.Mesh(flat, swirlPaint(song)); mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, STAFF.high, z); mesh.renderOrder = 7; mesh.frustumCulled = false; group.add(mesh);
@@ -133,8 +137,8 @@ function live(game: Game): Scene {
         let f = flies.get(m.id);
         if (!f) {
           const ribbon = new Ribbon(tailOf(song, m.element)), sprite = spriteOf(mapOf(song), 10), from = harp(m.by, m.x, m.z);
-          ribbon.mesh.visible = false; ribbon.mesh.material.opacity = 0.6; group.add(ribbon.mesh);
-          flies.set(m.id, f = { by: m.by, song, ribbon, sprite, from, to: new THREE.Vector3(m.x, 0.65, m.z), who: null, foe: null, at: now, ms: m.ms, side: 1, was: [], ended: 0, sizes: m.nth === 2 ? 1.3 : 1 });
+          ribbon.mesh.visible = false; ribbon.mesh.material.opacity = 0.42; group.add(ribbon.mesh);
+          flies.set(m.id, f = { by: m.by, song, ribbon, sprite, from, to: new THREE.Vector3(m.x, 0.65, m.z), who: null, foe: null, at: now, ms: m.ms, side: 1, was: [], ended: 0, sizes: m.nth === 2 ? 1.3 : 1, ghosts: Array.from({ length: Math.round(LOOKS.ghosts) }, () => spriteOf(mapOf(song), 9)) });
         } else {
           f.from = place(f, now);
           if (f.who !== null || f.foe !== null) jumps(f.song, f.who, f.foe, f.by);
@@ -179,14 +183,20 @@ function live(game: Game): Scene {
         if (gone >= 1) { drop(id, f); continue; }
         hush(f.by !== game.you && f.who !== game.you);
         const p = place(f, now); f.was.push({ at: now, p }); while (f.was.length > 2 && now - f.was[1]!.at > LOOKS.tail) f.was.shift();
-        const { was } = f, end = was.length - 1, tall = bounce(f, now), size = ROOM * LOOKS.size * f.sizes * (1 - gone) * (1 + 0.06 * Math.sin(now / 45 + id));
+        const { was } = f, end = was.length - 1, tall = bounce(f, now), size = ROOM * LOOKS.size * f.sizes * (1 + 0.35 * gone) * (1 + 0.05 * Math.sin(now / 170 + id));
         if (end > 0) f.ribbon.show(t => { const k = t * end, i = Math.min(end - 1, Math.floor(k)); return was[i]!.p.clone().lerp(was[i + 1]!.p, k - i); }, 0, 1, t => LOOKS.wide * f.sizes * t ** 0.8 * (1 - gone), EYE); else f.ribbon.mesh.visible = false;
-        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share() * (clear && f.who === game.you && f.by !== game.you ? 1 - (1 - YOU.notes) * smooth(clamp((now - f.at) / f.ms * 2 - 1)) : 1);
+        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share() * (clear && f.who === game.you && f.by !== game.you ? 1 - (1 - YOU.notes) * smooth(clamp((now - f.at) / f.ms * 2 - 1)) : 1) * (1 - smooth(gone)) * (0.9 + 0.1 * Math.sin(now / 110 + id));
+        // It leaves itself behind, fainter and a little larger each time, and drifts up as light does.
+        for (const [i, g] of f.ghosts.entries()) {
+          const back = (i + 1) * 75, then = was.findLast(w => now - w.at >= back); g.visible = !!then && (i + 1) / f.ghosts.length > gone; if (!then) continue;
+          g.position.copy(then.p).addScaledVector(EYE, 0.05 * (i + 1)).setY(then.p.y + back * 0.0007); g.scale.setScalar(size * (1 + 0.1 * (i + 1))); g.material.rotation = f.sprite.material.rotation; g.material.opacity = f.sprite.material.opacity * 0.42 * (1 - i / f.ghosts.length);
+        }
       }
       chips = chips.filter(c => {
-        const t = (now - c.at) / 1000, q = t / 0.42; if (q >= 1) { away(c.sprite); return false; }
+        const t = (now - c.at) / 1000, q = t / 0.8; if (q >= 1) { away(c.sprite); return false; }
         hush(c.by !== game.you);
-        c.sprite.position.set(c.from.x + Math.sin(c.way) * c.speed * t, c.from.y + c.up * t - 5.5 * t * t, c.from.z + Math.cos(c.way) * c.speed * t); c.sprite.scale.setScalar(ROOM * 0.32 * (1 - smooth(clamp((q - 0.55) / 0.45)))); c.sprite.material.rotation = c.turn * q; c.sprite.material.opacity = share(); return true;
+        // They slow down and float up, and fade where they are.
+        const out = c.speed * 0.3 * (1 - Math.exp(-t / 0.3)); c.sprite.position.set(c.from.x + Math.sin(c.way) * out + 0.05 * Math.sin(t * 7 + c.turn * 9), c.from.y + c.up * 0.34 * t, c.from.z + Math.cos(c.way) * out); c.sprite.scale.setScalar(ROOM * 0.3 * (0.8 + 0.35 * q)); c.sprite.material.rotation = c.turn * 0.5 * q; c.sprite.material.opacity = share() * 0.85 * clamp(q * 8) * (1 - smooth(clamp((q - 0.35) / 0.65))); return true;
       });
       hush(false);
       works = works.filter(w => {
@@ -204,8 +214,8 @@ function live(game: Game): Scene {
         const at = game.people.get(who)?.shown, felt = at ? feelsNow(game, who, now) : [];
         if (!at || !felt.length || !LOOKS.around) continue;
         hush(who !== game.you);
-        // Two of each song go around them, and five larger ones while it is strong.
-        for (const [k, { song, strong, left }] of felt.entries()) for (let i = 0, many = strong ? 5 : 2; i < many; i++) {
+        // Two go around them, or one of each song when they hear more, and five larger ones while it is strong.
+        for (const [k, { song, strong, left }] of felt.entries()) for (let i = 0, many = strong ? 5 : felt.length > 1 ? 1 : 2; i < many; i++) {
           const s = small[used] ??= spriteOf(mapOf(song), 9), way = now / (strong ? 420 : 900) + (i / many + k / felt.length / many) * TAU, beat = Math.abs(Math.sin(now / (strong ? 150 : 260) + i * 1.7));
           used++; s.visible = true; if (s.material.map !== mapOf(song)) s.material.map = mapOf(song);
           s.position.set(at.x + Math.sin(way) * 0.62, 0.5 + 0.1 * beat, at.z + Math.cos(way) * 0.62); s.scale.setScalar(ROOM * LOOKS.around * (strong ? 1.45 : 1)); s.material.opacity = share() * (clear && who === game.you ? 1 - (1 - YOU.notes) * smooth(clamp(0.5 - (Math.sin(way) * EYE.x + Math.cos(way) * EYE.z) * 1.4)) : 1) * clamp(left / 500) * (strong ? 1 : 0.62 + 0.28 * Math.sin(now / 380 + i * 3 + k));
@@ -228,7 +238,7 @@ function live(game: Game): Scene {
       signs = signs.filter(s => {
         const ms = now - s.at, at = game.people.get(s.who)?.shown; if (ms > 1300 || !at) { away(s.sprite); return false; }
         const pops = clamp(ms / 120), size = (s.who === game.you ? 1.3 : 0.95) * (0.5 + 0.5 * pops + 0.3 * Math.sin(Math.PI * clamp(ms / 240)));
-        s.sprite.position.set(at.x, 3 + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * (s.named ? 2 : 1), size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
+        s.sprite.position.set(at.x, (s.who === game.you ? 3.7 : 3) + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * (s.named ? 2 : 1), size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
       });
     },
   };

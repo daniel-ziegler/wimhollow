@@ -7,10 +7,9 @@ import { DISHES } from '../src/rules/dishes';
 import { roomOf } from '../src/rules/features/bag';
 import { bookOf } from '../src/rules/features/cooking';
 import { threaten } from '../src/rules/features/in-combat';
-import { PACK_PRICES, traderSpot, WARES } from '../src/rules/features/trader';
-import { HAS_STALL } from '../src/rules/builds';
+import { PACK_PRICES, traderSpot } from '../src/rules/features/trader';
 import { WISHES } from '../src/rules/requests';
-import { listItems, PACK_ITEMS, SPACES, spacesIn, spacesUsed, stackOf, type Items } from '../src/rules/items';
+import { PACK_ITEMS, SPACES, spacesIn, spacesUsed, stackOf, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { World } from '../src/rules/world';
 
@@ -42,23 +41,14 @@ it('takes home whoever has the button and stands still for three seconds, and no
   go(); wait(1500); hit(); wait(3500); go(); wait(1000); expect(isHome()).toBe(false); wait(6000); expect(isHome()).toBe(false);
   go(); wait(2900); expect(isHome()).toBe(false); wait(200); expect(isHome()).toBe(true);
 });
-it('has room for more with the Deeper Backpack', () => {
-  const { adventure, ada, ask } = beside(WARES.deeper_backpack[0]), before = roomOf(adventure, ada, 'stone');
-  ask({ trade: 'deeper_backpack' });
-  // One from before there were three of them still counts as nine.
-  expect(spacesIn({ deeper_backpack: 1 })).toBe(27); expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * stackOf('stone'));
+it('has room for more with a backpack', () => {
+  const { adventure, ada, ask } = beside(PACK_PRICES.flax_backpack), before = roomOf(adventure, ada, 'stone');
+  ask({ backpack: 'flax_backpack' });
+  // Deeper Backpacks from before there were three kinds still count as nine each.
+  for (const [had, slots] of [[1, 27], [3, 45], [9, 45]] as const) expect(spacesIn({ deeper_backpack: had })).toBe(slots);
+  expect(spacesIn(adventure.bag(ada))).toBe(27); expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * stackOf('stone'));
   adventure.give(ada, { stone: 3000 }); FEATURES.bag.step!(adventure);
   expect(spacesUsed(adventure.bag(ada), [])).toBeGreaterThan(SPACES); expect(roomOf(adventure, ada, 'stone')).toBe(0);
-});
-it('trades three backpacks and no more, and one message never pays for two', () => {
-  const plenty = { reed: 90, branch: 90, glow_gem: 60, beeswax: 60, bell_petal: 60 }, { adventure, ada, ask } = beside(plenty), left: Items = { ...plenty };
-  WARES.deeper_backpack.forEach((price, has) => {
-    ask({ trade: 'deeper_backpack', has }); ask({ trade: 'deeper_backpack', has });
-    for (const [item, count] of listItems(price)) left[item]! -= count;
-    expect(adventure.bag(ada)).toEqual({ ...left, deeper_backpack: has + 1 });
-  });
-  for (const has of [3, 2, 0, -1, 'x']) ask({ trade: 'deeper_backpack', has });
-  expect(adventure.bag(ada)).toEqual({ ...left, deeper_backpack: 3 }); expect(spacesIn(adventure.bag(ada))).toBe(45); expect(spacesIn({ deeper_backpack: 9 })).toBe(45);
 });
 it('gives for what it asks for once, and asks for the next thing in the morning', () => {
   let now = 1e12;
@@ -77,10 +67,8 @@ it('gives for what it asks for once, and asks for the next thing in the morning'
   expect(adventure.bag(ada).glowcap).toBeUndefined(); expect(bookOf(adventure).pages.some(id => !DISHES[id].page && new Set(DISHES[id].mix).size > 1)).toBe(true);
 });
 
-it('sells the three backpacks in any order where they are on trial, and loses nobody a space', () => {
+it('sells the three backpacks in any order, and loses nobody a space', () => {
   const all: Items = { ...PACK_PRICES.golden_backpack }, { adventure, ada, ask } = beside(all);
-  ask({ backpack: 'golden_backpack' }); expect(adventure.bag(ada)).toEqual(all); // Not on trial here.
-  HAS_STALL.add(adventure);
   ask({ trade: 'deeper_backpack' }); for (const backpack of ['toString', 'thorn_sword', 5, null]) ask({ backpack }); expect(adventure.bag(ada)).toEqual(all);
   ask({ backpack: 'golden_backpack' }); expect(adventure.bag(ada)).toEqual({ golden_backpack: 1 });
   adventure.give(ada, PACK_PRICES.flax_backpack); ask({ backpack: 'golden_backpack' }); ask({ backpack: 'flax_backpack' });
@@ -90,7 +78,7 @@ it('sells the three backpacks in any order where they are on trial, and loses no
 it('gives whoever has Deeper Backpacks the backpack with as many spaces', () => {
   for (const has of [1, 2, 3]) {
     const { adventure, ada } = beside({ deeper_backpack: has, reed: 5 }), before = spacesIn(adventure.bag(ada));
-    HAS_STALL.add(adventure); adventure.joined(ada); adventure.joined(ada);
+    adventure.joined(ada); adventure.joined(ada);
     expect(adventure.bag(ada)).toEqual({ deeper_backpack: has, reed: 5, [PACK_ITEMS[has - 1]!]: 1 }); expect(spacesIn(adventure.bag(ada))).toBe(before);
   }
 });
