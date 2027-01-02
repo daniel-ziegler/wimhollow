@@ -39,6 +39,7 @@ import type { BiomeId } from '../weapon-maps';
 import { hasBeen } from './weapon-maps';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
+import { firstPatchFor } from './first-role';
 import { wearAll } from './gear';
 import { giveGoals } from './goals';
 import { openTrail } from './guide';
@@ -173,7 +174,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'sword', name: 'Your first weapon', about: 'Craft a sword, a staff or a shield at your camp', step: 'sword', at: atCamp, solves: ['glen'], bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3, thistle_tuft: 1 } },
   { id: 'imps', name: 'First imps', about: 'Your first fight, for the boots', step: 'imps', at: () => ({ x: 112, z: 43.5 }), gets: { thorn_sword: 1 }, wears: { weapon: 'thorn_sword' }, bag: { birch_wood: 3, branch: 8, stone: 6, reed: 2 } },
   { id: 'seamantis', name: 'The Seamantis', about: 'The first boss', step: 'mantis', at: () => ({ x: 154, z: 108 }), gets: { leather_boots: 1, golden_thimble: 1 }, wears: { boots: 'leather_boots' }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 2 } },
-  { id: 'first-patch', name: 'Your first patch', about: 'Right after the Seamantis', step: 'sew', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, gets: { needle: 1, living_thread: 1, ladybird: 1 }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 3, amber: 2 } },
+  { id: 'first-patch', name: 'Your first patch', about: 'Right after the Seamantis', step: 'sew', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, gets: { needle: 1, living_thread: 1, quick_feather: 1 }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 3, amber: 2 } },
 
   { id: 'onward', part: 'The wide forest', name: 'After the first trail', about: 'What to do next: a Cloth Heart, another patch and your first level', step: 'done', homeless: true, at: a => below(mantis(a), 4), beats: 'seamantis', just: true, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 1, glow_gem: 2, amber: 2, pale_silk: 1 } },
   { id: 'first-room', name: 'Your first room', about: 'Fill in the outline with your wand', at: atCamp, homeless: true, gets: { builders_wand: 1 }, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 3, branch: 27, stone: 6, glow_gem: 3, reed: 2, thistle_tuft: 1 } },
@@ -356,7 +357,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (at(all.step) > at('wood')) giveGoals(adventure, player);
 
   // The start calms down once the Seamantis was beaten (gathering-more.ts).
-  if (won('seamantis')) adventure.remember(backAt('seamantis'), 0);
+  // She left them the patch for their weapon, and its recipe comes as they start to sew.
+  if (won('seamantis')) { adventure.remember(backAt('seamantis'), 0); firstPatchFor(adventure, player); }
   // Whoever is just beaten is back after a few minutes, as in the game. The rules would put them there at their first step.
   if (stage.just) adventure.remember(backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
   // The rules have to see the first trail before it ends, or they put up no shrines.

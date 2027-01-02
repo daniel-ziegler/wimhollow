@@ -20,7 +20,7 @@ export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[numb
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
 /** On the longer trail, what the group learns as a step begins. Its puzzles have taught some of it by then, see INTRO_TEACHES in rules/teaches.ts, but whoever does things in another order gets it here at the latest. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], sword: FIRST_ARMS, boots: ['leather_boots'], done: ['cloth_heart', 'builders_wand'] };
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], sword: FIRST_ARMS, boots: ['leather_boots'], done: ['ladybird', 'cloth_heart', 'builders_wand'] };
 /** Steps that are gone, and where people in a world saved at one go on. Reading the ruin's tablet is up to everyone, and building comes after the Seamantis (`homeStep` in first-room.ts), because a start with both had too much in it. */
 const GONE: { readonly [saved: string]: (typeof INTRO_STEPS)[number] } = { tablet: 'pick', wand: 'garden3', build: 'garden3', chest: 'garden3' };
 export const GUIDE_NOTE = 'guide:step';
