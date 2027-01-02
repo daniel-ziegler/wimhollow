@@ -45,6 +45,7 @@ import { Pieces } from '../pieces';
 import { MORE } from './answers';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
+import { Clearing, clearing as making } from '../clearing';
 import { openAt, Opening } from '../opening';
 import { Masks } from './hidden';
 import { clumpOf } from '../../../rules/solid-rocks';
@@ -176,11 +177,14 @@ export function* beforeForest(map: WorldMap): Generator<void> {
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
   /** What backdrop.ts draws. */
-  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), stirred: this.stirred(), arranged: this.arranged, holes: this.holes(), leaveOut: this.paint.trees.uniforms.uHole!.value, left: this.left }; }
+  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), stirred: this.stirred(), arranged: this.arranged, holes: this.holes(), cleared: this.thinned, leaveOut: this.paint.trees.uniforms.uHole!.value, left: this.left }; }
   private readonly clearings = noHoles();
+  private readonly thins = new Clearing<number>();
+  /** Those that the backdrop leaves out from its next one on. A new set each time, because the one that shows goes by its own. */
+  private thinned: ReadonlySet<number> = new Set();
   private holes(): Holes {
     const { uMe, uWim } = this.paint.values, [mine, wims] = this.clearings, { open } = this.settings;
-    if (this.opened) mine.set(uMe.value.x, uMe.value.y, uMe.value.z, open * (this.fighting ? IN_FIGHT : 1) * 1.2 + ROOM); else mine.set(0, 0, 0, 0);
+    if (this.opened) mine.set(uMe.value.x, uMe.value.y, uMe.value.z, open * (this.fighting && !making.on ? IN_FIGHT : 1) * 1.2 + ROOM); else mine.set(0, 0, 0, 0);
     if (this.wim.opened) wims.set(uWim.value.x, uWim.value.y - MIDDLE, uWim.value.z, open * WIM.share * 1.2 + ROOM); else wims.set(0, 0, 0, 0);
     return this.clearings;
   }
@@ -195,14 +199,17 @@ export class ForestView implements LandView {
     return all;
   }
   /** Called with the holes of the backdrop that shows now, whose treetops are then drawn on top of it. */
-  private readonly left = (holes: Holes) => {
+  private readonly left = (holes: Holes, cleared: ReadonlySet<number>) => {
     copyHoles(this.paint.nearby.uniforms.uHole!.value as Holes, holes);
     const open = holes.filter(hole => hole.w > 0);
-    for (const { mesh, near } of this.stands) if (near) {
+    for (const { mesh, near, list } of this.stands) if (near) {
       // Only the trees that reach into one of the holes. The rest would be worked out corner by corner and then left out.
       const { center, radius } = roomOf(mesh.geometry); let many = 0;
-      if (open.length && mesh.visible) for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, copied);
+      if ((open.length || cleared.size) && mesh.visible) for (let i = 0; i < mesh.count; i++) {
+        const { id } = list[i]!.item, clears = cleared.has(id);
+        if (!clears && !open.length) continue;
+        mesh.getMatrixAt(i, copied); copied.elements[15] = clears ? 2 + this.thins.of(id) : 1;
+        if (clears) { near.setMatrixAt(many++, copied); continue; }
         // Some of its numbers say other things, such as how much it is struck, so its size comes from the ones that only say that.
         const e = copied.elements, size = Math.max(Math.hypot(e[0]!, e[1]!, e[2]!), Math.hypot(e[4]!, e[5]!, e[6]!), Math.hypot(e[8]!, e[9]!, e[10]!));
         const { x, y, z } = center, at = [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!] as const;
@@ -820,7 +827,7 @@ export class ForestView implements LandView {
     this.open.frame(openAt(gap, SOON, FULL), look.elapsed, gap);
     // Among birches, only the health bars of enemies two tiles away could be seen.
     const fighting = look.fighting === true;
-    this.wider += ((fighting ? IN_FIGHT : 1) - this.wider) * (1 - Math.exp(-look.elapsed / 0.3));
+    this.wider += ((fighting && !making.on ? IN_FIGHT : 1) - this.wider) * (1 - Math.exp(-look.elapsed / 0.3));
     if (this.fighting !== fighting) { this.fighting = fighting; if (this.opened) this.stale = true; }
     v.uOpen.value = this.settings.open * this.wider * this.open.now;
     this.rested = this.open.now > 0 || gap < READY ? 0 : this.rested + look.elapsed;
@@ -832,6 +839,8 @@ export class ForestView implements LandView {
     wim.rested = wim.open.now > 0 || wims < READY ? 0 : wim.rested + look.elapsed;
     if (wim.opened !== wim.rested < RESTS) { wim.opened = !wim.opened; this.stale = true; }
     if (wim.opened && look.wim && Math.hypot(look.wim.x - wim.x, look.wim.z - wim.z) > WIM.moves) { wim.x = look.wim.x; wim.z = look.wim.z; this.stale = true; }
+    this.thins.frame(this.settings.fade ? look.fighters ?? [] : [], look.elapsed, fighters => this.hiding(fighters));
+    if (this.thins.size !== this.thinned.size || [...this.thins.keys()].some(id => !this.thinned.has(id))) { this.thinned = new Set(this.thins.keys()); this.stale = true; }
     const d = this.drawnAt;
     const far = Math.abs(d.x - x) + Math.abs(d.z - z), resized = d.wide !== look.wide || d.tall !== look.tall;
     if (!this.stale && far <= 1 && !resized) return;
@@ -859,6 +868,22 @@ export class ForestView implements LandView {
       }
     }
     return least;
+  }
+
+  /** The trees whose tops hide somebody in a fight, or the room around them. */
+  private *hiding(fighters: readonly { x: number; z: number; room: number }[]) {
+    for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
+      if (!isTree(s) || (s.kind !== 'oak' && s.kind !== 'hollowtree') || !this.isStanding(chunk.cx, chunk.cz, s)) continue;
+      if (fighters.some(({ x: mx, z: mz, room }) => {
+        const dx = s.x - mx, dz = s.z - mz; if (Math.abs(dx) + Math.abs(dz) > 16) return false;
+        return this.crowns[s.kind as 'oak' | 'hollowtree'][this.version(s, s.kind as Shape)]!.some(([bx, by, bz, r]) => {
+          const x = dx + bx * s.size, y = by * s.size - MIDDLE, z = dz + bz * s.size;
+          if (x * this.away.x + y * this.away.y + z * this.away.z > 0) return false;
+          const upward = x * this.up.x + y * this.up.y + z * this.up.z;
+          return Math.hypot(x * this.right.x + z * this.right.z, upward - Math.max(-FEET, Math.min(HEAD, upward))) < r * s.size + room;
+        });
+      })) yield s.id;
+    }
   }
 
   /** The pieces of land to grow for this picture, those you would see first. needed: gets all that it shows, also what is there already. */
@@ -1044,7 +1069,8 @@ export class ForestView implements LandView {
       for (let i = 0; i < mesh.count; i++) {
         const { item, tilt, stub } = list[i]!;
         if (stub || !this.struck.has(item.id) && !this.held.has(item.id)) continue;
-        mesh.setMatrixAt(i, this.put(spot, shape, item, tilt));
+        this.put(spot, shape, item, tilt); if ((shape === 'oak' || shape === 'hollowtree') && this.thinned.has(item.id)) spot.elements[15] = 2;
+        mesh.setMatrixAt(i, spot);
         mesh.instanceMatrix.addUpdateRange(i * 16, 16); mesh.instanceMatrix.needsUpdate = true;
       }
     }
@@ -1064,10 +1090,10 @@ export class ForestView implements LandView {
         const dx = s.x - at.x, dz = s.z - at.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z + (CROWN * s.size - middle) * this.up.y;
         return Math.hypot(across, upward) < this.settings.open * share * 1.2 + 4.5 * s.size + ROOM + 1;
       };
-      return (this.opened && me !== null && near(me, MIDDLE, this.fighting ? IN_FIGHT : 1)) || (this.wim.opened && look.wim !== null && near(look.wim, look.wim.y, WIM.share));
+      return (this.opened && me !== null && near(me, MIDDLE, this.fighting && !making.on ? IN_FIGHT : 1)) || (this.wim.opened && look.wim !== null && near(look.wim, look.wim.y, WIM.share));
     };
     const add = (shape: Shape, item: Scenery, tilt = 0, stub = false) => {
-      const version = this.version(item, shape), whole = !this.closed.has(this.shapes[shape][version]!) || all || tilt > 0 || stub || this.held.has(item.id) || (shape !== 'bush' && shape !== 'hollowbush' && opens(item));
+      const version = this.version(item, shape), whole = !this.closed.has(this.shapes[shape][version]!) || all || tilt > 0 || stub || this.held.has(item.id) || this.thinned.has(item.id) || (shape !== 'bush' && shape !== 'hollowbush' && opens(item));
       const key = shape + version + whole, list = lists.get(key);
       if (list) list.push({ item, tilt, stub }); else lists.set(key, [{ item, tilt, stub }]);
     };
@@ -1099,7 +1125,8 @@ export class ForestView implements LandView {
       mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
       for (let i = 0; i < mesh.count; i++) {
         const { item, tilt, stub } = list[i]!;
-        mesh.setMatrixAt(i, this.put(spot, shape, item, tilt, stub));
+        this.put(spot, shape, item, tilt, stub); if ((shape === 'oak' || shape === 'hollowtree') && !stub && this.thinned.has(item.id)) spot.elements[15] = 2;
+        mesh.setMatrixAt(i, spot);
       }
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
