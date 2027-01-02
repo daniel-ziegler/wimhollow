@@ -3,6 +3,7 @@
 import { listsKnown } from './ahead';
 import { CAMP_SITES, type CampSite } from './camps-land';
 import { PLANNED } from './countries-data';
+import { FIRST_PLANNED } from './countries-first';
 import type { ImpKind } from './features/kinds';
 import { noise, type Wild } from './forest';
 import type { GameIsle } from './isles-land';
@@ -25,10 +26,7 @@ export interface Country {
   readonly plan?: Plan;
 }
 export const COUNTRIES: readonly Country[] = [
-  { id: 'cubs', name: 'The Bramble Country', line: 'Thistle cubs live all around here. Their mother’s den is up in the rocks.', camps: ['den'], ground: [[74, 424, 54]], kind: 'cub', plan: {
-    homes: [[105, 441], [99, 402], [79, 451], [66, 457], [113, 424], [44, 447], [112, 456]],
-    trails: [[[91.4, 437], [97, 440.5], [104, 441], [109, 448], [112, 455]], [[89, 438], [86.4, 444.4], [79, 450], [71, 455], [64, 456], [54, 449], [45, 447]], [[89.4, 407.4], [93.6, 403.6], [99, 402.4]], [[105, 440], [110, 433], [112.6, 425]]],
-  } },
+  { id: 'cubs', name: 'The Bramble Country', line: 'Thistle cubs live all around here. Their mother’s den is up in the rocks.', camps: ['den'], ground: [[74, 424, 54]], kind: 'cub' },
   { id: 'bees', name: 'The Honey Meadows', line: 'The bees keep their hives here, and the thistlurks guard them.', camps: ['beds', 'terraces'], ground: [[448, 232, 50], [500, 250, 34], [550, 262, 36], [596, 276, 40], [636, 286, 50]], kind: 'hive', crews: [['hive', 'thistlurk', 'hive'], ['hive', 'imp', 'hive']] },
   { id: 'nets', name: 'The Netmakers’ Shore', line: 'Snare imps dry their nets here. Mind your feet.', camps: ['harbour'], ground: [[238, 566, 54]], kind: 'imp', crews: [['netter', 'imp', 'imp'], ['imp', 'netter', 'imp']] },
   { id: 'dancers', name: 'The Dancing Caps', line: 'The mushrooms here dance at night, and they don’t like to be watched.', camps: ['court', 'tower'], ground: [[381, 557, 50], [418, 612, 46], [461, 666, 50]], kind: 'totter', crews: [['totter', 'whirl', 'imp'], ['totter', 'imp', 'totter']] },
@@ -43,6 +41,9 @@ export const COUNTRIES: readonly Country[] = [
 /** Where their homes are, and the narrow trails from those to their camps. */
 export interface Plan { readonly homes: readonly Point[]; readonly trails: readonly (readonly Point[])[] }
 export const planOf = (country: Country): Plan => country.plan ?? PLANNED[country.id] ?? { homes: [], trails: [] };
+
+/** The homelands of `camped-40`, some homes of which were inside a ruin or behind something large. */
+export const COUNTRIES_FIRST: readonly Country[] = COUNTRIES.map(c => { const plan = FIRST_PLANNED[c.id]; return plan ? { ...c, plan } : c; });
 
 /** Small groups of enemies anywhere in the world, without a horn and without land of their own. They took the place of four small camps. */
 export interface Loose { readonly id: string; readonly x: number; readonly z: number; readonly who: readonly ImpKind[] }
