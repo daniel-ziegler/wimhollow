@@ -1,0 +1,12 @@
+/* Like a sign of food (food.css), in the gold of Radiance. */
+#fed > #given .ring .left { stroke: #ffd65c; }
+#fed > #given .ring circle:not(.left) { fill: #5a4630; }
+#fed > #given.stays i { display: none; }
+/* Over a friend, right above their health: only the signs, with their own dark edge and nothing behind them. */
+.ally-bar .gets { display: flex; justify-content: center; gap: .1rem; margin-bottom: .18rem; text-decoration: none; }
+.ally-bar.gifted { opacity: 1 !important; transition: none !important; }
+.ally-bar.gifted:not(.on) em { visibility: hidden; }
+#labels .ally-bar .gets span { position: static; padding: 0; background: none; opacity: 1; box-shadow: none; display: block; width: 1.15rem; height: 1.15rem; animation: gets-comes .3s cubic-bezier(.2, 1.6, .4, 1); }
+.ally-bar .gets svg, .ally-bar.low .gets svg { position: static; display: block; width: 100%; translate: none; animation: none; }
+@keyframes gets-comes { from { transform: scale(.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ally-bar .gets span { animation: none; } }

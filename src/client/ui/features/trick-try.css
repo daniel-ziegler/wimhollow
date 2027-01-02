@@ -1,4 +1,4 @@
-#trick-try { pointer-events: none; position: fixed; right: 1rem; top: 9rem; z-index: 3; display: grid; gap: .45rem; width: 19rem; justify-items: end; color: #fff; font: 500 .95rem/1.25 Fredoka, sans-serif; text-align: right; text-shadow: 0 1px 3px #000c; }
+#trick-try { pointer-events: none; position: fixed; right: 1rem; top: 11.6rem; z-index: 3; display: grid; gap: .45rem; width: 19rem; justify-items: end; color: #fff; font: 500 .95rem/1.25 Fredoka, sans-serif; text-align: right; text-shadow: 0 1px 3px #000c; }
 #trick-try div { display: flex; flex-wrap: wrap; justify-content: end; gap: .35rem; }
 #trick-try button { pointer-events: auto; min-height: 2.3rem; padding: 0 .8rem; border: 2px solid #2b2140; border-radius: 1.1rem; background: #e3d3b4; color: #2b2140; font: 600 .95rem/1 Fredoka, sans-serif; cursor: pointer; }
 #trick-try button[aria-pressed="true"] { background: #fbf3dc; box-shadow: 0 0 0 3px #ffd23f; }
@@ -11,5 +11,3 @@ body:has(#bag:not([hidden])) #trick-try { visibility: hidden; }
   #trick-try { left: .5rem; right: auto; top: 23rem; width: 14rem; justify-items: start; text-align: left; gap: .3rem; } #trick-try div { justify-content: start; gap: .3rem; }
   #trick-try button { padding: 0 .6rem; font-size: .82rem; } #trick-try .fold { display: block; } #trick-try:not(.open) div { display: none; } #trick-try output small { font-size: .8rem; width: 8rem; }
 }
-.light-gift { position: absolute; left: 0; top: 0; width: max-content; transform: translate(-50%, -100%); padding: .2rem .55rem; border-radius: .7rem; background: #2b2140d9; text-align: center; color: #ffe38a; font: 600 .82rem/1.2 Fredoka, sans-serif; z-index: 2; }
-@media (max-aspect-ratio: 1/1) { .light-gift { padding: .12rem .4rem; font-size: .72rem; line-height: 1.1; } }
