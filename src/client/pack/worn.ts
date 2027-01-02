@@ -59,7 +59,13 @@ void main() {
     if (lick > 0.) lay(lick > .14 ? uTones[2] : lick > .05 ? uTones[1] : uTones[0], .93);
   }
   // Radiance: light from inside, that shows where its body curves away from you, and spreads inward.
-  s = uHas[5]; if (s > .01) {
+  s = uHas[5]; if (s > .01 && uCalm > .5) {
+    // On trial: light from inside. It begins in the middle of the body, and with every hit it shines through more of it, until all of it is light. It has no edge, and its face and what it is stay visible through it. Just before a hit most of it steps back.
+    mat3 eye = mat3(viewMatrix); vec2 q = (eye*vec3(d.x, vAt.y - uBody.w - .42*uBody.z, d.y)).xy/uBody.z; float turn = atan(q.x, q.y);
+    float r = length(q)*(1. + .22*sin(turn*3. + uTime*.7 + uSeed) + .12*sin(turn*7. - uTime*1.1)), far = .17 + .72*s + .015*sin(uTime*2.6), deep = clamp(1. - r/far, 0., 1.), stays = 1. - .8*uWarns;
+    float clear = smoothstep(0., .55, deep)*(.5 + .42*min(1., deep*1.6)), rim = smoothstep(.55, .9, edge)*smoothstep(.1, .7, s);
+    lay(mix(uTones[15], uTones[16], smoothstep(0., .4, deep)), clear*stays); lay(uTones[17], max(smoothstep(.45, .85, deep)*(day ? .9 : .6), rim*.8)*stays);
+  } else if (s > .01) {
     float beat = .04*sin(uTime*2.6 + p.y*3.), in1 = edge - (.92 - .6*s + beat);
     if (in1 > -.12) lay(in1 > .16 ? uTones[17] : in1 > 0. ? uTones[16] : uTones[15], in1 > 0. ? .96 : .7);
     if (day) lay(uTones[17], .15*s);
