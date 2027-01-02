@@ -320,10 +320,11 @@ export class FightSounds {
             else if (h.move === 3) { hiss(t + 0.12, 0.3, 300 * p, 2600 * p, 1, 0.2); tone(t + 0.15, 0.22, 90, 190, 0.2, 'triangle'); tone(t + 0.35, 0.4, 100, 30, 1); [1245, 1661].forEach((f, i) => tone(t + 0.36 + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
             else hiss(t + 0.05, 0.13, 500 * p, 1900 * p, 0.3, 0.07);
           }
-          else if (h.weapon === 'silver_shield' && h.move < 4) { hiss(t + 0.05, 0.16, 420 * p, 2900 * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          else if (h.weapon === 'silver_shield' && !h.move) { hiss(t + 0.15, 0.15, 240 * p, 1200 * p, 0.8, 0.08); tone(t + 0.17, 0.2, 100, 46, 0.55); }
+          else if (h.weapon === 'silver_shield' && h.move < 3) { hiss(t + 0.05, 0.16, 420 * p, 2900 * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
           // The last bash creaks back for longer, and has more air and weight.
           else if (h.weapon === 'acorn_shield' && h.move < 3) { const last = h.move === 2, later = last ? 0.105 : 0; tone(t + 0.02, 0.16 + later, 130, last ? 215 : 190, last ? 0.16 : 0.12, 'triangle'); hiss(t + 0.18 + later, 0.17, 220 * p, (last ? 1350 : 1100) * p, last ? 1.05 : 0.8, 0.09); tone(t + 0.2 + later, last ? 0.3 : 0.2, 95, last ? 36 : 45, last ? 0.95 : 0.55); }
-          else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
+          else if (h.weapon === 'silver_shield' && h.move < 6) { const n = h.move - 3, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
         // Short and high, each hand a little different, then two for the turn and one for the stab. The sound of the figure is under 'sends'. The dash to it swallows the air, and comes out of it.
