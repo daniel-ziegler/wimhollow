@@ -136,17 +136,17 @@ export class ThingsView {
     this.rested += elapsedMs;
     // Whoever builds or furnishes anything but a roof sees into every house, also from outside.
     const bare = (wand.out || furnishing.out) && !wand.roofing;
-    const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : wand.walling ? ' walling' : ''}${bare ? ' bare' : ''}` : '';
+    const walling = wand.walling || furnishing.hanging, story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : walling ? ' walling' : ''}${bare ? ' bare' : ''}` : '';
     let fresh = this.stale || held.changed || landings.changed;
     if (fresh) this.look(land.things.values());
     if (fresh || stands !== this.stood) {
       this.stood = stands;
-      // In a room its roof is away, and the walls that would hide it are low. Whoever works on the roof sees both whole, as from outside, and whoever works on walls sees those whole. Higher stories are away in any case.
+      // In a room its roof is away, and the walls that would hide it are low. Whoever works on the roof sees both whole, as from outside, and whoever works on walls, or on what hangs on them, sees those whole. Higher stories are away in any case.
       this.room = me && (this.tall.length || this.roofs.size) ? roomAt(on, this.roofs, me) ?? (this.roofs.over(me.x, me.z, story) || floorAt(land.on(story + 1), me) ? new Set() : null) : null;
       const open = bare ? new Set(this.roofs.at.values()) : this.room && me && !wand.roofing ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
       const above = this.room && me ? this.above(land, me, story, this.room) : new Set<number>();
       for (const t of this.roofs.at.values()) if (above.has(t.id)) open.add(t);
-      if (low.set(me && !wand.roofing && !wand.walling ? this.lowered(land, me, story, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
+      if (low.set(me && !wand.roofing && !walling ? this.lowered(land, me, story, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
       if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t)), this.roofs.cuts); landings.changed = false; this.arrange([...land.things.values(), ...landings.leaving]); }
     }
     this.fades.frame(elapsedMs);
