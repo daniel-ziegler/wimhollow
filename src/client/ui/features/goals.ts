@@ -6,6 +6,7 @@
 // Becca asked for both ends of a goal to be seen: a new one lights up with "New" beside it, and one that is reached gets its tick, is struck through, and stays for a while before it goes.
 // A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little, with a small cross: a click on it deselects it, and then nobody leads you anywhere until you click one again, because Becca asked for that.
 // Whoever arrives finds their goals simply there.
+import { onForget } from '../../firsts';
 import { FRIENDS, OURS, query, SOLO, TRY, WORLD } from '../../address';
 import { hands } from '../../hands';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
@@ -107,6 +108,7 @@ export const goals: StartScreen = app => {
   const follows = (name: string | null) => { pick(name); kept.write('goal-followed', name); };
   const rests = (on: boolean) => { followNone(on); NONE.write('goals-none', on ? HERE : null); };
   followNone(!SEVERAL && NONE.read<string>('goals-none') === HERE);
+  onForget(() => { seen = []; followNone(false); });
   /** What was chosen on this browser. Several have a place of their own, so that trying them changes nothing for the one goal. */
   if (SEVERAL) setChosen(kept.read<(string | null)[]>('goals-tracked') ?? []); else pick(followsNone() ? null : kept.read<string>('goal-followed'));
   let keptAs = JSON.stringify(savedChoice());

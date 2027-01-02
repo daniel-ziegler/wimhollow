@@ -1,12 +1,23 @@
+import { calm } from '../calm';
+
 // Makes big shapes before anyone needs them, one at a time, so that nobody's picture stops when they first come near an enemy or the Hollow.
 // They are made behind the loading screen, which waits for them (`hurry`). What comes later waits until the browser has a moment.
-const jobs: (() => void)[] = [];
+const jobs: (() => unknown)[] = [];
 let waiting = false, added = 0;
 
-/** Does something soon, when the browser has a moment. Whatever it makes must also be made when it is needed earlier. */
-export function ahead(job: () => void) { jobs.push(job); added++; wait(); }
+/** Something long that can be made in small parts, or all at once. `part` does the next one and says whether that was the last. */
+export interface InParts<T> { (): T; part(): boolean }
+/** Makes something once, whoever asks first. */
+export function inParts<T>(work: () => Generator<void, T>): InParts<T> {
+  let going: Generator<void, T> | null = null, made: { readonly it: T } | null = null;
+  const part = () => { if (made) return true; const next = (going ??= work()).next(); if (next.done) made = { it: next.value }; return made !== null; };
+  return Object.assign(() => { while (!part()); return made!.it; }, { part });
+}
+
+/** Does something soon, when the browser has a moment. Whatever it makes must also be made when it is needed earlier. One that returns false isn't done yet and is called again. */
+export function ahead(job: () => unknown) { jobs.push(job); added++; wait(); }
 /** One that fails is only reported: what it makes is made again when it is needed, and the loading screen must never stand still for it. */
-function next() { try { jobs.shift()?.(); } catch (error) { reportError(error); } }
+function next() { const job = jobs[0]; try { if (job?.() === false) return; } catch (error) { reportError(error); } jobs.shift(); }
 /** Does some of it now, for about this many milliseconds. Returns how much of all there was is done, from 0 to 1. */
 export function hurry(ms: number): number {
   const until = performance.now() + ms;
@@ -15,12 +26,12 @@ export function hurry(ms: number): number {
 }
 
 /** Does these one after another for as long as something is on its way, and stops once it is there. */
-export async function meanwhile(comes: Promise<unknown>, work: readonly (() => unknown)[]) {
+export async function meanwhile(comes: Promise<unknown>, work: readonly ((() => unknown) & { part?(): boolean })[]) {
   let here = false;
   const over = () => { here = true; };
   void comes.then(over, over);
   // The first moment goes to whatever has arrived already.
-  for (const part of work) { await new Promise(go => setTimeout(go, 0)); if (here) return; try { part(); } catch (error) { reportError(error); } }
+  for (const job of work) for (let done = false; !done;) { await new Promise(go => setTimeout(go, 0)); await calm(); if (here) return; try { done = job.part ? job.part() : (job(), true); } catch (error) { done = true; reportError(error); } }
 }
 
 /** Does all parts of something at once. */
