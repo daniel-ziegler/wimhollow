@@ -111,6 +111,21 @@ describe('playing them together', () => {
     ada.hangUp(); ben.hangUp(); start();
     expect(garden(join('Cy')).state.fence).toBe(fenceText(good[0]!.slice(0, 3)));
   });
+  it('starts over and gives a hint in one step, and takes an acorn only for a hint', () => {
+    const ada = join('Ada'), ben = join('Ben'), state = () => ada.last('thing')!.thing.state, hint = (who: typeof ada, clues: unknown) => who.say({ t: 'ask', feature: 'crow', ask: { garden: 'glen', clues, again: true } });
+    const acorns = (who: typeof ada) => who.last('bag')?.bag.golden_acorn ?? 0;
+    ada.draw(bad.slice(0, 3)); hint(ada, state().clues);
+    const first = state().clues;
+    expect(state().fence).toBe(String(GLEN.start)); expect(first).toBeTruthy();
+    // The second costs one, and without it nothing is wiped.
+    ada.draw(bad.slice(0, 3)); hint(ada, first);
+    expect(state()).toMatchObject({ fence: fenceText(bad.slice(0, 3)), clues: first });
+    for (let i = 0; i < 3; i++) ada.say({ t: 'ask', feature: 'testing', ask: { give: 'golden_acorn' } });
+    const had = acorns(ada);
+    hint(ada, first); hint(ada, first); hint(ben, first); // pressed twice, and a friend at the same time
+    expect(had - acorns(ada)).toBe(1); expect(state().fence).toBe(String(GLEN.start));
+    expect(String(state().clues).split(',')).toHaveLength(2);
+  });
   it('lets the mice through a wrong fence, pulls it back by one stretch for everyone, and keeps the chest shut', () => {
     const ada = join('Ada'), ben = join('Ben');
     ada.draw(bad);
