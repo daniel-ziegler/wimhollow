@@ -9,7 +9,7 @@ import { Shell, Sign } from './guard';
 import { Block, Crystal } from './ice';
 import { Grass } from './grass';
 import { MoonBeam, type Shine } from './moon';
-import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Stuff } from './look';
+import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Paint, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
 import { Many } from './many';
@@ -95,6 +95,8 @@ export class Effects {
   constructor() { this.group.add(this.field.mesh, this.slivers.mesh, this.grass.group, this.many.group); }
   /** What the living fire is made of now. */
   get element() { return this.field.element; } set element(e: Stuff) { this.field.element = e; }
+  /** Other colors for its flames. */
+  set paint(to: Paint | null) { this.field.tint = to; }
   /** Everything that `e` is drawn with, to make it ready before it is first seen. */
   static all(e: Stuff) {
     const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: flower(e as Element) })] : []), new Skin('pool', null, 0, 0), new Skin('band', null, 0, 0)]);

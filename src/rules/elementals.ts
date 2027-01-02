@@ -1,6 +1,7 @@
 // The six elements as they work from patches: what their stacks do while they are on an enemy, and how two elements on one enemy strengthen each other. Only descriptions and numbers.
 // features/stacks.ts has the one set of rules for all of them. Every number here can be changed by a patch, see Bend: how many stacks, how long, what they do, to whom, and how strongly two elements mix.
 // Lightning is the only one that uses its stacks up: at the most there can be, they go off all at once. The others stay, and a cash-out for them is meant to be something that people build on their patchwork, by a Bend that gives them `bursts` too.
+import { VERBS, VERB_HOLDS } from './element-verbs';
 import { BONUS, stepOf, TAG_IDS, type Element, type Tag, type Tagged } from './patchwork';
 
 /** What stacks do. Each can be there or not, and a stack can do several. `part` is always for each stack, and of what a hit does, so slow and quick weapons are alike. A burn is a fixed amount instead, so whoever wants more of it has to strengthen the fire, not the weapon. Times in milliseconds, distances in tiles. */
@@ -20,6 +21,10 @@ export interface Hold {
   marks?: { part: number; each: number; fades: number; from: number; copies: number };
   /** A Finisher uses up the stacks of a burn. What they would still have done comes at once, `part` of it. Only together with `burns`. */
   flares?: { part: number };
+  /** Everyone's hits do so much more to whoever has any of these (element-verbs.ts). */
+  bares?: { part: number };
+  /** At the most there can be they go off, and every other element on that enemy gets a level stronger (element-verbs.ts). What is left on someone who falls goes on to the nearest within `far`. */
+  gusts?: { blows: number; reach: number; apart: number; far: number };
 }
 export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** The most stacks. */ most: number; /** Without another hit they are gone after this long. */ lasts: number; hold: Hold }
 
@@ -82,7 +87,7 @@ export function bent(hold: Hold, more: Numbers, plus: Numbers = {}, much = 1): H
 export interface Rules extends Elemental { /** How strongly it mixes, 1 as usual. */ mixes: number }
 /** An element as somebody's patches make it. */
 export function rulesFor(element: Element, bends: readonly Bend[]): Rules {
-  const own = ELEMENTALS[element], mine = bends.filter(b => !b.on || b.on === element);
+  const plain = ELEMENTALS[element], own = VERBS.on ? { ...plain, hold: VERB_HOLDS[element] ?? plain.hold } : plain, mine = bends.filter(b => !b.on || b.on === element);
   const all: Rules = { ...own, mixes: 1 };
   // What replaces comes first, so that everything else works on it.
   for (const b of mine) if (b.hold) all.hold = b.hold;
