@@ -44,7 +44,7 @@ describe('storage chests', () => {
     use(ben); ask({ chest: chest.id, shut: true }); expect(isUp()).toBe(true);
     world.leave(ben.id); adventure.left(ben); expect(isUp()).toBe(false);
     use(ada); ada.x = 25; adventure.step(); expect(isUp()).toBe(false);
-    expect(chest.state).toEqual({ branch: 3 });
+    expect(chest.state).toEqual({ turn: 0, branch: 3 });
   });
   it('makes and loses nothing when two people move the same things, whole kinds or everything', () => {
     const { adventure, world, ada, chest, ask } = room(), ben = world.join('Ben', 0, { x: 16, z: 15.5, facing: 0 });
