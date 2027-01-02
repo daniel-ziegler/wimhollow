@@ -311,7 +311,7 @@ const SLIPS = 40;
 const SAVED = 1500;
 
 interface Hero {
-  health: number; most: number; /** What part of `most` comes from what they wear. */ worn: number; safeUntil: number; downUntil: number; /** Whether their browser knows where they will wake up. */ knows?: boolean; /** What Wim may say about it. */ whys?: Why[]; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
+  health: number; most: number; /** When their Cloth Hearts heal next. */ knitAt: number; /** What part of `most` comes from what they wear. */ worn: number; safeUntil: number; downUntil: number; /** Whether their browser knows where they will wake up. */ knows?: boolean; /** What Wim may say about it. */ whys?: Why[]; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number; /** Where they pointed as the last one began, if their browser said so. */ points?: { x: number; z: number } | null;
   /** How many attacks they have begun, for whatever counts once in each, see `attackOf`. */
@@ -428,7 +428,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { armor: -1, health: this.most(player), most: this.most(player), worn: this.fromGear(player), safeUntil: 0, downUntil: 0, healAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, attacks: 0, finale: 0, finales: 0, turned: false, kept: null, spent: null, opens: false, simmers: 0, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, late: 0, waits: null, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { armor: -1, health: this.most(player), most: this.most(player), worn: this.fromGear(player), safeUntil: 0, downUntil: 0, healAt: 0, knitAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, attacks: 0, finale: 0, finales: 0, turned: false, kept: null, spent: null, opens: false, simmers: 0, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, late: 0, waits: null, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -542,10 +542,12 @@ class Fight {
     if (next && now >= next.at && !hero.blow) { hero.flurry.shift(); this.stab(player, next); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    const fights = inCombat(adventure, player);
+    const fights = inCombat(adventure, player), knits = adventure.gear && fights && !hero.downUntil && hero.health < hero.most ? buildOf(adventure, player).knits : 0;
+    if (!knits) hero.knitAt = now + HERO.heal;
+    else if (now >= hero.knitAt) { hero.health = Math.min(hero.most, hero.health + knits); hero.knitAt = now + HERO.heal; this.tell(player); }
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || fights))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt && !fights) {
-      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal * (restsSlowly(adventure, player) ? HERO.slower : 1); hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal * (restsSlowly(adventure, player) ? HERO.slower : 1) / (1 + (fedOf(player).rests ?? 0)); hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;

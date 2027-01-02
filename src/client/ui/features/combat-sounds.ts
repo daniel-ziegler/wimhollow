@@ -447,6 +447,8 @@ export class FightSounds {
         if (h.weapon === 'storm_staff' && !shocks(h.by)) { tone(t, 0.24, 1320 * p, 1300 * p, 0.15, 'triangle'); tone(t, 0.16, 1980 * p, 1960 * p, 0.08); tone(t, 0.24, 110, 38, 0.6); }
         else if (h.weapon === 'storm_staff') { hiss(t, 0.05, 7000 * p, 2200, 0.7, 0.001); tone(t, 0.09, 1500 * p, 240, 0.16, 'sawtooth'); tone(t, 0.24, 110, 38, 0.6); }
         tone(t, 0.2, 200 * p, 46, 1.5); tone(t, 0.07, 560 * p, 170, 0.6, 'triangle'); hiss(t, 0.09, 2600, 600, 1.2, 0.002); hiss(t, 0.03, 5200, 3000, 0.5, 0.001); break;
+      // The ring of boots hits: a short low thump, once however many it meets, and below the blows of a weapon.
+      case 'kick': if (h.first) { tone(t, 0.16, 165 * p, 46, 0.95); tone(t, 0.06, 420 * p, 150, 0.3, 'triangle'); hiss(t, 0.08, 1900, 420, 0.65, 0.002); } break;
       // A deep, soft thump, and a small one for each leg.
       case 'drop': if (h.weight === 1) { tone(t, 0.42, 95, 32, 1.1); hiss(t, 0.22, 520, 120, 0.5, 0.004); } else { tone(t, 0.1, 190 * p, 80, 0.35); hiss(t, 0.05, 800, 300, 0.15, 0.003); } break;
       // Knuckles on a shell: short and dull, with nothing after it.
@@ -475,6 +477,8 @@ export class FightSounds {
       case 'bit': case 'fell': tone(t, 0.26, 150, 42, h.who === game.you ? 1 : 0.4); tone(t, 0.2, 320, 90, 0.6, 'triangle'); hiss(t, 0.12, 1800, 400, 0.7, 0.002); if (h.t === 'fell') [440, 370, 294].forEach((f, i) => tone(t + 0.1 + i * 0.13, 0.2, f, f * 0.96, 0.2, 'triangle')); break;
       case 'woke': [392, 523, 659].forEach((f, i) => tone(t + i * 0.07, 0.2, f, f, 0.2, 'triangle')); break;
       case 'tuft': [784, 988, 1319].forEach((f, i) => tone(t + 0.6 + i * 0.08, 0.25, f, f, 0.16, 'triangle')); break;
+      // A soft puff, and a bubble in it that rises with each one.
+      case 'fume': hiss(t, 0.16 + 0.14 * h.much, 420 + 300 * h.much, 1500 + 900 * h.much, 0.1 + 0.16 * h.much, 0.05); tone(t + 0.02, 0.12, 150 + 130 * h.much, 260 + 260 * h.much, 0.07 + 0.08 * h.much); break;
       case 'slam': tone(t, 0.42, 120, 32, 0.9); hiss(t, 0.3, 700, 160, 0.6); hiss(t + 0.05, 0.7, 2600, 900, 0.22, 0.08); break;
       // The cub's game: a small growl as it crouches, a curious "mip?", and a giggle as it runs.
       // A Fleecer that plays the sheep says baa, a little too low.

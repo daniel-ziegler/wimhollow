@@ -2,6 +2,7 @@
 // Fire is the slash itself, out of the same living fire as on the blade (one-flame.ts). Only its front flies. Each spot that the front passed goes on burning there for a moment and rises, as behind a swing (blaze.ts). Both have the same grain, long streaks along the slash, so that it reads as one cut. So nothing in it is a picture that is moved along. It throws sparks and drips flames. The others are drawn over its air with the drawing that their swings have (TRAIL in edge.ts).
 import * as THREE from 'three';
 import { clamp, mix, smooth } from '../../rules/numbers';
+import { RING_GOES } from './ring-comes';
 import { tuned } from '../tune';
 import type { FlameBox } from '../view/flame-box';
 import { legible, YOU } from '../legible';
@@ -89,14 +90,14 @@ interface Wake { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; m
 export type Leaves = (e: Element, at: THREE.Vector3, dir: number) => void;
 /** A ring of an element that runs out over the ground from someone's feet, once. It is the same slash, bent all the way around, so it has the same fire, bolts and leaves. */
 interface Ring { es: readonly Element[]; x: number; z: number; far: number; at: number; turn: number; grown: number }
-export const RINGS = tuned('leather_boots', 'The ring where a dash ends', { runs: 300, goes: 240, wide: 0.62, loses: 2 }, {
+export const RINGS = tuned('leather_boots', 'The ring where a dash ends', { runs: RING_GOES.runs, goes: 240, wide: 0.62, loses: 2 }, {
   runs: ['How long the ring is on its way, ms', 100, 900], goes: ['How long it takes to go out, ms', 50, 900], wide: ['How wide it is, in tiles', 0.2, 1.5], loses: ['How much it leaves on its way', 0, 6],
-});
+}, () => { RING_GOES.runs = RINGS.runs; });
 /** Leaves are thin and green on green, so theirs is broader. */
 const SPROUTS = 7; // for each tile that it reaches
 const BROADER: { readonly [E in Element]?: number } = { life: 1.6 };
 /** How large it is at first, how high its front runs, how far its two ends lie over each other, so that nobody sees where it begins, all in tiles, and how many parts it has. */
-const ROUND = { from: 0.35, high: 0.3, lap: 1.5, parts: 132 };
+const ROUND = { from: RING_GOES.from, high: 0.3, lap: 1.5, parts: 132 };
 
 const COLS = 48, STEPS = 18, DROPS = 110, back = new THREE.Vector3(), way = new THREE.Vector3(), side = new THREE.Vector3(), at = new THREE.Vector3(), GRAVITY = 15;
 const list = (size: number, points: number) => new THREE.BufferAttribute(new Float32Array(points * size), size).setUsage(THREE.DynamicDrawUsage);

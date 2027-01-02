@@ -3,7 +3,7 @@
 // For other features: contents(), putIn() and takeOut(). They save and tell everyone. If you take a chest down, call
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
-import { USE_REACH, USE_SLACK } from '../config';
+import { LEAVE_REACH, USE_REACH, USE_SLACK } from '../config';
 import { holds, isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, toolSlotOf, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
 import type { Land } from '../land';
@@ -180,7 +180,7 @@ const toldOf = (adventure: Adventure) => { let told = hearers.get(adventure); if
 const lids = new WeakMap<Adventure, Map<number, number>>();
 const lidsOf = (adventure: Adventure) => { let open = lids.get(adventure); if (!open) lids.set(adventure, open = new Map()); return open; };
 const isUp = (adventure: Adventure, chest: number) => [...lidsOf(adventure).values()].includes(chest);
-const isNear = (chest: Thing, player: Player) => Math.hypot(chest.x - player.x, chest.z - player.z) <= USE_REACH + USE_SLACK;
+const isNear = (chest: Thing, player: Player) => Math.hypot(chest.x - player.x, chest.z - player.z) <= LEAVE_REACH + USE_SLACK;
 /** Someone opens a chest, or leaves theirs with null. Everyone sees its lid go up with the first and down with the last. */
 function hold(adventure: Adventure, player: number, chest: number | null) {
   const open = lidsOf(adventure), had = open.get(player) ?? null;

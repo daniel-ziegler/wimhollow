@@ -170,7 +170,7 @@ function live(game: Game): Scene {
     burning.push(...underPot(x, y + 0.1, z, 0.35 * (1 + 0.14 * hot), BAR - 0.77, 0.29));
     if (step >= 2) {
       const to = beside(fire, PAN.x, PAN.z), fries = inPan ? busy : 0;
-      if (step === 2) burning.push(...underPan(to.x, y + 0.14, to.z, 0.3, 0.26, 0.8));
+      if (step === 2) burning.push(...underPan(to.x, y + 0.14, to.z, 0.3, 0.3, 0.8));
       else burning.push(...within(fire, 'stove', y, 1.05 + 0.2 * fries));
       if (step >= 4) burning.push(...within(fire, 'oven', y, 1.05 + (inOven ? 0.25 * busy : 0)));
       // It sizzles.

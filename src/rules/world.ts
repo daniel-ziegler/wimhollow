@@ -180,7 +180,7 @@ export class World {
     if (!comes && !done) return at;
     const { cavesOf } = this.land, walls = cavesOf.get(player);
     if (walls) cavesOf.set(at, walls);
-    while (done < DASH.steps.length) this.land.walk(at, way = { dx: way.dx, dz: way.dz, dash: ++done }, false, this.land.leaps.get(player));
+    while (done < DASH.steps.length) this.land.walk(at, way = { dx: way.dx, dz: way.dz, dash: ++done }, true, this.land.leaps.get(player));
     cavesOf.delete(at);
     return at;
   }

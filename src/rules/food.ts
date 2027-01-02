@@ -9,7 +9,9 @@ import { phaseAt } from './daytime';
 
 /** The buffs and how much each does: raw, with two of the plant in a dish, with three, and with two or three of it out of the oven. What only counts in whole steps is as strong with two as with three. Never rename one, because running buffs are saved with it. */
 export const BUFFS = {
-  /** This part more from all healing. */
+  /** Out of combat, health comes back by itself this part faster, see HERO.heals in features/combat.ts. What the first dish does, because Tobias wants the simplest food to be plain healing between fights. */
+  rests: { raw: 1, twice: 2, strong: 4, baked: 5 },
+  /** This part more from all healing. No plant has it any more. */
   mends: { raw: 0.15, twice: 0.2, strong: 0.25, baked: 0.35 },
   /** Whatever can be gathered this close shimmers, in tiles. From `strong` on, rare finds have their own color. */
   shows: { raw: 12, twice: 18, strong: 24, baked: 30 },
@@ -69,7 +71,7 @@ export type Buffs = { readonly [B in BuffId]?: number };
 
 /** Which plant has which. Star berries heal instead. */
 export const BUFF_OF = {
-  dewberry: 'mends', unicorn_carrot: 'shows', acorn_squash: 'armor', elderberry: 'crits', bellsquash: 'hearts',
+  dewberry: 'rests', unicorn_carrot: 'shows', acorn_squash: 'armor', elderberry: 'crits', bellsquash: 'hearts',
   glowcap: 'glows', moonmorel: 'luck', bilberry: 'flow', heartbeet: 'strikes', buckwheat: 'quick',
   cloudberry: 'dash', edelweiss: 'steady',
 } as const satisfies { readonly [I in ItemId]?: BuffId };
@@ -156,7 +158,7 @@ export const BETTER: Readonly<Record<Version, { stronger: number; longer: number
 /** How many times as strong and as long as the plain dish: what the version adds, and what honey and edelweiss do. */
 const timesOf = (food: FoodId, season?: Season) => { const { stronger, longer } = BETTER[versionOf(food)], on = spicesIn(season), more = 1 + strongIn(season) / 100; return { strength: 1 + stronger + (on.includes('edelweiss') ? FIXED.stronger * more : 0), length: 1 + longer + (on.includes('grumble_honey') ? FIXED.longer * more : 0) + lastsIn(season) / 100 }; };
 /** What can be a little stronger. The others only count in whole steps, or there is nothing about them that could be more, so in a better dish they just last longer. */
-const GROWS: readonly BuffId[] = ['mends', 'shows', 'armor', 'crits', 'hearts', 'glows', 'luck', 'flow', 'saves', 'rages', 'strikes', 'quick'];
+const GROWS: readonly BuffId[] = ['rests', 'mends', 'shows', 'armor', 'crits', 'hearts', 'glows', 'luck', 'flow', 'saves', 'rages', 'strikes', 'quick'];
 const neat = (much: number) => Math.round(much * 1000) / 1000;
 function stronger(does: Buffs, by: number): Buffs {
   if (by === 1) return does;

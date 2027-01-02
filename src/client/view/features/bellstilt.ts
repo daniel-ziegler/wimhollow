@@ -8,7 +8,7 @@ import { petal, piece } from '../face';
 import { Batch, SOLID } from '../ink';
 import { bare, join, part } from '../shapes';
 import { airOf } from '../wind/wind';
-import { castAt, DEEP, PALE, PETAL, rimOf, shotAt, throws } from './bellstilt-figure';
+import { castAt, DEEP, PALE, PETAL, RIM_STEP, rimOf, shotAt, throws } from './bellstilt-figure';
 import { FAN } from '../../../rules/features/kinds/bellstilt';
 import { isScary } from '../../../rules/features/kinds/dread';
 import { moreOf } from '../../../rules/features/kinds/more';
@@ -23,9 +23,14 @@ const PUFFS = 88;
 const OPENS = 260, FADES = 900, SPLASH = 380;
 const out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
 
+/** What leaks out before a cloud opens, so that everyone sees that it comes and how far. Puffs slip out under the rim of the bell, `count` of them, closer and closer together and each larger than the last (`small` to `large`), and each is there for `lasts`.
+ * On the ground others creep out from the middle, and the last ones get as far as the cloud does in its first moments (`BELLSTILT.cloud.small` and a bit). They have no mist and no bubbles between them, so nobody takes them for the cloud. */
+const LEAKS = { starts: 0.08, count: 22, small: 0.14, large: 0.48, lasts: 620, creep: 26, every: 4 };
+/** When the puff `i` of `count` comes, as a share of the warning: slowly at first, then faster and faster. */
+const leaksAt = (i: number, count: number) => LEAKS.starts + (0.97 - LEAKS.starts) * ((i + 0.5) / count) ** 0.62;
 /** One ball of the cloud. `away` is its place from the middle, as a share of how far the cloud gets that way. */
 interface Puff { way: number; away: number; size: number; /** It thins out sooner or later than others, from 0 to 1. */ late: number; beat: number; turn: number }
-interface Cloud { x: number; z: number; size: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
+interface Cloud { /** Its caster, or 0. */ by: number; /** When the warning of it began. */ from: number; /** How many puffs have been heard. */ heard: number; x: number; z: number; size: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 /** A heap of balls with a bright top, like a little thundercloud. They are drawn as one, so only the heap gets an ink line inside and out. */
 /** The wisps in a cloud that heals enemies: as green as the leaves that rise around them. */
@@ -97,7 +102,7 @@ function live(game: Game): Scene {
     clouds.delete(id);
   };
 
-  function add({ id, x, z, opens, ends, size: grows, heals }: Extract<BellstiltNews, { t: 'cloud' }>) {
+  function add({ id, by, x, z, opens, ends, size: grows, heals }: Extract<BellstiltNews, { t: 'cloud' }>) {
     drop(id);
     const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU, WIDE * grows)), list: Puff[] = [];
     // Evenly all over it. The largest are near the edge and show how far it goes. Those in the middle are small, so people in it stay in sight.
@@ -110,11 +115,37 @@ function live(game: Game): Scene {
     const mist = new THREE.Mesh(area(), wisps());
     if (heals) { mist.material.uniforms.uPale!.value = new THREE.Color(HEALS); mist.material.uniforms.uMore!.value = 1; }
     mist.position.set(x, 0.3, z); mist.frustumCulled = false; mist.visible = false; group.add(mist);
-    clouds.set(id, { x, z, size: grows, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
+    clouds.set(id, { by, from: now, heard: 0, x, z, size: grows, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
   }
 
   const turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), spot = new THREE.Vector3(), scale = new THREE.Vector3();
   const matrix = (x: number, y: number, z: number, way: number, size: number, tall = size) => new THREE.Matrix4().compose(spot.set(x, y, z), turn.setFromAxisAngle(up, way), scale.set(size, tall, size));
+
+  /** What slips out while the Bellstilt still swells up. */
+  function leak(c: Cloud, now: number, lumps: THREE.Matrix4[], balls: THREE.Matrix4[]) {
+    if (c.opens <= c.from) return;
+    const long = c.opens - c.from, imp = c.by ? fightOf(game).imps.get(c.by) : undefined, own = imp !== undefined && Math.hypot(imp.x - c.x, imp.z - c.z) < 1;
+    if (own) for (let i = 0; i < LEAKS.count; i++) {
+      const at = leaksAt(i, LEAKS.count), age = now - c.from - at * long, t = age / LEAKS.lasts;
+      if (t <= 0) break;
+      // Every few of them are heard, louder and higher towards the end.
+      if (i % LEAKS.every === 0 && c.heard <= i) { c.heard = i + 1; fightOf(game).note({ t: 'fume', x: c.x, z: c.z, much: at }); }
+      if (t >= 1) continue;
+      const way = i * 2.39996 + c.x, rim = rimOf(c.by, way / RIM_STEP, 0.1);
+      if (!rim) break;
+      const size = (LEAKS.small + (LEAKS.large - LEAKS.small) * at ** 1.5) * smooth(clamp(t * 4)) * (1 - t ** 3), out = out3(t) * (0.35 + 0.5 * at), far = Math.atan2(rim.x - c.x, rim.z - c.z);
+      lumps.push(matrix(rim.x + Math.sin(far) * out, Math.max(size * 0.6, rim.y - 0.1 - 0.35 * t + 0.1 * Math.sin(t * 6 + i)), rim.z + Math.cos(far) * out, way, size, size * 0.85));
+    }
+    const edge = reachAt(150) * c.size;
+    for (let i = 0; i < LEAKS.creep; i++) {
+      const at = leaksAt(i, LEAKS.creep), age = now - c.from - at * long, t = age / (LEAKS.lasts * 1.25);
+      if (t <= 0) break;
+      if (t >= 1) continue;
+      const way = i * 2.39996 + c.z, side = ((Math.round(((way % TAU) / TAU) * SIDES) % SIDES) + SIDES) % SIDES, away = Math.min(edge * (0.3 + 0.7 * at) * (0.35 + 0.65 * out3(t)), c.reach[side]! - 0.2), size = (0.1 + 0.22 * at) * smooth(clamp(t * 4)) * (1 - t ** 3);
+      if (away > 0 && size > 0.006) lumps.push(matrix(c.x + Math.sin(way) * away, size * 0.5 + 0.06, c.z + Math.cos(way) * away, way, size, size * 0.8));
+      if (i % 3 === 0 && away > 0) balls.push(matrix(c.x + Math.sin(way) * away, 0.1 + t * 0.6, c.z + Math.cos(way) * away, 0, 0.06 * Math.sin(Math.PI * t) + 0.001));
+    }
+  }
 
   return {
     group,
@@ -196,7 +227,8 @@ function live(game: Game): Scene {
       }
       for (const [id, c] of clouds) {
         if (now >= c.ends) { drop(id); continue; }
-        // Nothing on the ground warns of it: the Bellstilt itself hops.
+        // The last puffs are still there as it opens, so that it grows out of them.
+        if (now < c.opens + LEAKS.lasts * 1.25) leak(c, now, lumps, balls);
         if (now < c.opens) continue;
         const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age) * c.size, grown = Math.min(1.9, (out / 3.2) ** 0.95);
         fit(c.mist, c.reach, out * open); c.mist.visible = true;

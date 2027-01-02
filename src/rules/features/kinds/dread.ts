@@ -71,8 +71,8 @@ export function useDread(on: boolean) { DREAD.below = on; if (DREAD.on !== on) {
 export const BLOOM = {
   plain: { wide: 1.2, mends: 0.03, most: 1 },
   elite: { wide: 1.45, mends: 0.09, most: 1.5,
-    /** From one cloud to the next. A cloud opens after a second and stays for seven, so this leaves about a fifth of the time without one. She shoots nothing then either: that is the moment to go for her. */
-    again: 8800 },
+    /** From one cloud to the next. A cloud opens after about one and a half seconds and stays for seven, so this leaves about a fifth of the time without one. She shoots nothing then either: that is the moment to go for her. */
+    again: 9350 },
   /** Instead of STURDY. An Elite keeps away from people and mends the others, so her fight is the longest already. Those above her last as long as harder.ts would make them. */
   sturdy: { elite: 2.4, master: 2.75, champion: 2.85 } as { [K in TierId]?: number },
   petal: { speed: 10, big: 1.35, blow: 0, harm: 1.3, locks: 150 },

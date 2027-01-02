@@ -44,7 +44,7 @@ export function craftCard(app: App, before: Element, now: () => { fights: boolea
   before.before(card);
   let open = false, chosen: RecipeId | null = null;
   /** Every patch that they know and have room for, in the order of the recipe book. */
-  const all = (): RecipeId[] => inOrder(game.recipes).filter(id => { const { makes } = RECIPES[id]; return isPatch(makes) && (game.bag[makes] ?? 0) < mostOf(makes) && !(PLACES.on !== 'off' && RESTING.has(makes)); });
+  const all = (): RecipeId[] => inOrder(game.recipes).filter(id => { const { makes } = RECIPES[id]; return isPatch(makes) && (game.bag[makes] ?? 0) < mostOf(makes) && !(PLACES.basics && RESTING.has(makes)); });
   const needs = (id: RecipeId, board: Board) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
     const has = game.bag[item] ?? 0, on = isPatch(item) ? board.pieces.filter(p => p.item === item).length : 0, sewn = has >= wanted && has - on < wanted, says = has < wanted ? placesOf(item) : sewn ? 'Comes off your patchwork' : '';
     return `<li class="${has >= wanted ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}${says ? `<small>${says}</small>` : ''}</span><b>${has}/${wanted}</b></li>`;
