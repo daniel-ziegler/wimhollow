@@ -33,6 +33,8 @@ const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' || kind === 's
 const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
 /** The first times that she cuts your shadow loose. */
 const FEASTS = 'Her shadows crawl to her from all sides! Each one that gets there heals her, so spread out and beat them all.', FED = 'met-feast';
+/** The first times that the Pandragon gets hungry. */
+const SNACKS = 'Small red pandas are bringing it snacks! Each snack heals it, so split up and beat them all before they get there.', SNACKED = 'met-snacks';
 const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', CLONE = 'She made a shadow clone of you! Hit it until it’s gone.', SHADOWS = 'met-shadow';
 
 /** How much of the world shows while you fight the Pandragon, and how far the view goes up toward its head, in tiles. */
@@ -153,7 +155,7 @@ export const bosses: StartScreen = app => {
         if (!m.blocked) bar.querySelector('.health')!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       } else if (m.t === 'did') {
         if (m.what === 'jam' && bound) kept.write(JAMMED, true);
-        if (m.what === 'calls' && kind === shown) { const met = kept.read<number>(FED) ?? 0; if (met < 3) { kept.write(FED, met + 1); app.say(FEASTS); } }
+        if (m.what === 'calls' && kind === shown) { const key = kind === 'snufferer' ? SNACKED : FED, met = kept.read<number>(key) ?? 0; if (met < 3) { kept.write(key, met + 1); app.say(kind === 'snufferer' ? SNACKS : FEASTS); } }
       } else if (m.t === 'beaten') {
         if (kind === 'bellwether') stormFell(app.game, m);
         // Everyone this near gets a share.
