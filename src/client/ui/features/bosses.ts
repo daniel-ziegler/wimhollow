@@ -33,7 +33,7 @@ const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' || kind === 's
 const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
 /** The first times that she cuts your shadow loose. */
 const FEASTS = 'Her shadows crawl to her from all sides! Each one that gets there heals her, so spread out and beat them all.', FED = 'met-feast';
-const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', CLONE = 'She made a shadow clone of you! It fights with your own weapon. Hit it until it’s gone.', SHADOWS = 'met-shadow';
+const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', CLONE = 'She made a shadow clone of you! Hit it until it’s gone.', SHADOWS = 'met-shadow';
 
 /** How much of the world shows while you fight the Pandragon, and how far the view goes up toward its head, in tiles. */
 const TALL_ONE = { tall: 23, up: 4.2 };
