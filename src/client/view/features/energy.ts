@@ -10,7 +10,7 @@ import type { FeatureView, Scene } from './scene';
 import { actor, fades } from '../../others';
 
 /** The body at some moments, in milliseconds from when they come down. Lengths are in the figure's own units (42 tall). give: pressed together, or stretched below 0. fist: how high the free arm points. free: how much that arm follows. wide: how far each foot goes out. blade: how much higher the weapon is. */
-const KEYS = [
+const DRUM = [
   { at: -175, hop: 0, drop: 0, lean: 0, give: 0, fist: 0.2, free: 0, wide: 0, blade: 0, head: 0 },
   { at: -120, hop: 0, drop: 4, lean: 0.16, give: 0.12, fist: 0.5, free: 0.8, wide: 0.6, blade: 0.1, head: 0.1 },
   { at: -48, hop: 14, drop: -1, lean: -0.24, give: -0.16, fist: 1.45, free: 1, wide: 0.4, blade: 0.5, head: -0.2 },
@@ -19,9 +19,9 @@ const KEYS = [
   { at: 330, hop: 0, drop: -0.7, lean: -0.05, give: -0.04, fist: -0.5, free: 0.35, wide: 0.8, blade: 0.04, head: -0.04 },
   { at: 500, hop: 0, drop: 0, lean: 0, give: 0, fist: -0.4, free: 0, wide: 0, blade: 0, head: 0 },
 ] as const;
-type Key = { [K in keyof (typeof KEYS)[number]]: number };
-const ENDS = KEYS.at(-1)!.at;
-function keyAt(ms: number): Key | null {
+export type Key = { [K in keyof (typeof DRUM)[number]]: number };
+const ENDS = DRUM.at(-1)!.at;
+export function keyAt(ms: number, KEYS: readonly Key[] = DRUM): Key | null {
   const i = KEYS.findIndex(k => k.at > ms);
   if (i < 1) return null;
   const a: Key = KEYS[i - 1]!, b: Key = KEYS[i]!, q = (ms - a.at) / (b.at - a.at), t = b.at === 0 ? q * q : smooth(q);
@@ -29,7 +29,7 @@ function keyAt(ms: number): Key | null {
 }
 export const NONE: More = { side: 0, x: 0, z: 0, give: 0, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [[0, 0, 0, 0], [0, 0, 0, 0]] };
 /** The same pose with this on top. */
-function over(pose: Pose | null, k: Key): Pose {
+export function over(pose: Pose | null, k: Key): Pose {
   const { more, blade, arms } = pose ?? {}, m = more ?? NONE, [l, r] = m.feet, { free } = m;
   // Whatever the body did before gives way to it, or both together would tip them over and push the weapon into the ground.
   const rest = (was = 0) => was * (1 - k.free);
