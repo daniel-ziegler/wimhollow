@@ -69,7 +69,7 @@ export async function open(url, { out = '/tmp/look', sharp = 1 } = {}) {
     };
     /** Walks in at the local server under this name. */
     const join = async (code = 'local-test-code') => {
-      await page.fill('#name', name); await page.fill('#code', code); await page.click('text=Walk in');
+      await page.fill('#name', name); await page.fill('#code', code); await page.click('#enter button[type=submit], #enter > button');
       await page.waitForSelector('#hearts', { state: 'attached' });
       await pastLook();
     };
