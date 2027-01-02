@@ -839,13 +839,18 @@ describe('a bow and its quiver', () => {
     });
     expect(calm).toEqual([]);
   });
-  it('goes through everybody with the greatbow, wakes nobody far away, and pulls a loose group into one line', () => {
-    const from = Z - 9, m = meadow(), ada = m.join('Ada', X, from, 'emberwood_greatbow', 'wooden_quiver'), foes = [3, 6, 9, 16, 24].map(z => m.imp(X, from + z)), [, , , asleep, fights] = foes;
-    const hold = () => foes.forEach((foe, i) => { foe.x = X; foe.z = from + [3, 6, 9, 16, 24][i]!; foe.state = 'hurt'; }), lost = () => foes.map(f => 1000 - f.hp);
-    asleep!.target = null; fights!.target = ada.id;
-    m.punch(ada, 0); m.run(1500, () => { hold(); asleep!.target = null; });
+  it('goes through everybody with the greatbow, as far as it reaches, and pulls a loose group into one line', () => {
+    const from = Z - 9, m = meadow(), ada = m.join('Ada', X, from, 'emberwood_greatbow', 'wooden_quiver'), spots = [3, 6, 9, 12, 16], foes = spots.map(z => m.imp(X, from + z));
+    const hold = () => foes.forEach((foe, i) => { foe.x = X; foe.z = from + spots[i]!; foe.state = 'hurt'; }), lost = () => foes.map(f => 1000 - f.hp);
+    m.punch(ada, 0); m.run(1500, hold);
     const [a, b, c, d, e] = lost() as [number, number, number, number, number];
-    expect(d).toBe(0); expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThan(b); expect(e).toBeGreaterThan(c);
+    expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThan(b); expect(d).toBeGreaterThan(c); expect(e).toBe(0);
+    // A patch that widens the weapon takes its arrows further than that.
+    const wide = meadow(), cy = wide.join('Cy', X, from, 'emberwood_greatbow', 'wooden_quiver', 'needle', 'puffcap'), far = wide.imp(X, from + 16);
+    wide.adventure.remember('levels:xp:cy', xpUpTo(5));
+    lay(wide.adventure, cy, boardWith([['emberwood_greatbow', 2, 2, 0], ['puffcap', 0, 3, 0], ['wooden_quiver', 5, 2, 0]]));
+    wide.run(1000); wide.punch(cy, 0); wide.run(1500, () => { far.x = X; far.z = from + 16; far.state = 'hurt'; });
+    expect(far.hp).toBeLessThan(1000);
     SPIRIT.on = true;
     const n = meadow(), ben = n.join('Ben', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), loose = [[-2, 4], [1.8, 6], [-1.5, 8]].map(([x, z]) => n.imp(X + x!, Z + z!));
     for (const wear of ['emberwood_greatbow', 'yellow_pendant']) n.ask(ben, 'gear', { wear });
