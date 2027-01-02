@@ -32,5 +32,7 @@ export function deckAt(decks: readonly Deck[] | undefined, x: number, z: number,
   }
   return most;
 }
+/** Whether the boards of a camp lie there, which are a row of round decks. */
+export const onWalk = (decks: readonly Deck[] | undefined, x: number, z: number): boolean => !!decks && decksNear(decks, x, z).some(d => d.long === 0 && length(x - d.x, z - d.z) < d.wide);
 /** How far past its ends and its sides a bridge changes where people can stand, in tiles: as far as the land was made dry for it. */
 export const NEAR_DECK = { past: 2.4, aside: 2 } as const;

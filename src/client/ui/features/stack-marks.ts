@@ -102,9 +102,9 @@ export class StackMarks {
     return mark;
   }
   private write(mark: Mark, element: Element, many: number, most: number, level: number) {
-    const face = mark.box.firstElementChild as HTMLElement, hotter = level > mark.level, more = many > mark.many || hotter;
+    const face = mark.box.firstElementChild as HTMLElement, hotter = level > mark.level, more = many > mark.many || hotter, quiet = element === 'radiance' && hotter;
     const [light, color] = (element === 'fire' && signOf(hueOf(level))) || TINTS[element]!;
-    mark.many = many; mark.most = most; mark.level = level; face.innerHTML = stackSymbol(element, many, most, color, light) + (level > 1 ? `<i>${level}</i>` : '');
-    if (more && !this.calm.matches) face.animate([{ transform: `scale(${hotter ? 1.9 : many >= most ? 1.35 : 1.12})` }, { transform: 'scale(1)' }], { duration: hotter ? 380 : many >= most ? 260 : 180, easing: 'ease-out' });
+    mark.many = many; mark.most = most; mark.level = level; face.innerHTML = stackSymbol(element, many, most, color, light) + (level < 2 ? '' : element === 'radiance' ? `<u>${'<s></s>'.repeat(level - 1)}</u>` : `<i>${level}</i>`);
+    if (more && !this.calm.matches) face.animate([{ transform: `scale(${quiet ? 1.12 : hotter ? 1.9 : many >= most ? 1.35 : 1.12})` }, { transform: 'scale(1)' }], { duration: hotter ? 380 : many >= most ? 260 : 180, easing: 'ease-out' });
   }
 }

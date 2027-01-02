@@ -22,7 +22,7 @@ import { thrust } from '../wind/thrust';
 import { airOf } from '../wind/wind';
 import { stepAgo } from '../moves/storm-charge';
 import { windingUp } from '../moves/storm-dance';
-import { onBlade, tipOf } from '../people';
+import { onBlade, tipOf, wielded } from '../people';
 import { cutOf, FACING } from './combat';
 import { middleOf } from './cores';
 import { ChargeMarks } from './charge-marks';
@@ -41,6 +41,8 @@ const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLI
 const LOADED = 250;
 /** How far along the Silver Staff its tip is, where a ball sits on the crystal, in tiles. */
 const STAFF_TIP = 0.86;
+/** The middle of its crystal, from its lower end at 0 to its upper end at 1. The light gathers around it while it is charged, and only the swing takes the ball from there to the tip. */
+const CRYSTAL = 0.86;
 /** How long each takes to go at the end, in milliseconds. */
 const RING_FADES = 220;
 const PLUMES = tuned('moonsliver', 'Lance of light', { size: 1, long: 2.1, early: 45, strong: 0.95, high: 0.5, twist: 0.2, strands: 6, opens: 1.3, fades: 460, glints: 6 }, { size: ['Width', 0.3, 3], long: ['Length', 0.5, 5], early: ['Leaves before the hit, ms', 0, 200], strong: ['Strength', 0, 1], high: ['Height', 0.05, 1.5], twist: ['Twist of the strands', 0, 0.8], strands: ['Strands at the end', 0, 14], opens: ['How far they open', 0.1, 2.5], fades: ['Time the end takes, ms', 60, 1200], glints: ['Glints at the end', 0, 30] });
@@ -113,10 +115,17 @@ function live(game: Game): Scene {
   const struck = new WeakSet<object>();
   /** How far someone's Silver Staff was charged as they last looked, and in which of its thrusts the light has left the tip. */
   const loaded = new Map<number, number>(), left = new WeakSet<object>(), leavesTip = (who: number) => { const s = fight.swings.get(who); if (s) left.add(s); loaded.delete(who); };
-  const levels = new Map<number, { since: number; level: number; /** When it took its last step. */ at: number }>(), spot = new THREE.Vector3();
+  const levels = new Map<number, { since: number; level: number; /** When it took its last step. */ at: number }>(), spot = new THREE.Vector3(), heart = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
   /** Where the tip of someone's Silver Staff is, past its crystal, */
   const tipOfStaff = (who: number, dir: number, x: number, z: number) => { const guess = ahead(1.15, 0.6)(who, dir, x, z); return () => { const person = game.people.get(who); if (person?.holds !== 'storm_staff' || !person.pose) return guess(); const { x, y, z } = onBlade(person.shown, person.pose, STAFF_TIP, spot); return { x, y, z }; }; };
+  /** Where the crystal of someone's Silver Staff is drawn, and with `swung` from 0 to 1 on its way to the tip. */
+  const crystalOf = (person: Person, swung = 0) => {
+    const tip = onBlade(person.shown, person.pose!, STAFF_TIP, spot), held = wielded.get(person.id); if (held?.item !== 'storm_staff' || swung >= 1) return tip;
+    if (!held.shape.boundingBox) held.shape.computeBoundingBox();
+    const { min, max } = held.shape.boundingBox!; held.joint.updateWorldMatrix(true, false);
+    return tip.lerp(heart.set(0, min.y + (max.y - min.y) * CRYSTAL, 0).applyMatrix4(held.joint.matrixWorld), 1 - swung ** 2);
+  };
   const elementIn = (who: number) => elementsOf(game).edges.get(who) ?? null;
   /** Light that flares up and is gone, where the staff strikes: the same living light as the ball that it throws. */
   let flares: { at: number; size: number; element: Any | null; follow: () => { x: number; y: number; z: number } }[] = [];
@@ -245,7 +254,8 @@ function live(game: Game): Scene {
         if (s.weapon !== 'storm_staff' || s.move !== special || !person?.pose || left.has(s) || fight.charging.has(who) || ms > contact + LOADED) continue;
         // It swells while they draw back one last time, and goes on a little for as long as they wait and swing.
         const pulls = contact - WEAPONS.storm_staff.special.early, q = clamp(ms / pulls), much = Math.max(loaded.get(who) ?? 0, 0.3 * q), waits = clamp(((s.waited ?? 0) + Math.max(0, ms - pulls)) / 300);
-        bolts.grows(who, person.shown, onBlade(person.shown, person.pose, STAFF_TIP, spot), elementIn(who), much, now, (1 - (1 - q) ** 2) + 0.6 * waits, null, clamp((ms - pulls) / (contact - pulls)));
+        const swung = clamp((ms - pulls) / (contact - pulls));
+        bolts.grows(who, person.shown, crystalOf(person, swung), elementIn(who), much, now, (1 - (1 - q) ** 2) + 0.6 * waits, null, swung);
       }
       for (const who of loaded.keys()) if (!fight.charging.has(who) && fight.swings.get(who)?.move !== special) loaded.delete(who);
       // They gather in its crystal while it is charged, more and more, and for each enemy more that it will jump on to it ticks once.
@@ -266,7 +276,7 @@ function live(game: Game): Scene {
         // Any bolt grows in five steps. With each it ticks, and the ball jumps. The one that jumps gets one more enemy with each.
         loaded.set(who, much); const element = elementIn(who), level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0, at: -1e9 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
         marks.show(person, now - since, elementsOf(game).made.get(who) ?? []);
-        if (now - since > STORM.held * 0.5) bolts.grows(who, person.shown, onBlade(person.shown, person.pose, STAFF_TIP, spot), element, much, now, 0, stepAgo(now - since));
+        if (now - since > STORM.held * 0.5) bolts.grows(who, person.shown, crystalOf(person), element, much, now, 0, stepAgo(now - since));
         if (!jumpy(element)) continue;
         if (now < (crackled.get(who) ?? 0)) continue;
         crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
