@@ -201,7 +201,7 @@ export const WIM_LINES = {
   'small.done': { part: OLD, when: 'Everything is done', in: SMALL, text: 'You did it all! It’s quiet again. The nice kind. You’ll stay anyway, won’t you?' },
 
   'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench, with an axe'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
-  'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter'),
+  'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter', WIDE),
   'how.brook_flax': how('brook flax', 'Pick it along the Boulder Brook, right behind Ondalo’s beach', ALL),
   'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe. Most are at the Giant Trees and in the Mushroom Hollow', ALL),
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),
@@ -215,7 +215,7 @@ export const WIM_LINES = {
   'how.gear.star_iron': how('star iron', 'Lies in plain rocks that you break. After nine without one, the next has it for sure'), 'how.gear.blue_amber': how('blue amber', 'Rarely lies in amber rocks that you break'), 'how.gear.moonstone': how('moonstone', 'Lies in silver rocks that you break. After seven without one, the next has it for sure'),
   'how.gear.pale_silk': how('pale silk', 'Beat a Veteran. Each one drops some, and weaker enemies now and then'),
   // On land without a first trail, `how.trail` doesn't count.
-  'how.gear.glow_gem': how('gem fruit, on land without a first trail', 'Plant gem seeds in a planter and pick what grows', []), 'how.gear.thistle_tuft': how('thistle tufts, on land without a first trail', 'Fight imps and thistle cubs until one drops it', []),
+  'how.gear.glow_gem': how('gem fruit', 'Plant gem seeds in a planter and pick what grows', INTRO), 'how.gear.thistle_tuft': how('thistle tufts, on land without a first trail', 'Fight imps and thistle cubs until one drops it', []),
   'how.branch': how('branches', 'Pick them up in the forest', SMALL), 'how.stone': how('stones', 'Pick them up in the forest', SMALL), 'how.glow_gem': how('gem fruit', 'Plant gem seeds and pick what grows', SMALL), 'how.thistle_tuft': how('thistle tufts', 'Fight enemies until one drops it', SMALL),
 } as const satisfies { readonly [id: string]: Line };
 

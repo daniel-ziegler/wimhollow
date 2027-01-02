@@ -32,9 +32,9 @@ export interface WimSays { text: string; needs: readonly { item: ItemId; have: n
 /** Whether Wim lives on this land. */
 export const hasWim = (things: Iterable<Thing>): boolean => ruinOf(things) !== undefined;
 
-/** How you get what a recipe needs: on land with a first trail, where some of each waits in the glade, then where worlds with gear differ, then anywhere. */
+/** How you get what a recipe needs: on land with a first trail, where some of each waits in the glade (no gem fruit on the longer one, see `lay` in guide.ts), then where worlds with gear differ, then anywhere. */
 function hintFor(adventure: Adventure, item: ItemId): WimLineId | undefined {
-  return [adventure.land.map.places && `how.trail.${item}`, adventure.gear && `how.gear.${item}`, `how.${item}`].find((id): id is WimLineId => typeof id === 'string' && isWimLine(id));
+  return [adventure.land.map.places && !(adventure.intro && item === 'glow_gem') && `how.trail.${item}`, adventure.gear && `how.gear.${item}`, `how.${item}`].find((id): id is WimLineId => typeof id === 'string' && isWimLine(id));
 }
 
 const says = (id: WimLineId, fills?: Fills, needs: WimSays['needs'] = []): WimSays => ({ text: filled(wimLine(id).text, fills), needs, lines: [[id, fills]] });
