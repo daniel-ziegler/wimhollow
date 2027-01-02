@@ -1,4 +1,4 @@
-// How a patch shows which of its sides connect, on trial (rules/open-sides.ts): an open side is frayed, with loose threads that hang out of it, and a closed one is folded over into a thick hem. Where two open sides meet, the threads become one seam.
+// How a patch shows which of its sides connect, on trial (rules/open-sides.ts): only what is out of the ordinary is marked. A side that connects is plain, and a closed one is folded over into a thick hem. Where two open sides meet, a few stitches sew them together.
 // What has a direction is also drawn so that it points: the whole drawing turns with the patch, and only its face stays upright.
 import { WAYS, type Cell, type Element } from '../../rules/patchwork';
 import { infoOf, isSided, sideOf, squaresOf, type Lying, type Side, type SidedId } from '../../rules/open-sides';
@@ -27,12 +27,6 @@ const line = (d: string, color: string, wide: number, more = '') => `<path d="${
 /** A thread with a dark edge, so that it shows on light and on dark cloth. */
 const thread = (d: string, color: string, wide = 2.6) => line(d, INK, wide + 2.6) + line(d, color, wide);
 
-/** Loose threads along one edge of a square, drawn for the right side: how far along it and how far out each one ends. Short, close together and uneven, as the edge of torn cloth, so that they never look like legs. */
-const FRAY = [[-20, 7.5, -1.6], [-13.4, 9.5, -0.6], [-6.7, 7.8, -0.8], [0, 10, 0.5], [6.7, 7.6, 0.4], [13.4, 9.6, 1.2], [20, 7.6, 1.4]] as const;
-/** before, after: whether the piece goes on beside this square, so that the threads go on too. */
-const fray = (color: string, before: boolean, after: boolean) => thread([...(before ? [[-26.8, 9, -0.5]] as const : []), ...FRAY, ...(after ? [[26.8, 8.4, 0.5]] as const : [])].map(([y, far, bend]) => `M${Q / 2 - GAP - 3} ${y}L${Q / 2 - GAP + far} ${y + bend}`).join(''), color, 2.9);
-/** From the middle of a square, turned to one of its sides. */
-const toward = ([x, y]: Cell, way: number, drawn: string) => `<g transform="translate(${(x + 0.5) * Q} ${(y + 0.5) * Q}) rotate(${way * 90})">${drawn}</g>`;
 
 /** The edges of a piece that look one way, as one stretch each: from, to along that edge. */
 function stretch(cells: readonly Cell[], way: number): { at: number; from: number; to: number } {
@@ -95,20 +89,19 @@ function upright(p: Lying, cells: readonly Cell[]): string {
 }
 /** The color of its cloth, which an element changes. */
 export const colorOfPiece = (id: SidedId, dyed: readonly Element[]): string => dyed.flatMap(e => DYES[e] ?? [])[0] ?? COLORS[id];
-/** The cloth of a piece and the picture on it, which lies over the seams, so that a beak or a fuse reaches across. sewn: which of its edges have a seam, as "x y way", so that no threads hang there. plain: as patches look where arrows say it. dyed: the elements that it has. One colors all of the cloth, and two a half each. */
-export function pieceArt(p: Lying, sewn: ReadonlySet<string>, plain: boolean, dyed: readonly Element[] = []): { below: string; above: string } {
+/** The cloth of a piece and the picture on it, which lies over the seams, so that a beak or a fuse reaches across. plain: as patches look where arrows say it. dyed: the elements that it has. One colors all of the cloth, and two a half each. */
+export function pieceArt(p: Lying, plain: boolean, dyed: readonly Element[] = []): { below: string; above: string } {
   const cells = squaresOf(p), dyes = dyed.flatMap(e => DYES[e] ?? []), color = dyes[0] ?? COLORS[p.id], { gear } = infoOf(p.id), edge = dark(color, gear ? 0.5 : 0.42), sides = [0, 1, 2, 3].map(way => sideOf(p, way)), night = p.id === 'spirit_bolt', cloth = gear ? color : night ? '#4b4fa6' : tintedCloth(color), d = around(cells, Q, GAP, 9);
-  const has = (x: number, y: number) => cells.some(c => c[0] === x && c[1] === y), loose = plain ? '' : cells.map(c => WAYS.map(([dx, dy], way) => (sides[way] === 'closed' || has(c[0] + dx, c[1] + dy) || sewn.has(`${c[0]} ${c[1]} ${way}`) ? '' : toward(c, way, fray(gear ? '#ffe3c4' : night ? '#c9b2ea' : THREAD, has(c[0] + dy, c[1] - dx), has(c[0] - dy, c[1] + dx))))).join('')).join('');
   const shade = `<path d="${d}" fill="${INK}" opacity=".22" transform="translate(2.5 4)"/>`, halves = dyes.length > 1 ? `dyes-${dyes.map(c => c.slice(1)).join('-')}` : '', body = `${halves && `<defs><linearGradient id="${halves}" x1="0" y1="0" x2="1" y2="1">${dyes.map((c, i) => `<stop offset="${i / dyes.length}" stop-color="${c}"/><stop offset="${(i + 1) / dyes.length}" stop-color="${c}"/>`).join('')}</linearGradient></defs>`}<path d="${d}" fill="${halves ? `url(#${halves})` : cloth}" stroke="${edge}" stroke-width="${WIDE + 0.4}" stroke-linejoin="round"/>`;
   const folded = plain ? '' : sides.map((s, way) => (s !== 'closed' ? '' : night ? rod(cells, way) : hem(cells, way, dark(color, 0.34)))).join('');
   const stitches = gear || plain ? line(around(cells, Q, GAP + 5, 6), gear ? '#ffe3c4' : dark(color, 0.3), 1.8, 'stroke-dasharray="5 4.5" opacity=".8"') : '';
   const points = !plain && POINTING[p.id], [x, y] = [p.x * Q, p.y * Q];
   const art = points ? `<g transform="translate(${x} ${y}) rotate(${p.turn * 90} 32 32)">${points(p.turn)}</g>` : upright(p, cells);
-  return { below: `${loose}${shade}${body}${stitches}${folded}`, above: art };
+  return { below: `${shade}${body}${stitches}${folded}`, above: art };
 }
 /** Two pieces sewn together across their gap, on top of both. half: leaves the middle free, for an arrow or for what reaches across. */
 export function seam(x: number, y: number, way: number, half: boolean): string {
-  const far = GAP + 1.5, xs = (half ? [-16, 16] : [-14.5, 0, 14.5]).map(v => `M-7 ${v - 4.6}L7 ${v + 4.6}M7 ${v - 4.6}L-7 ${v + 4.6}`).join('');
+  const far = GAP + 1.5, xs = (half ? [-15, 15] : [-12, 0, 12]).map(v => `M-7 ${v}H7`).join('');
   return `<path d="M${-far} -21Q0 -18 ${far} -21V21Q0 18 ${-far} 21Z" fill="#fff3da"/>${line(`M${-far} -21Q0 -18 ${far} -21M${-far} 21Q0 18 ${far} 21`, INK, WIDE)}${line(xs, INK, 6.4)}${line(xs, GOLD, 3.4)}`.replace(/^/, `<g transform="translate(${n1((x + 0.5 + WAYS[way]![0] / 2) * Q)} ${n1((y + 0.5 + WAYS[way]![1] / 2) * Q)}) rotate(${way * 90})"><g class="stitch">`) + '</g></g>';
 }
 /** The arrows of before, at the sides of whatever doesn't connect everywhere. */

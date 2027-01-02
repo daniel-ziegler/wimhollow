@@ -6,7 +6,7 @@ import { laced, patchCloth, type Laced } from './patch-fabric';
 
 /** sewn: which of its edges have a seam, as "x y way". elements: what it has, or gives. */
 export function wovenPiece(p: Lying, sewn: ReadonlySet<string>, elements: readonly Element[]): { below: string; above: string } {
-  const old = pieceArt(p, sewn, false, elements);
+  const old = pieceArt(p, false, elements);
   if (infoOf(p.id).gear) return old;
   // There the sides go clockwise from the top, and here from the right.
   const below = patchCloth(squaresOf(p), elements, (x, y, fromTop) => { const way = (fromTop + 3) % 4; return sideOf(p, way) === 'closed' ? 'closed' : sewn.has(`${x} ${y} ${way}`) ? 'sewn' : 'open'; });

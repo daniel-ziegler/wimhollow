@@ -15,7 +15,7 @@ import { ShadowPool } from './shadow-pool';
 const KICK = { far: 0.16, lasts: 170 } as const;
 
 /** The light of a Radiance that somebody has on their body: how much between two lights and as one comes, how long that takes to settle, and how long before its end it goes, in milliseconds. */
-const LIT = { stays: 0.62, settles: 420, goes: 700 } as const;
+const LIT = { stays: 0.8, settles: 420, goes: 700 } as const;
 /** How much a gift does, from 0 to 1, for how large its light is. What a weapon gives by itself comes to about a third, and with a few patches to share to more than half. */
 const givesOf = (g: Gift) => 1 - Math.exp(-((g.stronger ?? 0) + (g.quicker ?? 0) + (g.crits ?? 0) + (g.guards ?? 0) + (g.heals ?? 0) / 20) / 0.15);
 function live(game: Game): Scene {
