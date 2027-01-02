@@ -38,6 +38,7 @@ import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
 import { explorableOn, shareOf, type Explorable } from './map-share';
 import { foundSquares, hintsOf, squaresOf } from './map-whole';
+import { openShrine } from '../../levels';
 import { WHOLE } from '../../played';
 import './map.css';
 import { sizeOf } from '../size';
@@ -316,8 +317,8 @@ export const map: StartScreen = app => {
 
   /** What the big map shows, from the side of the camera: at first all that you have seen, and zoomed out all of the land. */
   function whole(me: Spot, wide: number, high: number) {
-    // Also where your weapon maps lead, mostly to land that you haven't seen. Otherwise a map that you have just bought doesn't seem to show anything.
-    const seen = reachOf([me, ...markedOn(game).filter(m => m.step === 'own'), ...[circled(game) ?? []].flat()], reachSeen()), room = SQUARE * 2.4;
+    // Also where your weapon maps lead, mostly to land that you haven't seen. Otherwise a map that you have just bought doesn't seem to show anything. The shrine for a waiting level too, which was a half sign in a corner.
+    const seen = reachOf([me, ...markedOn(game).filter(m => m.step === 'own'), ...[circled(game) ?? []].flat(), ...[openShrine(game) ?? []].flat()], reachSeen()), room = SQUARE * 2.4;
     // Room for the clouds above what you have seen of the start, so that people see that there may be something up there.
     // Whoever has only just begun, far below them, still sees their own land large.
     let { top } = seen;

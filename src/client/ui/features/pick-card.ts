@@ -9,7 +9,7 @@ import { hearPicks, leftToDo, onPicks, picksNow, rowsNow, takes, towardLevel } f
 import { ROLE_IDS, ROLES } from '../../../rules/first-role';
 import { leanOf } from '../../first-role';
 import { drawnIn } from '../drawn';
-import { patchLines } from '../tip';
+import { patchLines, stayCalm } from '../tip';
 import { picture } from '../pictures';
 import { gainOf } from '../pick-gain';
 import { lessonNow, teacherNews } from '../../patch-teacher';
@@ -20,6 +20,8 @@ import './pick-card.css';
 
 /** In milliseconds: how often it looks whether the way to the next patch has changed, because XP, shrines and pendants come from elsewhere. */
 const LOOKS = 700;
+/** For so long the card of a patch stays away once you pressed it, while the mouse rests there. In milliseconds. */
+const READ = 5000;
 const drawsToo = new Set<() => void>();
 export const patchPicks: StartScreen = ({ game }) => {
   let next = 0;
@@ -107,7 +109,8 @@ export function pickCard(app: App, before: Element) {
     if (at.dataset.picks === 'chain') { if (chainPractice.start?.() === false) { fightsUntil = performance.now() + 3000; draw(); } return; }
     if (at.dataset.picks === 'off') { putOff = picksNow(game)?.took.length ?? 0; draw(); return; }
     if (at.dataset.picks === 'later') { const links = chained(), last = picksNow(game)?.took.at(-1); if (links.length) for (const id of links) known.add(id); else if (last) known.add(last); draw(); return; }
-    if (at.dataset.pick) looks = at.dataset.pick as ItemId;
+    // They have read its card, which would lie over the button that comes up now.
+    if (at.dataset.pick) { looks = at.dataset.pick as ItemId; stayCalm(READ, event); }
     else if (at.dataset.picks === 'take' && looks) { if (picksNow(game)?.earned) takes(looks); app.ask('patchPicks', { pick: looks }); looks = null; chooses = false; }
     else if (at.dataset.picks === 'change') chooses = true;
     draw();
