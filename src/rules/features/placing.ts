@@ -2,7 +2,7 @@
 // Where each may go is in plants.ts, crafting.ts and building-plan.ts.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import type { Items } from '../items';
+import type { ItemId, Items } from '../items';
 import { farToUse, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -11,6 +11,9 @@ import type { Feature } from './feature';
 import { planterWord, takeBack } from './farming';
 import { HARVEST, READY } from './plants';
 import { stored } from './storage';
+
+/** What people rotate before they put it down, by 45 degrees each time. Their kinds have a `turn` in their state, in quarter turns. They are round to walk around, so it is only for looks. Lamps always face the camera, and planters and the cooking station lie along the grid. */
+export const ROTATES: readonly ItemId[] = ['workbench', 'storage_chest'];
 
 /** The word for taking it back, or null for anything that stays. */
 export const removeWord = (thing: Thing): string | null => { const { kind } = thing; return kind === 'planter' ? planterWord(thing) : kind === 'rain_chain' ? 'Take down' : kind === 'gem_plant' ? 'Dig up' : kind === 'workbench' || kind === 'lantern' || kind === 'spirit_lamp' || (kind === 'cooking_fire' && !thing.state.mix) || (kind === 'storage_chest' && !stored(thing)) || (kind === 'canoe' && thing.state.afloat && !thing.state.ridden) ? 'Pack up' : null; };

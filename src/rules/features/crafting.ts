@@ -84,13 +84,13 @@ export function whyNotStand(land: Land, people: Iterable<Spot>, x: number, z: nu
   return 'there isn’t enough room';
 }
 
-/** Puts one down near where someone pointed, out of their bag. */
-export function putStand(adventure: Adventure, player: Player, kind: Stand, { x, z }: Spot) {
+/** Puts one down near where someone pointed, out of their bag. way: how it is rotated, in eighths of a turn. */
+export function putStand(adventure: Adventure, player: Player, kind: Stand, { x, z }: Spot, way = 0) {
   const spot = benchSpot(adventure.land, adventure.players.values(), x, z, kind);
   if (!spot) { adventure.say(player, `Your ${itemInfo(kind).name.toLowerCase()} can’t go here: ${whyNotStand(adventure.land, adventure.players.values(), x, z, kind)}`); return; }
   if (!adventure.take(player, { [kind]: 1 })) return;
   adventure.clearGround(spot.x, spot.z);
-  adventure.add(kind, spot.x, spot.z);
+  adventure.add(kind, spot.x, spot.z, way ? { turn: way / 2 } : {});
   hasPlaced(adventure, player, kind);
 }
 
@@ -161,7 +161,7 @@ export const crafting: Feature = {
     }
   },
   useItem: {
-    workbench: (adventure, player, at) => putStand(adventure, player, 'workbench', at),
+    workbench: (adventure, player, at, way) => putStand(adventure, player, 'workbench', at, way),
     lantern: (adventure, player, at) => putStand(adventure, player, 'lantern', at),
     spirit_lamp: (adventure, player, at) => putStand(adventure, player, 'spirit_lamp', at),
   },
