@@ -1,20 +1,25 @@
 // Chains of patches. A whole chain is told on what starts it, step by step, because that is what it changes: "Finisher: 1. triggers a Fireball that deals 14 damage to the nearest enemy. 2. …".
 // The gear that a chain uses says nothing about it. It runs through a chain as features/chains.ts does, so the numbers have all the Efficacy that a chain picks up on its way.
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
-import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
+import { ITEMS, wearOf, type ItemId, type WearSlot } from '../../rules/items';
+import { hands } from '../hands';
 import { CHAIN, DAISY, levelPower, work, wornOn, type Board, type Link, type Moment, type Working } from '../../rules/patchwork';
-import { labelOf, textOf, upper, WHENS, type Effect } from './effect';
-import { chainEffects, givesTo, usedBy } from './effects';
+import { effectLines, inOne, labelOf, lower, textOf, upper, WHENS, type Effect } from './effect';
+import { chainEffects, givesTo, rightTriggers, usedBy } from './effects';
 import { lentBy, numbersOf } from './numbers';
 import { row } from './rows';
 
 /** One line of a chain. from: every patch that works in it, by their places in board.pieces. */
 export interface Step { from: number[]; text: string }
 /** by: the gear that starts it, or null if the fight does, such as an enemy that is defeated. from: every patch that it starts at. */
-export interface Chain { starts: string; by: WearSlot | null; from: number[]; steps: Step[]; /** How the fight starts it, if a patch waits for that. */ how?: NonNullable<Link['starts']> }
+export interface Chain { starts: string; /** The patches that it goes to first, by name. */ first: string; by: WearSlot | null; from: number[]; steps: Step[]; /** How the fight starts it, if a patch waits for that. */ how?: NonNullable<Link['starts']> }
 
 const STARTS: Record<NonNullable<Link['starts']>, string> = { hits: labelOf({ when: { nth: CHAIN.hits }, does: { k: 'uses' } }), kills: WHENS.kill, hurt: WHENS.hurt };
-const startOf = (item: ItemId) => WHENS[usedBy(item)];
+/** What people do with a piece of gear that triggers the patches in front of it: "Dash", "Right Click or Finisher". */
+export function startOf(item: ItemId): string {
+  const slot = wearOf(item);
+  return slot === 'weapon' ? `${rightTriggers(item) ? `${hands.touch ? 'Ability' : WHENS.right} or ` : ''}${WHENS.finisher}` : slot === 'boots' ? 'Dash' : slot === 'pendant' || usedBy(item) === 'shift' ? 'Shift' : WHENS.right;
+}
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 
 /** What a chain does with a piece that it uses for free. */
@@ -59,7 +64,7 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
       for (const rare of [false, true]) { const all = said.filter(s => s.rare === rare); if (all.length) steps.push({ from: [...new Set(all.map(s => s.id))], text: `${rare ? `every ${CHAIN.jar}rd time, ` : ''}${listed([...new Set(all.map(s => s.text))])}` }); }
       now = next;
     }
-    return { starts, by, from: [...first], steps };
+    return { starts, first: listed([...new Set(first.map(id => `the ${ITEMS[board.pieces[id]!.item].name}`))]), by, from: [...first], steps };
   };
 
   const begins = (Object.keys(STARTS) as (keyof typeof STARTS)[]).map((how): Chain => ({ ...run(STARTS[how], how === 'hits' ? 'weapon' : null, chains.filter(l => l.starts === how).map(l => l.from)), how }));
@@ -69,5 +74,56 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
 
 /** The steps, numbered if there is more than one. each: what goes into the tag of each step. */
 export const stepsList = ({ steps }: Chain, each: (step: Step) => string = () => '') => `<ol class="steps ${steps.length > 1 ? '' : 'one'}">${steps.map(s => `<li ${each(s)}>${upper(s.text)}</li>`).join('')}</ol>`;
-/** For tooltips. */
-export const chainRow = (chain: Chain) => `${row('sets', chain.starts, '')}${stepsList(chain)}`;
+/** For tooltips. to: what it goes to first, if that isn't what starts it. The short version leaves long steps out, see briefCard in brief.ts. */
+export const chainRow = (chain: Chain, to = chain.first) => `${row('sets', chain.starts, `triggers ${to}`)}${stepsList(chain)}`;
+
+// ---- one patch where it lies ----
+const nameAt = (board: Board, id: number) => ITEMS[board.pieces[id]!.item].name, owners = (name: string) => `${name}’${name.endsWith('s') ? '' : 's'}`;
+/** Which patches trigger this one, by pointing at it or with the gear behind it that they use for free. */
+export const patchesBefore = (does: Working, id: number): number[] => {
+  const back = [...does.chains, ...does.moments].find(o => o.from === id)?.back, daisy = does.daisies.find(d => d.from === id)?.behind;
+  return [...(daisy != null ? [daisy] : []), ...does.chains.filter(l => l.from !== id && (l.next.includes(id) || (l.does === 'uses' && !!back && l.fronts.includes(back)))).map(l => l.from).filter(o => o !== daisy)];
+};
+/** Which patches this one triggers. */
+export const patchesAfter = (does: Working, id: number): number[] => {
+  const link = does.chains.find(l => l.from === id);
+  return !link ? [] : link.does === 'uses' ? [...new Set([...does.chains, ...does.moments].filter(o => o.back && link.fronts.includes(o.back) && o.from !== id).map(o => o.from))] : [...link.next];
+};
+/** What people do for the first patch of a chain that leads to this one: "on your dash". Empty where a Jam Jar on the way waits for more, or where several things start it. */
+function beganBy(id: number, does: Working): string {
+  const met = new Set<number>(), found = new Set<string>();
+  for (const now = [...patchesBefore(does, id)]; now.length;) {
+    const at = now.pop()!; if (met.has(at)) continue;
+    met.add(at);
+    const link = does.chains.find(l => l.from === at); if (!link) continue;
+    if (link.does === 'stores') return '';
+    if (link.starts) found.add(link.starts === 'hits' ? `on ${STARTS.hits.replace(/^E/, 'e')}` : lower(STARTS[link.starts]));
+    const gear = link.back && does.cores[link.back]; if (gear) found.add(`on ${doing(gear.item)}`);
+    now.push(...patchesBefore(does, at));
+  }
+  return found.size === 1 ? ` (${[...found][0]})` : '';
+}
+const doing = (item: ItemId) => startOf(item).split(' or ').map(w => (w === 'Shift' ? w : lower(w))).join(' or ');
+/** What triggers a patch right where it lies, a line for each: "Your Woven Boots’ dash triggers this", "The Woodpecker triggers this". */
+export function triggeredBy(board: Board, id: number, does: Working): string[] {
+  const back = [...does.chains, ...does.moments].find(o => o.from === id)?.back, gear = back && does.cores[back], from = beganBy(id, does), line = (who: string, after = '') => `<p class="row sets"><i class="sets"></i><span><b>${who}</b> triggers this${after}</span></p>`;
+  return [...(gear ? [line(`Your ${owners(ITEMS[gear.item].name)} ${doing(gear.item)}`)] : []), ...[...new Set(patchesBefore(does, id).map(o => nameAt(board, o)))].map(name => line(`The ${name}`, from))];
+}
+/** "the Firefly and the Seed Pod": what this patch triggers, or nothing. */
+export const namesAfter = (board: Board, id: number, does: Working) => listed([...new Set(patchesAfter(does, id).map(o => `the ${nameAt(board, o)}`))]);
+/** "Triggers the Firefly and the Seed Pod". Null where a chain ends. */
+function thenLine(board: Board, id: number, does: Working): string | null {
+  const names = namesAfter(board, id, does);
+  return names ? row('gains', 'Then', `triggers ${names}`) : null;
+}
+/** What a patch of a chain does right there: with its own gear, numbers and next patch in place of "the patch it points at". */
+export function chainHere(board: Board, id: number, does: Working): string[] {
+  const link = does.chains.find(l => l.from === id);
+  if (!link) return [];
+  const { slots } = buildFrom(board, wornOn(board)), power = link.much * levelPower(link.might), then = thenLine(board, id, does);
+  const own = chainEffects(link, link.does === 'grows' || link.does === 'stores' ? link.much : power).map(({ when, ...e }): Effect => e), every = link.does === 'stores' ? `Every ${CHAIN.jar}rd time` : '';
+  const does_ = link.does === 'uses' ? link.fronts.flatMap(slot => { const piece = slots[slot]; return piece ? [row('gains', ITEMS[piece.item].name, slot === 'boots' ? inOne([{ does: { k: 'stat', stat: 'charge', by: 1, flat: true } }]) : ['one free attack', ...usesEffects(piece, slot, power).map(({ gear: _, when: _when, ...e }) => lower(textOf(e)))].join(', '))] : []; }) : every ? [row('gains', every, inOne(own))] : own.length ? (effectLines(own).match(/<p[\s\S]*?<\/p>/g) ?? []) : [];
+  // What comes next stands right below the first thing that it does, so that the short version has it too.
+  const next = then ? [every ? row('gains', every, then.replace(/^.*<\/b> |<\/span><\/p>$/g, '')) : then] : [];
+  return [...triggeredBy(board, id, does), ...does_.slice(0, 1), ...next, ...does_.slice(1)];
+}

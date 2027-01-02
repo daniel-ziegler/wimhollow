@@ -6,11 +6,12 @@ import { isPatch } from '../patchwork';
 import { PATCH_WAYS, PICKED, pickOf, WAYS } from '../patch-ways';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { willChoose } from './first-role';
 import { isOnOwn } from './guide-steps';
 import { levelOf } from './levels';
 
-/** To one person. pick: what they work toward. earned: so many that they can still pick and have at once. took: what came like this. */
-export interface PicksNews { pick: ItemId | null; earned: number; took: ItemId[] }
+/** To one person. pick: what they work toward. earned: so many that they can still pick and have at once. took: what came like this. waits: how they want to fight comes first (first-role.ts), and then the first pick. */
+export interface PicksNews { pick: ItemId | null; earned: number; took: ItemId[]; waits?: boolean }
 interface Mine extends PicksNews { /** The highest level that has brought one. */ level: number }
 /** Saved by each person's key. Never rename it. */
 const note = (key: string) => `patch-picks:${key}`;
@@ -71,7 +72,7 @@ export function bringFor(adventure: Adventure, player: Player, patch: ItemId) {
 function tell(adventure: Adventure, player: Player) {
   const mine = mineOf(adventure, player);
   if (!mine) return;
-  const { pick, earned, took } = mine, news: PicksNews = { pick, earned, took }, all = JSON.stringify(news);
+  const { pick, earned, took } = mine, news: PicksNews = { pick, earned, took, ...(willChoose(adventure, player) && { waits: true }) }, all = JSON.stringify(news);
   if (told.get(player) === all) return;
   told.set(player, all); adventure.news('patchPicks', news as unknown as Note, player);
 }
@@ -93,7 +94,7 @@ export const patchPicks: Feature = {
   },
   /** { pick }: the patch that they want next. */
   ask(adventure, player, { pick }) {
-    const mine = WAYS.has(adventure) ? mineOf(adventure, player) : null, wants = pickOf(pick);
+    const mine = WAYS.has(adventure) && !willChoose(adventure, player) ? mineOf(adventure, player) : null, wants = pickOf(pick);
     if (!mine || !wants || !isPatch(wants.patch) || levelOf(adventure, player) < wants.from || hasIt(adventure, player, mine, wants.patch)) return;
     mine.pick = wants.patch; keep(adventure, player, mine); bring(adventure, player, mine); tell(adventure, player);
   },

@@ -912,7 +912,7 @@ export class PeopleView {
       if (passing.alone || bath || figure.bath > 0 || item === 'edelweiss_spear' || item === 'bellringer') stands();
       else {
         let settle = settles.get(figure.up); if (!settle || figure.settled !== joint) { figure.settled = joint; settles.set(figure.up, settle = new Settle(figure.up, true, string.length ? [figure.parts.armL, figure.parts.armR] : [figure.up, ...Object.values(figure.parts), ...(figure.held ? [joint] : []), ...(twin ? [twin] : [])], settle)); }
-        settle.pose(`${person.blow ?? 0} ${drawn > 0} ${!!person.pose?.both} ${item}`, 0, SETTLES, seconds, stands);
+        settle.pose(`${person.blow ?? 0} ${drawn > 0} ${!!person.pose?.both} ${!!person.pose?.afloat} ${item}`, 0, SETTLES, seconds, stands);
         if (string.length) for (const [arm, sleeve, side] of [[figure.parts.armL, figure.bowSleeve, -1], [figure.parts.armR, figure.sleeve, 1]] as const) landed(arm, sleeve?.group.visible ? sleeve.arm.places.hand : null, side);
       }
       const shines = !this.studio && lit(figure.light, person.id, figure.up, figure.group.position.y);

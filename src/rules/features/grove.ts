@@ -117,13 +117,20 @@ const beyond = (at: Spot) => { const [a, b] = trailFrom({}, 'pen') as [Spot, Spo
 const lined = new WeakMap<WorldMap, (Spot & { gate: string })[]>();
 /** Where each bramble stands, and which gate it belongs to, if any. */
 export function bramblesOn(land: Land): (Spot & { gate: string })[] {
-  let all = lined.get(land.map);
-  if (!all) lined.set(land.map, all = lineUp(land.map));
+  const work = linedUp(land.map);
+  let next = work.next();
+  while (!next.done) next = work.next();
+  const all = next.value;
   // A trunk stops people just as well.
   return all.filter(spot => !land.standing(Math.floor(spot.x), Math.floor(spot.z)).some(s => far(s, spot) < s.radius + 0.15));
 }
-/** The same without a look at the trees. */
-function lineUp(map: WorldMap): (Spot & { gate: string })[] {
+/** The same without a look at the trees, and in small parts the first time, for a loading screen that goes on moving. */
+export function* linedUp(map: WorldMap): Generator<void, readonly (Spot & { gate: string })[]> {
+  let all = lined.get(map);
+  if (!all) lined.set(map, all = yield* lineUp(map));
+  return all;
+}
+function* lineUp(map: WorldMap): Generator<void, (Spot & { gate: string })[]> {
   const { doors, trails, from: stageFrom } = hedgeOf(map), edge = (at: Spot) => toGrove(map, at);
   const slope = ({ x, z }: Spot) => { const gx = edge({ x: x + 0.01, z }) - edge({ x: x - 0.01, z }), gz = edge({ x, z: z + 0.01 }) - edge({ x, z: z - 0.01 }), long = Math.hypot(gx, gz); return { x: gx / long, z: gz / long }; };
   const settle = (at: Spot) => { for (let i = 0; i < 4; i++) { const s = slope(at), off = edge(at); at = { x: at.x - s.x * off, z: at.z - s.z * off }; } return at; };
@@ -136,6 +143,7 @@ function lineUp(map: WorldMap): (Spot & { gate: string })[] {
   const start = settle(map.places ? toSpot(doors[0]!.at) : { x: mouth.x - into.x, z: mouth.z - into.z });
   let at = start, since = APART;
   for (let steps = 0; steps < 9000; steps++) {
+    if (steps % 50 === 49) yield;
     if (since >= APART - 1e-6 && (!steps || far(at, start) > APART / 2 || steps < 50)) {
       found.push({ ...at, gate: gateAt(at) });
       since = 0;
