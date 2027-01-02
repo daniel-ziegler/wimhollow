@@ -95,6 +95,9 @@ it('the right click of the Moonwood Harp only goes on to the next song, and coun
   m.press('offhand'); m.run(1500);
   m.press('pendant'); m.run(500); m.press('offhand'); m.run(2000);
   expect(songNow(m.adventure, m.ada)).toEqual({ song: 1, ready: false }); expect(finishers()).toBe(1);
+  // The first note of a song keeps them on it for 2 seconds, and the next ones don't.
+  m.run(1000, m.punch); m.press('offhand'); expect(songNow(m.adventure, m.ada).song).toBe(1);
+  m.run(1500, m.punch); m.press('offhand'); m.press('offhand'); expect(songNow(m.adventure, m.ada).song).toBe(3);
 });
 it.each(ALL)('the ghost of a Hand Mirror repeats the left click of %s', weapon => {
   const left = (sews: Board) => { const m = meadow(sews); return m.harm(() => { m.run(5000, m.punch); m.run(1500); }); };

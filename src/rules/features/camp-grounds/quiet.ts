@@ -12,7 +12,7 @@ const HUTS: readonly { at: At; look: LandmarkLook; out: At }[] = [
 /** Below this somebody is outside the gate. */
 const GATE = -15.4;
 /** How long the alarm lasts. Meanwhile one after the other comes out, each so long after the last one, for one person, two, three, four and five. Nothing that people do changes that. */
-const ALARM = 90_000, APART = [5000, 2900, 2400, 2100, 1700] as const;
+const ALARM = 90_000, APART = [5000, 3400, 2400, 2100, 1700] as const;
 /** No more than so many at once, so that a phone can still draw them. Whoever has this many around them has lost anyway. */
 const MOST = 20;
 /** Who comes out, over and over: many weak ones, now and then somebody to look out for. */

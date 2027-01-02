@@ -1,8 +1,10 @@
 // The one writer of everything that a tooltip says about the rules. An effect is data: when it happens, what it does, to whom, how much, for how long. This file turns it into a line,
 // always with the same words in the same order. Nobody writes a sentence for an item: effects.ts derives the data from the rules, and tests/effects.test.ts fails if a text gets in.
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
+import { SONG } from '../../rules/songs';
 import { SPIRIT } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
+import { HEAT } from '../../rules/element-verbs';
 import type { Target } from '../../rules/clicks';
 import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { lessBy } from '../../rules/features/shield';
@@ -90,7 +92,7 @@ export type Does =
   /** A patch throws or casts something, called like the patch, and does is what that does. */ | { readonly k: 'spell'; readonly item: ItemId; readonly many?: number; readonly does: Does } | /** What it does besides, to so many more enemies, or to everyone else so near. state: every enemy hit gets one of these. */ { readonly k: 'splash'; readonly much: number; readonly within: number; readonly more?: number; readonly state?: Element; readonly many?: number }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
-  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | /** An arrow gets stronger with each enemy that it goes through. */ { readonly k: 'harder'; readonly by: number; readonly most: number } | /** What stands so near its way ends up on it. */ { readonly k: 'lines_up'; readonly far: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'fetches' } | /** On a hook. */ { readonly k: 'hooks' } | /** A note that goes from one to the next. */ { readonly k: 'hops'; readonly many: number } | /** On to the next of three. */ { readonly k: 'songs' } | /** The song that is played does this much, in place of its usual. */ { readonly k: 'louder' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'behind'; readonly by: number } | { readonly k: 'tip'; readonly from: number; readonly by: number }
+  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | /** An arrow gets stronger with each enemy that it goes through. */ { readonly k: 'harder'; readonly by: number; readonly most: number } | /** What stands so near its way ends up on it. */ { readonly k: 'lines_up'; readonly far: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'fetches' } | /** On a hook. */ { readonly k: 'hooks' } | /** A note that goes from one to the next. */ { readonly k: 'hops'; readonly many: number } | /** On to the next song. */ { readonly k: 'songs' } | /** The song that is played does this much, in place of its usual. */ { readonly k: 'louder' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'behind'; readonly by: number } | { readonly k: 'tip'; readonly from: number; readonly by: number }
   | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: Rarity; readonly needs?: ItemId } | { readonly k: 'leap' }
@@ -206,7 +208,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'ends': return 'counts as the Finisher';
     case 'least': return `at least ${n(`+${does.much}`)} health`;
     case 'bared': return `the enemy takes ${pct(does.part)} more damage from everyone`;
-    case 'raises': return 'makes every other element on the enemy a level stronger';
+    case 'raises': return `makes Fire on the enemy burn ${n(`${HEAT.faster}×`)} as fast for ${n(HEAT.stays / 1000)} s`;
     case 'mixes': return 'strengthens the other elements on the enemy';
     case 'marked': return `your ${ELEMENTALS[does.state].name} damage to it is ${pct(does.part)} higher${per}`;
     case 'highest': return 'only for your enemy with the most stacks, and for each one at the maximum';
@@ -243,7 +245,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'returns': return `each knife returns after ${time(does.ms)}, or when the enemy dies`;
     case 'spins': return 'spins while you can walk';
     case 'hops': return `bounces on from enemy to friend and back, up to ${n(does.many)} more times`;
-    case 'songs': return 'plays the next song';
+    case 'songs': return `plays the next song, whose first note keeps you on it for ${time(SONG.rests)}`;
     case 'louder': return `makes your song more than twice as strong for ${who}`;
     case 'jumps': return `jumps to up to ${n(does.many)} more enemies`;
     case 'rays': return `shoots up to ${n(does.many)} rays at ${who}, together ${pct(does.part)} of the hit’s damage`;

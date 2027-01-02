@@ -19,6 +19,7 @@ import { canSew } from '../../sewing';
 import { soundFiles } from '../../sound-files';
 import { isPatch } from '../kinds';
 import { handOver } from './bag';
+import { showsArms } from './first-role';
 import './bag.css';
 import './crafting.css';
 import type { StartScreen } from './screen';
@@ -253,12 +254,14 @@ export const crafting: StartScreen = app => {
     e.preventDefault();
   }, true);
 
+  const openBench = (id: number) => { if (!handOver.atBench(id)) show(id); };
+  showsArms.others = openBench;
   return {
     welcome() { show(null); },
     changed: draw,
     news(news) {
       const said = news as CraftingNews;
-      if ('open' in said) { if (!handOver.atBench(said.open)) show(said.open); return; }
+      if ('open' in said) { if (!showsArms.now(said.open)) openBench(said.open); return; }
       if (handOver.crafted(said.made, said.count)) return;
       waiting = 0;
       if (!said.made) { draw(); return; }

@@ -37,7 +37,7 @@ import type { DishId } from '../rules/dishes';
 import { itemInfo, listItems, RECIPE_IDS, RECIPES, wearOf, type ItemId, type RecipeId, type Items } from '../rules/items';
 import { ROLES } from '../rules/first-role';
 import { FIRST_ARMS } from '../rules/teaches';
-import { roleOf } from './first-role';
+import { choosesRole, roleOf } from './first-role';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
@@ -725,9 +725,9 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   };
   /** Their first weapon, whichever they like. All of them take the gem fruit that grows meanwhile, and the sword the fewest sticks. */
   const arms = (): Omit<Goal, 'done'> => {
-    // Whoever took one on the screen of first-role.ts is led to that one. Making another is as good.
+    // Whoever lost their first weapon is led to the one they took. Making another is as good.
     const role = roleOf(game), took = role && ROLES[role].item;
-    if (took) return craft(`Craft your ${itemInfo(took).name}`, took);
+    if (took && !choosesRole(game)) return craft(`Craft your ${itemInfo(took).name}`, took);
     const has = (id: RecipeId) => listItems(RECIPES[id].needs).every(([item, of]) => (bag[item] ?? 0) >= of), text = 'Craft your first weapon: a sword, a staff or a shield', goal = craft(text, FIRST_ARMS.find(has) ?? 'thorn_sword');
     return { ...goal, short: 'Craft your first weapon', text, crafts: FIRST_ARMS, names: { sword: 'thorn_sword', staff: 'bloom_staff', shield: 'acorn_shield' } };
   };

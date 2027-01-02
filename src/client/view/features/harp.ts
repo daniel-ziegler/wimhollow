@@ -166,7 +166,7 @@ function live(game: Game): Scene {
     news(news) {
       const m = news as HarpNews, now = performance.now();
       if (m.t === 'hops') {
-        const song = playsNow(game, m.by).song;
+        const { song } = m;
         let f = flies.get(m.id);
         if (!f) {
           const ribbon = new Ribbon(tailOf(song, m.element)), sprite = spriteOf(mapOf(song), 10), from = harp(m.by, m.x, m.z);

@@ -318,7 +318,7 @@ export class FightSounds {
             if (h.move < 2) { const up = h.move ? 1.14 : 1; hiss(t + 0.11, 0.15, 420 * up * p, 2700 * up * p, 0.8, 0.07); tone(t + 0.14, 0.16, 130 * up, 220 * up, 0.18, 'triangle'); tone(t + 0.18, 0.18, 1320 * up * p, 1300 * up * p, 0.04, 'triangle'); }
             else if (h.move === 2) { hiss(t + 0.15, 0.15, 220 * p, 1100 * p, 0.8, 0.08); tone(t + 0.17, 0.2, 95, 44, 0.6); }
             else if (h.move === 3) { hiss(t + 0.04, 0.34, 320 * p, 3000 * p, 0.8, 0.22); tone(t + 0.04, 0.52, 95, 330, 0.2, 'triangle'); }
-            else if (h.move === 4) { tone(t, 0.17, 330, 400, 0.12, 'triangle'); hiss(t + 0.17, 0.2, 180 * p, 1700 * p, 1.2, 0.07); tone(t + 0.2, 0.5, 105, 28, 1.15); [1245, 1661].forEach((f, i) => tone(t + 0.22 + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
+            else if (h.move === 4) { tone(t, 0.17, 330, 400, 0.12, 'triangle'); hiss(t + 0.13, 0.2, 180 * p, 1700 * p, 1.2, 0.07); tone(t + 0.16, 0.5, 105, 28, 1.15); [1245, 1661].forEach((f, i) => tone(t + 0.18 + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
             else hiss(t + 0.05, 0.13, 500 * p, 1900 * p, 0.3, 0.07);
           }
           else if (h.weapon === 'silver_shield' && !h.move) { hiss(t + 0.15, 0.15, 240 * p, 1200 * p, 0.8, 0.08); tone(t + 0.17, 0.2, 100, 46, 0.55); }
