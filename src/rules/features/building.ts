@@ -16,6 +16,7 @@ import type { Thing } from '../things';
 import { formOf, isForm, STRAIGHT } from '../wall-forms';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { inCombat } from './in-combat';
 
 /** What everyone hears when a piece appears or is taken back. */
 export interface BuildingNews { x: number; z: number; gone: boolean; story?: number }
@@ -48,6 +49,8 @@ export const building: Feature = {
   open: straighten,
   /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, { build: 'roof', over } makes all of the roof with that tile another kind (roofSwap), and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
   ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable, cut, on, over, turns }) {
+    // The browser says why (client/ui/features/building.ts).
+    if (inCombat(adventure, player)) return;
     const wand = Boolean(adventure.bag(player).builders_wand);
     if (build === 'roof' && typeof over === 'number') {
       const tile = adventure.things.get(over);

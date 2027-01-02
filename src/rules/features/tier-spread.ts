@@ -4,6 +4,7 @@ import type { Adventure } from '../adventure';
 import { ROUND_MS } from '../daytime';
 import { campAt } from '../camps-land';
 import { climbAt, type ClimbId } from '../climb';
+import { heartAt } from '../countries';
 import { levelThere } from '../hard-places';
 import type { Land } from '../land';
 import { clamp, far, mix } from '../numbers';
@@ -104,12 +105,15 @@ export function ranksAt(danger: number, many: number, random: () => number, more
     return leads && random() < follows ? 1 + Math.floor(random() * Math.min(3, Math.max(1, leads - 1))) : 0;
   });
 }
+/** So many levels harder than the area around it a homeland is beside its camps. */
+const HEART = 1.5;
 type Home = { readonly x: number; readonly z: number; readonly inHollow: boolean; readonly onMountain?: true };
 /** The danger of a home of this world. way: how far it is from the start. */
 export function dangerOf(adventure: Adventure, home: Home, way: number) {
   // Where areas have levels, those count and not the distance: level 1 is as easy as the start, and level 7 as hard as it gets.
   const level = home.onMountain && adventure.land.map.mountain !== 'climb' ? null : levelThere(adventure.land, home.x, home.z);
-  if (level !== null) return dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1) / 6, lateIn(adventure));
+  // In a people's homeland it gets harder toward their camps.
+  if (level !== null) return dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1 + HEART * heartAt(adventure.land.map, home.x, home.z)) / 6, lateIn(adventure));
   return dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure));
 }
 /** About which level people should have for an enemy: that of the area it is in, and more from an Elite on. */

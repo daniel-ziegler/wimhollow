@@ -1,4 +1,5 @@
 // The patchwork (rules/patchwork.ts, features/between.ts): patches that set each other off in a circle must never go on by themselves, and boards from before a change of the rules lose nothing.
+import { VERBS } from '../src/rules/element-verbs';
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
@@ -164,6 +165,8 @@ it('every whole board to try has room for its pieces, and all of its patches wor
   SPIRIT.on = true;
   try {
     for (const id of SEWN_IDS) {
+      // Only there can a weapon have two elements.
+      VERBS.on = id.startsWith('verbs_');
       const laid = sewnBoard(id);
       // Its sword is of rose quartz, which no board says by itself.
       const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, guards, clings, healths, currents } = work(board);
@@ -178,7 +181,7 @@ it('every whole board to try has room for its pieces, and all of its patches wor
       expect(liesWell(board), weapon).toBe(true);
       expect(work(board).cores.weapon!.elements, weapon).toEqual(['fire']);
     }
-  } finally { SPIRIT.on = false; }
+  } finally { VERBS.on = false; SPIRIT.on = false; }
 });
 
 it('a chain that points in a circle ends, and what it uses for free never begins another one', () => {

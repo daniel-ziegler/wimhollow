@@ -14,7 +14,7 @@ const MANE = 'golden_mane', EYE = 'whirl_eye', HEART = 'mountain_heart';
 const OF: { readonly [I in GameIsle]: Treasure | null } = {
   quiet: MANE, watch: MANE, den: MANE, beds: MANE, terraces: MANE, harbour: MANE, barracks: MANE,
   court: EYE, tower: EYE, shields: EYE, well: EYE, puffball: EYE, town: EYE, drill: EYE, larder: EYE, lamps: EYE, brothers: EYE,
-  band: HEART, flock: HEART, pass: HEART, quarry: HEART, frozen: HEART,
+  band: HEART, flock: HEART, pass: HEART, quarry: HEART, twins: HEART, frozen: HEART,
   supper: null, pier: null, ring: null, lair: null,
 };
 /** From so many marks on a camp gives two. */
