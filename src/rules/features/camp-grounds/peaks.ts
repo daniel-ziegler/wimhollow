@@ -1,4 +1,5 @@
 // Four camps on the mountain, each in front of a puzzle that teaches a weapon. None has a rule of its own: they are hard because of who stands there and how many, so that people come with friends.
+// Nobody of them stands where it could notice somebody at the puzzle itself (tests/camps-world.test.ts).
 import { FRONT, type Camp, type OnStage } from './stage';
 
 export const band: Camp = {
@@ -25,7 +26,7 @@ export const flock: Camp = {
     s.put('deadwood', 10.6, -20.6, FRONT); s.put('deadwood', 3.4, -12.4, FRONT + 0.8);
     s.squad([['fleecer', 'elite', 8.6, -15.6], ['fleecer', 'elite', 6, -17.4]], { near: 6 });
     s.put('deadwood', -11.4, 1.4, FRONT + 0.4); s.put('deadwood', -1, 10, FRONT - 0.5);
-    s.squad([['fleecer', 'master', -6, 5.4], ['fleecer', 'elite', -8.4, 3], ['fleecer', 'elite', -3.4, 4.4], ['fleecer', 'veteran', -5, 8]], { near: 6 });
+    s.squad([['fleecer', 'master', -2.5, 1], ['fleecer', 'elite', -5, 0], ['fleecer', 'elite', 0, 1], ['fleecer', 'veteran', -1.5, 3.8]], { near: 6 });
     s.says = 'A whole flock lives here. Two of them watch the way in.';
     s.lastChest(-8, 8.4);
   },
@@ -56,7 +57,7 @@ export const quarry: Camp = {
     s.put('crates', -12.4, 1.4, FRONT + 0.3); s.put('hoist', -4.4, -6.4, FRONT); s.put('crates', -14, -5.6, FRONT - 0.4);
     s.squad([['moletain', 'veteran', -8.4, -2], ['imp', 'elite', -10.4, 0.4], ['imp', 'elite', -6.4, 0.4]], { near: 6.5 });
     s.put('rack', 10, 2.4, FRONT - 0.6); s.put('crates', -2.4, 10, FRONT + 0.4); s.put('banner', 7.4, 11.4);
-    s.squad([['moletain', 'master', 1.4, 6.4], ['moletain', 'elite', 6, 5], ['mender', 'veteran', 2.4, 9.6]], { near: 7 });
+    s.squad([['moletain', 'master', -1, 7.5], ['moletain', 'elite', 1.5, 9], ['mender', 'veteran', 2, 12]], { near: 7 });
     s.says = 'It rumbles under your feet. Beat the helpers first.';
     s.lastChest(6.4, 9.8);
   },

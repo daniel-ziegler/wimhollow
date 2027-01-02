@@ -8,10 +8,10 @@ import { FRONT, type Camp, type Stage, type Who } from './stage';
 const ICE = { hits: 5, large: 7, mends: 7000, near: 10, blinds: 2.6 } as const;
 /** For a group all five are of the highest rank and four levels above it, because Tobias found Masters too easy. They hit as hard as that, with this part of the health: good groups of four then win about 6 of 10 (`npm run balance:league`, at level 9). With all of it, or a fifth level, hardly any do. */
 const GROUP = { level: 5, lasts: 0.6, large: 0.7 } as const;
-/** Who stands in which, and where. The last is the largest. */
+/** Who stands in which, and where. The last is the largest. None of them in the middle on the right, where a puzzle comes out of the ground. */
 const FROZEN: readonly { readonly look: LandmarkLook; readonly who: Who; readonly large?: true }[] = [
   { look: 'icemole', who: ['moletain', 'elite', -5, -14] },
-  { look: 'icewolf', who: ['fleecer', 'elite', 8, 0] },
+  { look: 'icewolf', who: ['fleecer', 'elite', -10, -3] },
   { look: 'icehorn', who: ['oompaw', 'elite', -13, 10] },
   { look: 'icebark', who: ['barkguard', 'elite', 8, 11] },
   { look: 'icelarge', who: ['fleecer', 'champion', -5, 9], large: true },
@@ -25,9 +25,9 @@ export const frozen: Camp = {
   line: 'Five of the fiercest on the mountain froze here in the great storm. You see in the ice who they are. Break it and one of them comes out. The burst blinds every enemy around it, so the next block can also save you, but then you have one more to fight. The more of them are out at once, the more the chest gives.',
   gives: { golden_acorn: 2, blue_silk: 4, dawnsilver: 4 }, rare: true, bonus: 'More blue silk and dawnsilver if two or three of the five are out at once',
   build(s: Stage) {
-    // Imps found them and would like to thaw them out.
-    s.put('fire', 9.6, -13.4); s.put('crates', 13, -12.6, FRONT); s.put('logseat', 7, -11.4, FRONT + 0.3); s.put('banner', 14.6, -17.4);
-    s.squad([['imp', 'veteran', 8.4, -14.8], ['imp', 'scrapper', 11.4, -15], ['netter', 'scrapper', 10.6, -11.6]], { near: 6.5 });
+    // Imps found them and would like to thaw them out. They stay far enough from the puzzle beside them not to notice somebody there.
+    s.put('fire', 1.4, -16.6); s.put('crates', 5.4, -16.4, FRONT); s.put('logseat', -1.2, -15.2, FRONT + 0.3); s.put('banner', 14.6, -17.4);
+    s.squad([['imp', 'veteran', 0, -18.6], ['imp', 'scrapper', 3, -19], ['netter', 'scrapper', -2, -17.6]], { near: 6.5 });
     s.says = 'Five fierce ones are frozen here. Break the ice of one, and it comes out.';
     let most = 0;
     const blocks = FROZEN.map(({ look, who, large }) => {

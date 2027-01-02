@@ -1,4 +1,4 @@
-// Calling the Spirit Mount, letting it go, and steering it. Whoever bought it from the old spirit has its whistle: a round button, and V. On its own page for trying (SHOW=steed) it is a button over the bar, and E.
+// Calling the Spirit Mount, letting it go, and steering it. Whoever bought it from the old spirit has its whistle: a round button, and R, unless something in hand or on the patchwork turns with it. On its own page for trying (SHOW=steed) it is a button over the bar, and E.
 import { isFor, KEY } from '../../keys';
 import { restWhenAlone } from '../../steed/rest';
 import type { SteedNews } from '../../../rules/features/steed';
@@ -34,7 +34,7 @@ export const steedScreen: StartScreen = app => {
   if (!TRIES) steed.tells = at => app.ask('steed', at);
   const fights = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   let ahead = { x: 0, z: 0 }, was = { x: 0, z: 0 }, looks = false, hinted = false;
-  const rides = () => steed.rides, act = () => { if (travelsIn(game).has(game.you)) return; if (rides()) steed.getOff(); else if (!ownsSteed(game)) return; else if (game.land.bathes(game.position as { x: number; z: number })) app.say('Climb out of the water first.'); else if (fights()) app.say(`${steedName(game) ?? 'Your Spirit Mount'} stays away while you fight.`); else { steed.hide(); whistle.blow(); steed.call(game); } };
+  const rides = () => steed.rides, act = () => { if (travelsIn(game).has(game.you)) return; if (rides()) steed.getOff(); else if (!ownsSteed(game)) return; else if (game.land.bathes(game.position as { x: number; z: number })) app.say('Climb out of the water first.'); else if (fights()) app.say(`${steedName(game) ?? 'Your Spirit Mount'} stays away while you fight.`); else if (game.me?.shown.story) app.say(`${steedName(game) ?? 'Your Spirit Mount'} can’t climb stairs. Go down to call it.`); else { steed.hide(); whistle.blow(); steed.call(game); } };
   if (TRIES) restWhenAlone(() => steed.placed && !document.getElementById('loading'));
   // Its steps on a pond can be heard after the first press.
   for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => water.wake(), { capture: true, passive: true });

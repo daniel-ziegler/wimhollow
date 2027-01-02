@@ -184,3 +184,28 @@ it('a rare enemy that somebody still has beside them at nightfall is not at its 
   adventure.moveTo(ada, 5, 5); run(1000);
   expect([...impsIn(adventure).values()].some(i => i.kind === kind && far(i, next) < 12), kind).toBe(true);
 }, 120_000);
+
+it('a camp is smaller and weaker for somebody alone, grows once a friend is in the world, and never changes in the middle of a fight', () => {
+  let now = 1e12, n = 11;
+  const keep = () => {}, made = new World(LANDS[WORLDS.divided]());
+  const adventure = new Adventure(made, NEW_ADVENTURE, { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, false, true);
+  const ada = made.join('Ada', 0), run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; FEATURES.combat.step!(adventure); } };
+  adventure.joined(ada);
+  const dens = densOf(adventure), camp = dens.all.find(d => d.crew && !d.big && !d.post && !d.hunt && !d.onMountain)!, here = () => [...impsIn(adventure).values()].filter(i => i.troupe.band === camp && i.state !== 'dead');
+  const stand = (away: number) => { ada.x = camp.x + away; ada.z = camp.z; };
+  stand(26); run(500);
+  const alone = here();
+  expect(alone.length).toBeGreaterThan(0); expect(alone.length).toBeLessThanOrEqual(3);
+  for (const imp of alone) expect(imp.fit?.most).toBe(1);
+  // A friend comes while they fight: the same enemies stay, as they were.
+  alone[0]!.target = ada.id;
+  const ben = made.join('Ben', 0); adventure.joined(ben); run(STEP_MS);
+  expect(here().map(i => i.id)).toEqual(alone.map(i => i.id)); expect(here()[0]!.fit?.most).toBe(1);
+  // Once that is over and nobody is close, they are as many and as strong as for two.
+  for (const imp of here()) { imp.target = null; imp.state = 'idle'; }
+  stand(30); run(500);
+  const both = here();
+  expect(both.length).toBeGreaterThan(0); expect(both.some(i => alone.includes(i))).toBe(false); expect(both.every(i => !i.fit)).toBe(true);
+  // And they stay from then on.
+  run(1000); expect(here().map(i => i.id)).toEqual(both.map(i => i.id));
+});

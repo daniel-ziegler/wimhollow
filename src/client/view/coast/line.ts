@@ -109,7 +109,7 @@ export class CoastLine {
 }
 
 /** For shaders, one point for each tile: how far inside the land it is (red, from -10 to 6 tiles), how low the sea lies (green, from 0 for SEA.low to 1 for the ground) and how much mist there is instead of it (blue). The mountain counts as land. */
-export function seaMap(wild: Wild, coast: Coast, tiles: number, start: number): THREE.DataTexture {
+export function seaDots(wild: Wild, coast: Coast, tiles: number, start: number): Uint8Array {
   const data = new Uint8Array(tiles * tiles * 4).fill(255);
   for (let i = 0; i < tiles * tiles; i++) {
     const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5, land = coast.land(x, z);
@@ -117,6 +117,9 @@ export function seaMap(wild: Wild, coast: Coast, tiles: number, start: number): 
     if (land > 6 || wild.beyond?.(x, z)) continue;
     data[i * 4] = Math.max(0, (land + 10) * 255 / 16); data[i * 4 + 1] = (1 - coast.level(x, z) / SEA.low) * 255; data[i * 4 + 2] = Math.min(1, Math.max(0, coast.misty(x, z))) * 255;
   }
+  return data;
+}
+export function seaMap(data: Uint8Array, tiles: number): THREE.DataTexture {
   const map = new THREE.DataTexture(data, tiles, tiles, THREE.RGBAFormat);
   map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
   return map;

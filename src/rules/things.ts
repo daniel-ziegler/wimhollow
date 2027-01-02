@@ -36,7 +36,7 @@ export const LANDMARK_RADIUS = {
   /** Old stones at the edge of a hard area, see features/borders.ts. */
   watcher: 0.42, leaner: 0.42, stump: 0.4,
   /** Only in the camps that are tried in the lab, see features/isles/. */
-  stakesdown: 0, callhorn: 0.5, capsign: 0.5, horn: 0.4, horndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, stonered: 0.55, stonegold: 0.55, stoneteal: 0.55, stoneout: 0.55, hoardred: 0.7, hoardgold: 0.7, hoardgreen: 0.7, hoardout: 0, wall: 0.5, wallface: 0.5, gatearch: 0, lookout: 0.95, cookpot: 0.75, logseat: 0.5, bedroll: 0, bunting: 0, chieftent: 1.75, throne: 1.2, loot: 0.75, crates: 0.65, hut: 1.2, hutpatched: 1.25, hutthistle: 1, hutdown: 0, laundry: 0.2, stairhigh: 0, ramp: 0, restfire: 0.6, deadwood: 0.6, drygrass: 0, hoist: 0.95, cliffcloth: 0, roperail: 0, totem: 0.5, boards: 0, bigcap: 0.5, bigcapred: 0.5, boat: 0, netrack: 0.3, fishbarrel: 0.45, pierlamp: 0.2, fishstall: 0.95, smokehut: 1, shiphouse: 2, flowerbed: 0, flowerarch: 0, honeysign: 0.2, honeypress: 0.8, honeytree: 1.1, denmouth: 2, capgate: 0, caplamp: 0.25, dancering: 0, feasttable: 0.9, toadseat: 0.4, petalthrone: 1, stairlogs: 0, stairstones: 0, stairroots: 0, staircombs: 0, warrug: 0, drum: 0.6, rack: 0.6, roundbed: 0, bentbed: 0,
+  stakesdown: 0, callhorn: 0.5, capsign: 0.5, horn: 0.4, horndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, stonered: 0.55, stonegold: 0.55, stoneteal: 0.55, stoneout: 0.55, hoardred: 0.7, hoardgold: 0.7, hoardgreen: 0.7, hoardout: 0, wall: 0.5, wallface: 0.5, gatearch: 0, lookout: 0.95, cookpot: 0.75, logseat: 0.5, bedroll: 0, bunting: 0, chieftent: 1.75, throne: 1.2, loot: 0.75, crates: 0.65, hut: 1.2, hutpatched: 1.25, hutthistle: 1, hutdown: 0, laundry: 0.2, stairhigh: 0, ramp: 0, restfire: 0.6, deadwood: 0.6, drygrass: 0, hoist: 0.95, cliffcloth: 0, roperail: 0, totem: 0.5, boards: 0, bigcap: 0.5, bigcapred: 0.5, ringcap: 0.5, ringcapred: 0.5, boat: 0, boatafloat: 0, netrack: 0.3, fishbarrel: 0.45, pierlamp: 0.2, fishstall: 0.95, smokehut: 1, shiphouse: 2, flowerbed: 0, flowerarch: 0, honeysign: 0.2, honeypress: 0.8, honeytree: 1.1, denmouth: 2, capgate: 0, caplamp: 0.25, dancering: 0, feasttable: 0.9, toadseat: 0.4, petalthrone: 1, stairlogs: 0, stairstones: 0, stairroots: 0, staircombs: 0, warrug: 0, drum: 0.6, rack: 0.6, roundbed: 0, bentbed: 0,
   /** The doors that wait for the end of the Tollstorm, see features/camp-grounds/late.ts. */
   stormpillar: 0.85, stormdoor: 0.6, stormdooropen: 0,
   /** The Frozen Five in their blocks of ice, see features/camp-grounds/frozen.ts. */
@@ -86,10 +86,15 @@ export const THINGS = {
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
   /** The old spirit on its stump, which sells the Spirit Mount and weapon maps, see features/stump-spirit.ts. */
   stump_spirit: { name: 'Burlwick', radius: 2.15, state: {} },
+  /** The old spirit who sews, in the Glowing Deeps, and what is left of her statue in the ruined market, see features/mender.ts. */
+  mender: { name: 'Old mender', radius: 1.9, state: {} },
+  mender_statue: { name: 'Broken statue', radius: 1.7, state: {} },
   /** A yellow leaf on the ground, one of those that lead from the mushroom cook to the old spirit (rules/stump-spirit.ts). shape only changes its looks. */
   leaf_patch: { name: 'Yellow leaf', radius: 0, state: { shape: 0, turn: 0 } },
   /** A board that sells the maps that lead to weapons (features/weapon-maps.ts), only on their test page. In the game the old spirit does. */
   mapmaker: { name: 'Map board', radius: 0.5, state: {} },
+  /** Stands in for the teacher of patches (features/patch-teacher.ts), only on test pages. */
+  patch_board: { name: 'Patch teacher', radius: 0.5, state: {} },
   /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
   mushroom_cook: { name: 'Mushroom cook', radius: 0.6, state: {} },
   cook_pot: { name: 'Pot of soup', radius: 0.66, state: {} },
@@ -116,7 +121,7 @@ export const THINGS = {
   wild_button_squash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_moon_truffle: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
+  workbench: { name: 'Workbench', radius: 0.65, state: { turn: 0 }, use: () => 'Craft' },
   /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. step says how far it has grown, see station.ts. See features/cooking.ts. */
   cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0, step: 1 }, use: s => (s.mix ? null : 'Cook') },
   /** Lies beside the ruin for everyone, see recipe-book.ts. */
@@ -136,7 +141,7 @@ export const THINGS = {
   /** Its light keeps enemies from appearing, see spirit-lamp.ts. */
   spirit_lamp: { name: 'Spirit Lamp', radius: 0.34, state: {}, use: () => 'Pick up' },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
-  storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
+  storage_chest: { name: 'Storage chest', radius: 0.45, state: { turn: 0 }, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
   loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1, placed: false }, use: s => (s.placed ? 'Take' : null) },
   /** The light that leads to rings of glow caps, while it waits. size: how many rings it has been to. See features/glow-trail.ts. */

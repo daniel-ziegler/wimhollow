@@ -2,6 +2,8 @@
 // ONLY=toad,quiet looks at some fights, WHO=good,nohealer at some groups, RUNS says how often, SAY=1 tells what happens on the way, and SEED begins elsewhere. WITHOUT=full_moon+life_patch takes patches off everybody.
 // elite-imp, elite-totter and so on are the Elite of that kind with two Veteran imps, as scary as in kinds/dread.ts and with the health that enemies have where people wear that gear (PART=late: late in the game). AS=before fights them as the game has them, and SET=signs.totter.wind=600 tries another number.
 // strong-down, strong-larch and so on are the strongholds, see BIGS below. What they are worth to a group is in gains.ts.
+import { readFileSync } from 'node:fs';
+import { boardWith, type Row } from '../../src/rules/features/build';
 import { KITS, wearKit } from '../../src/client/allies/kits';
 import './tries';
 import { Party } from '../../src/client/allies/party';
@@ -24,6 +26,7 @@ import { setThreads } from '../../src/rules/features/golden-thread';
 import { enter, stageOf } from '../../src/rules/features/isles';
 import { crowdOf } from '../../src/rules/features/feel-try';
 import type { ImpKind } from '../../src/rules/features/kinds';
+import { CLONE } from '../../src/rules/features/bosses/clones';
 import * as dread from '../../src/rules/features/kinds/dread';
 import { lastsAt, PARTS } from '../../src/rules/features/kinds/lasting';
 import { toadOf, wakeToad } from '../../src/rules/features/toad';
@@ -42,6 +45,13 @@ import { pieceOf } from '../../src/rules/patchwork';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 
 SPIRIT.on = true;
+/** What everyone wore in the last fight. BOARDS=any draws a board of level 10 for each of them. */
+let wore: readonly string[] = [];
+function boardsFor(places: readonly Place[], luck: () => number): readonly string[] {
+  const { BOARDS } = process.env;
+  return wore = BOARDS === 'any' ? places.map(({ role, name }) => { const fits = ROSTER.filter(r => r.stage === 'late' && r.role === role && r.kind !== 'check' && (role !== 'damage' || (r.of === 'bow') === (name === 'Archer'))); return fits[Math.floor(luck() * fits.length)]!.key; }) : BOARDS!.split(',');
+}
+const ROSTER = JSON.parse(readFileSync('scripts/balance/roster-boards.json', 'utf8')) as { key: string; stage: string; role: string; of: string; kind: string; rows: readonly Row[] }[];
 // ARMOR=40,60 tries other armor for the Acorn and the Silver Shield.
 if (process.env.ARMOR) { const [acorn, silver] = process.env.ARMOR.split(',').map(Number); SHIELDS.acorn_shield.armor = acorn!; SHIELDS.silver_shield.armor = silver!; }
 const GEAR_FIRST = process.env.GEAR === 'first';
@@ -52,7 +62,7 @@ ram.useFierce(!!process.env.FIERCE);
 mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !process.env.PLAIN; mantis.LARGE.darts = !process.env.PLAIN && !process.env.UNDASHED; mantis.LARGE.first = !!process.env.FIERCE && GEAR_FIRST;
 // LAST=1 with FIERCE=1 is the Seamantis as the last boss of all, and LAST=2 begins with her second stage.
 finals.LAST.on = !!process.env.LAST; finals.LAST.from = Number(process.env.LAST ?? 1);
-for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { last: finals.LAST, shadows: finals.SHADOWS, twin: finals.TWIN, cuts: finals.GREAT, dolls: finals.DOLLS, feast: finals.FEAST, tides: finals.TIDES, clock: finals.CLOCK, fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
+for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { last: finals.LAST, shadows: finals.SHADOWS, clone: CLONE, clones: finals.CLONES, twin: finals.TWIN, cuts: finals.GREAT, dolls: finals.DOLLS, feast: finals.FEAST, tides: finals.TIDES, clock: finals.CLOCK, fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
 /** GEAR=first lets them go with a weapon and boots alone, and GEAR=best with whole boards of level 10, which the bosses after the Tollstorm are made for and get by themselves. */
 const GEAR = (['first', 'later', 'best'] as const).find(g => g === process.env.GEAR) ?? null;
 const gearFor = (fight: string): GearStep => GEAR ?? (fight === 'knightshift' || fight === 'snufferer' || (fight === 'seamantis' && process.env.LAST) ? 'best' : 'later');
@@ -63,6 +73,7 @@ const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skil
   good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
   three: { places: [sword, tank, healer], skill: 'good' }, threeaverage: { places: [sword, tank, healer], skill: 'average' }, pair: { places: [sword, sword], skill: 'good' },
   nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
+  eight: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 8 })], skill: 'good' }, fourteen: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 14 })], skill: 'good' }, fourteenaverage: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 14 })], skill: 'average' },
   one: { places: [tank], skill: 'good' }, onesword: { places: [sword], skill: 'good' }, oneaverage: { places: [tank], skill: 'average' }, two: { places: [sword, healer], skill: 'good' }, tankheal: { places: [tank, healer], skill: 'good' }, tanksword: { places: [tank, sword], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
 };
 type Foes = readonly (readonly [ImpKind, number])[];
@@ -97,6 +108,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   const players = places.map((_, i) => { const p = world.join(`P${i}`, 0, camp ? undefined : { x: spawn.x + i * 1.3, z: spawn.z + 7, facing: Math.PI }); adventure.joined(p); ids.push(p.id); return p; }), leader = players[0]!;
   party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: gearFor(fight) }, !!camp, will);
   places.forEach((place, i) => party!.add(players[i]!, place));
+  // BOARDS=late.damage.chain,late.tank.loud,late.healer.light,late.damage.bow: boards of the league (roster-boards.json) instead of the ones written in feel-try.ts, for everyone in the order of the group.
+  if (process.env.BOARDS) boardsFor(places, will).forEach((key, i) => { const made = ROSTER.find(r => r.key === key); if (!made) throw new Error(`no board ${key}`); if (players[i]) lay(adventure, players[i]!, boardWith(made.rows)); });
   if (process.env.WITHOUT) players.forEach(p => { const all = boardOf(adventure, p); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => !process.env.WITHOUT!.split('+').includes(q.item)) }); if (say) console.log(all.pieces.map(q => q.item).join(' ')); });
   // KIT=7 or KIT=10: good boards of that level as people come by them on the way (client/allies/kits.ts), instead of the best there are. The tank keeps its own, because the one from there can't hold a boss: it has no Acorn Rattle. At 7 it has only seven patches of them.
   if (process.env.LIFT ?? process.env.KIT) players.forEach(p => lift(adventure, p, Number(process.env.LIFT ?? process.env.KIT)));
@@ -163,6 +176,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
       one.minds += alive.filter(f => f.target === p.id).length + (big && grudgesOf(adventure).against(boss === 'toad' ? TOAD_ID : BOSS_IDS[boss as 'seamantis'])?.id === p.id ? 1 : 0);
     }
   }
+  if (process.env.EACH) { const end = boss ? bossesOf(adventure)[0] ?? toadOf(adventure) : null; console.log('EACH ' + JSON.stringify({ fight, group, seed, done, wiped, seconds, wore, stage: end && 'stage' in end ? end.stage : 0, left: end ? end.health / end.full : 0, taken: all.map(o => Math.round(o.taken)), healed: all.map(o => Math.round(o.healed)), downs: all.map(o => o.downs) })); }
   const minds = all.reduce((a, o) => a + o.minds, 0) || 1;
   if (say && !done) console.log('   left', goal, JSON.stringify(lead.leads), stage && stage.foesHere.map(f => `${f.kind} ${f.x.toFixed(1)},${f.z.toFixed(1)} ${f.state}${f.rests ? ' rests' : ''}`).join('; '), [...impsIn(adventure).values()].filter(i => i.state !== 'dead').length, all.map((_, i) => `${players[i]!.x.toFixed(1)},${players[i]!.z.toFixed(1)}`).join(' '));
   return { swings, does: Object.fromEntries(Object.entries(does).map(([k, n]) => [k, n / steps])), large: large / seconds * 60, wiped, done, seconds, ms: (performance.now() - begun) / steps, all: all.map((o, i) => { const { yes, no } = party!.allies[i]!.saw; return { ...o, minds: o.minds / minds, still: o.still / steps, saw: yes / Math.max(1, yes + no) }; }) };

@@ -5,6 +5,7 @@ import { besideWalls, canHave, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn,
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
 import { holds } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
+import { hands } from '../../hands';
 import { closedGround, WALL_TURNED, whyRed } from '../why-red';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
@@ -67,7 +68,7 @@ export const furnishing: StartScreen = app => {
   }
   function judge() {
     const { held, at } = mine;
-    closedGround.at = null;
+    closedGround.at = null; mine.behind = false;
     if (!held || !at) { mine.why = null; return; }
     if (Math.hypot(at.x - game.position.x, at.z - game.position.z) > FURNISH_REACH) { mine.why = 'Too far away'; return; }
     const refused = refusalOf(here(), people(), closed, at, new Set([...(held.from ? [held.from] : []), ...kidsOf(held.from).map(t => t.id), ...waits.keys()]));
@@ -75,6 +76,7 @@ export const furnishing: StartScreen = app => {
     const turned = refused && hangs(at.piece) && !hungOn(here(), at.piece, at, at.way) && [1, 2, 3, 4, 5, 6, 7].some(by => hungOn(here(), at.piece, at, (at.way + by) % 8));
     mine.why = turned ? WALL_TURNED : refused?.why ?? null;
     if (refused?.near?.why.includes('puzzle')) closedGround.at = refused.near;
+    if (!mine.why && hangs(at.piece)) { const middle = { x: innerWidth / 2, y: innerHeight / 2 }, high = under(middle, TALL), foot = under(middle), to = outOf({ x: 0, z: 0, way: at.way }, { x: 0, z: 1 }); mine.behind = to.x * (high.x - foot.x) + to.z * (high.z - foot.z) < 0; }
   }
   const settle = (at: Stands) => { mine.at = at; judge(); };
   /** The nearest spot around you where it fits, for a piece that no mouse leads yet. */
@@ -104,14 +106,14 @@ export const furnishing: StartScreen = app => {
     if (!canMake(piece)) return;
     drop();
     const way = lastWay[hangs(piece) ? 'hangs' : 'stands'];
-    mine.held = { piece, way, from: 0 };
+    mine.held = { piece, way, from: 0 }; mine.hung = hangs(piece);
     nearby(piece, way);
     draw();
   }
   function lift(thing: Thing) {
     const at = standsOf(thing)!;
     drop();
-    mine.held = { piece: at.piece, way: at.way, from: thing.id };
+    mine.held = { piece: at.piece, way: at.way, from: thing.id }; mine.hung = hangs(at.piece);
     for (const id of [thing.id, ...kidsOf(thing.id).map(t => t.id)]) mine.away.add(id);
     settle(at); draw();
   }
@@ -142,10 +144,10 @@ export const furnishing: StartScreen = app => {
   }
   function begin() {
     if (busy()) return;
-    app.dropTool(); app.aim(null); mine.empties(); app.hold(null);
+    app.dropTool(); app.aim(null); mine.empties(true); app.hold(null);
     mine.out = true; document.body.classList.add('furnishing'); looked = -Infinity; draw();
   }
-  function end() { if (mine.out) drop(); mine.out = false; mine.over = null; document.body.classList.remove('furnishing'); says.hidden = true; said = ''; app.pin(says, null); mine.shown(); }
+  function end() { if (mine.out) drop(); mine.out = mine.hung = false; mine.over = null; document.body.classList.remove('furnishing'); says.hidden = true; said = ''; app.pin(says, null); mine.shown(); }
 
   mine.hands = { start: begin, stop: end, take, canMake, drop, turn: turnOn, set, putAway, pieceAt };
   const tray = startTray(app);
@@ -167,7 +169,7 @@ export const furnishing: StartScreen = app => {
   let wide = 0;
   /** Its name over a piece, and why it can't stand there. */
   function name(at: Stands | null) {
-    const text = at ? `<b>${nameOf(at.piece)}</b>${mine.held && mine.why ? whyRed(mine.why) : ''}` : '';
+    const text = at ? `<b>${nameOf(at.piece)}</b>${mine.held && mine.why ? whyRed(mine.why) : mine.held && mine.behind ? `<em>On the far side of this wall<br>${hands.touch ? 'Tap Rotate' : 'Press R'} until it faces you</em>` : ''}` : '';
     if (text !== said) { says.innerHTML = said = text; says.classList.toggle('bad', !!(mine.held && mine.why)); says.hidden = false; wide = says.offsetWidth; }
     app.pin(says, at ? { x: at.x, y: heightOf(game.land, at) + roomOf(at.piece).high + 0.15, z: at.z, wide } : null);
   }

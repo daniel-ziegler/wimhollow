@@ -1,5 +1,6 @@
 // The crow that gives hints: dark violet, with a teal scarf and no brows, so that nobody takes it for an enemy. The magpie of a pie has the same shape, with a cream belly, shining wings and a long tail.
 import * as THREE from 'three';
+import { known } from '../settle';
 import { ball, eye, onEgg, petal, piece, spot } from '../face';
 import { inkFill, inkLine, marks, shadow, SOLID } from '../ink';
 import { COLORS } from '../palette';
@@ -53,7 +54,7 @@ export const PERCH = 0.37;
 export interface Pose { /** In the air. */ fly: number; /** Its beak goes down and up again. */ peck: number; /** Shaking its head. */ no: number; /** Hopping for joy, or because it wants something. */ hop: number }
 
 export class Crow {
-  readonly group = new THREE.Group();
+  readonly group = known(new THREE.Group(), 'Crow');
   readonly stump = new THREE.Group();
   private readonly bird = new THREE.Group(); private readonly head: THREE.Group; private readonly wings: THREE.Group[];
   constructor(plumage: Plumage = 'crow') {

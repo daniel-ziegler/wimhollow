@@ -11,6 +11,7 @@ import type { Thing, ThingState } from '../src/rules/things';
 import { canoe, canoeSpot, isForRiver, towardsRiver } from '../src/rules/features/canoe';
 import { planOrWhy } from '../src/rules/features/building-plan';
 import { cave } from '../src/rules/features/cave';
+import { hurtPlayer, spawnFoe } from '../src/rules/features/combat';
 import { puzzle } from '../src/rules/features/puzzle';
 import { POOLS } from '../src/rules/features/puzzle-finds';
 import { recipesOf, type RecipeId } from '../src/rules/items';
@@ -110,6 +111,25 @@ it('comes up where its solved puzzle sank, and teaches once, inside', () => {
   expect(adventure.thingsOf('garden').filter(t => t.state.board === old.id).map(t => of(s, t).cave)).toEqual([CAVE.left]);
 }, 60_000);
 
+it('nothing harms somebody from solving a puzzle until its cave is gone, and whoever falls elsewhere in between finds the cave open later', () => {
+  const s = started('old-puzzle'), { adventure, you, wait } = s, { old, thing } = plans(s, 'cairns2'), mine = () => of(s, thing).cave;
+  const hurts = () => hurtPlayer(adventure, you, 1, 0);
+  solve(s, 'cairns2'); wait(2500);
+  expect([of(s, thing).solved, hurts()]).toEqual([true, false]);
+  // They walk off and lose their last heart while it sinks.
+  adventure.moveTo(you, old.x + 25, old.z); wait(200); hurtPlayer(adventure, you, 9999, 0);
+  wait(TIMES.stays + TIMES.sinks + TIMES.rises + 30_000);
+  expect(mine()).toBe(CAVE.open);
+  const { x, z } = at(old, 0, 3.6); adventure.moveTo(you, x, z); wait(200);
+  expect([wayIn(s.land, you, old), hurts()]).toEqual([true, false]);
+  readIn(s, old); wait(TIMES.whirls + 300);
+  expect([mine(), hurts()]).toEqual([CAVE.given, false]);
+  adventure.moveTo(you, x, z); wait(200);
+  expect([mine(), hurts()]).toEqual([CAVE.goes, false]);
+  wait(TIMES.goes + 300);
+  expect([mine(), hurts()]).toEqual([CAVE.left, true]);
+}, 60_000);
+
 it('every puzzle has a sign that people can reach and room for its cave', () => {
   const s = started('cave'), { adventure, land } = s, all = oldPuzzles(adventure);
   expect(all.length).toBe(adventure.thingsOf('garden').length + adventure.thingsOf('cairns').length);
@@ -180,6 +200,12 @@ it('after the Seamantis everyone still earns their own rewards', () => {
   const canoe = plans(s, AFTER.board);
   solve(s, AFTER.board); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900); readIn(s, canoe.old); wait(TIMES.whirls + 500);
   expect([you, bo].map(p => [adventure.bag(p).canoe ?? 0, adventure.hasLearned(p, 'canoe')])).toEqual([[1, true], [0, false]]);
+  // Bo hasn't beaten the Wartlock, so no canoe comes. Knowing every recipe already, they still don't find an empty cave.
+  for (const recipe of recipesOf(true) as RecipeId[]) { adventure.learn(recipe); adventure.learnFor(bo, recipe); }
+  const held = (p: typeof bo) => Object.values(adventure.bag(p)).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  solve(s, AFTER.board, bo); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900);
+  const carried = held(bo); readIn(s, canoe.old, bo); wait(TIMES.whirls + 500);
+  expect([adventure.bag(bo).canoe ?? 0, held(bo) > carried]).toEqual([0, true]);
   // Enemies stay out of a cave that anyone has.
   expect(land.caves.some(c => c.x === canoe.old.x)).toBe(true);
 }, 60_000);
@@ -254,3 +280,20 @@ it('the one near the Wartlock has no sign before it is beaten, and its cave give
   canoe.use!.canoe!(adventure, you, boat);
   expect(isForRiver(adventure, you)).toBe(false);
 }, 60_000);
+
+// The sign, and where the view moves in, lie further out than the ground that enemies keep off. open: not at stacked stones, where that ground reaches past the sign.
+it.each([['hogs-1', true], ['cairns5', false]] as const)('no enemy goes for whoever solves %s, also at its sign, but for a friend there and for whoever fights or leaves', (id, open) => {
+  const s = started('old-puzzle'), { adventure, you, wait } = s, bo = s.join('Bo'), { old } = plans(s, id), sign = signOf(old), gap = Math.hypot(sign.x - old.x, sign.z - old.z);
+  const out = (more: number) => ({ x: old.x + (sign.x - old.x) * (1 + more / gap), z: old.z + (sign.z - old.z) * (1 + more / gap) }), edge = out(1.6), by = out(3.4);
+  const foe = spawnFoe(adventure, 'imp', by.x, by.z)!;
+  const after = (who: typeof you) => { Object.assign(foe, { x: by.x, z: by.z, home: { ...by }, target: who.id, state: 'chase', returning: false }); wait(100); return foe.target === who.id; };
+  wait(5000); adventure.moveTo(you, edge.x, edge.z); adventure.moveTo(bo, edge.x + 0.3, edge.z);
+  expect(after(you)).toBe(open);
+  puzzle.ask!(adventure, you, { wake: id });
+  expect([after(you), hurtPlayer(adventure, you, 1, 0)]).toEqual([false, false]);
+  expect(after(bo)).toBe(open);
+  adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: 0 } });
+  expect(after(you)).toBe(open);
+  const gone = out(6); wait(3000); adventure.moveTo(you, gone.x, gone.z);
+  expect(after(you)).toBe(true);
+});

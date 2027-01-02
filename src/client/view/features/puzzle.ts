@@ -8,7 +8,7 @@ import { Batch, inkFill, inkLine, line } from '../ink';
 import { COLORS } from '../palette';
 import { AROUND, GARDEN_HEIGHT, type Plot } from '../forest/plot';
 import type { ThingState } from '../../../rules/things';
-import { disc, isAncient, lightFence, SAYS, spark } from './ancient';
+import { disc, isAncient, lightFence, SAYS, spark, windings } from './ancient';
 import { gently } from '../ahead';
 import { wantGarden } from '../crop-maker';
 import { goalFor, keepOld, oldShapes, oldSlowly } from './old-garden';
@@ -213,11 +213,11 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
   if (!rise) for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(fixed ??= fixtures(garden), paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
   const mice = new Batch(made?.mouse.solid ?? shapes.mouse, false, line, old), seeds = new Batch(shapes.seed, false, line, old), flowers = new Batch(shapes.sunflower, false, line, old), ends = new Batch(made?.staff.solid ?? shapes.flag, !old, line, old), hogs = board.hogs ? family(garden, fencing, middle) : null, pair = board.tunnel ? portals(board.tunnel.map(bed => middle(bed).add(new THREE.Vector2(garden.x, garden.z))), old) : null;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: old ? 0x9af2ff : golds[3], transparent: true, depthWrite: false }));
+  const ring = new THREE.Mesh(windings().scale(0.53, 1, 0.53), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: old ? 0x9af2ff : golds[3], transparent: true, depthWrite: false }));
   group.add(still, mice.group, seeds.group, flowers.group, ends.group, ring, ...(hogs ? [hogs.group] : []), ...(pair ? [pair.group] : []));
   group.position.y = GARDEN_HEIGHT;
   /** Light that runs together at an old one's goal, over and over. */
-  const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xeaffff, transparent: true, depthWrite: false }));
+  const halo = new THREE.Mesh(windings(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xeaffff, transparent: true, depthWrite: false }));
   // What only an old one has: its light.
   const lights = made && { mice: new Batch(made.mouse.glow, true, line, true), staff: new Batch(made.staff.glow, true, line, true), sparks: new Batch(spark(), true, line, true), goal: new Batch(made.goal.glow, true, line, true) };
   const pennant = made && new Batch(made.goal.solid, false, line, true);
@@ -260,6 +260,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
       // The gardens in the forest stay a surprise until the way there opens.
       group.visible = rise ? state !== null : open && state !== null;
       rise?.frame(now, state, close, me);
+      fencing.stands = rise?.stands(now) ?? true;
       if (group.visible) {
         if (solved && wasSolved === false) solvedAt = now;
         else if (solved && wasSolved === null) solvedAt = -1e9;
@@ -280,8 +281,8 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
     frame(now: number, elapsed: number) {
       const { fence, solved, raid, shown } = fencing, piece = fencing.part ?? (shown?.share ? { ...shown, back: false, stuck: false } : null);
       if (!group.visible || rise?.body.visible === false) return;
-      // What is under the ground would still throw a shadow on it.
-      const since = now - solvedAt, under = rise !== null && rise.high < -0.42;
+      // The mice are all in the ground before that. The loose earth there lies over their shadows (broken-ground.ts).
+      const since = now - solvedAt, under = rise !== null && rise.high < -1;
       mice.group.visible = !under; if (lights) lights.mice.group.visible = lights.sparks.group.visible = !under;
 
       const used = new Set<string>();
@@ -307,7 +308,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
       if (shown && !coming) { const away = (1 - shown.hand) * 0.8; hand.place(garden.x + tip.x + away * 0.67, 0.5 + lift, garden.z + tip.y + away * 0.74, shown.hand, shown.holds); } else hand.hide();
       ring.visible = waiting;
       ring.position.set(garden.x + tip.x, 0.09, garden.z + tip.y);
-      ring.scale.setScalar(0.7 + beat * 1.3);
+      ring.scale.setScalar(0.7 + beat * 1.3); ring.rotation.y = -beat * 1.4;
       ring.material.opacity = 1 - beat;
 
       // Mice sit and sniff. Those with a way to a seed run there, eat, and come home.
@@ -352,7 +353,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
         const end = here([...board.at[board.end]!]), blows = [place(end.x, 0, end.y, FACING_YOU + Math.sin(now / 900) * 0.09 + Math.sin(now / 370) * 0.03)], beats = (now % 1700) / 1700;
         lights.sparks.place(trail.map(p => { const t = (now - p.at) / 700; return place(p.x, p.y + t * 0.25, p.z, t * 4, 1.25 * (1 - t)); }));
         pennant!.place(blows); lights.goal.place(blows);
-        halo.visible = !solved; halo.position.set(garden.x + end.x, 0.05, garden.z + end.y); halo.scale.setScalar(1.25 - beats * 0.6); halo.material.opacity = Math.sin(beats * Math.PI) * 0.9;
+        halo.visible = !solved; halo.position.set(garden.x + end.x, 0.05, garden.z + end.y); halo.scale.setScalar(1.15 - beats * 0.5); halo.rotation.y = beats * 2.1; halo.material.opacity = Math.sin(beats * Math.PI) * 0.9;
         mice.place(flies); lights.mice.place(flies);
       } else mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide].map(size => Math.max(0.001, size * (1 - m.within))) as [number, number, number])));
       seeds.place(solved && since > 900 ? [] : beds.map((b, i) => place(b.x, BED - 0.02, b.y, FACING_YOU + 0.2 * (i - 1), Math.max(0.001, (eaten.get(i) ?? 1) * (solved ? 1 - pop((since - 500) / 400) : 1)))));

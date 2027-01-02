@@ -4,6 +4,7 @@ import { fightOf } from '../../fight';
 import { readsFarther, readsWithin } from '../../steed/ride';
 import { tablet } from '../../view/features/ruin';
 import { FRONT } from '../../view/ruin/ruin';
+import { plainWords } from '../plain-words';
 import { label, overButton } from '../use';
 import './ruin.css';
 import type { StartScreen } from './screen';
@@ -20,7 +21,7 @@ const READ = { word: 'Read', name: 'Tablet' };
 const MIDDLE = FRONT.y + 0.98;
 
 export const ruin: StartScreen = app => {
-  const fight = fightOf(app.game), back = document.createElement('button'), sign = overButton(open), canvas = document.getElementById('view') as HTMLCanvasElement;
+  const fight = fightOf(app.game), back = document.createElement('button'), sign = overButton(open), canvas = document.getElementById('view') as HTMLCanvasElement, plain = plainWords();
   let reading: { x: number; z: number } | null = null;
   const thing = () => ruinOf(app.game.land.ofKind('ruin'));
   const spot = () => { const there = thing(); return there ? fromRuin(there, AT_TABLET.x, AT_TABLET.z) : null; };
@@ -29,7 +30,7 @@ export const ruin: StartScreen = app => {
 
   function close() {
     if (!reading) return;
-    reading = null; tablet.read = false; back.hidden = true;
+    reading = null; tablet.read = false; back.hidden = true; plain.hide();
     document.body.classList.remove('reading');
     app.look(null);
   }
@@ -37,7 +38,7 @@ export const ruin: StartScreen = app => {
     const at = spot();
     if (!at) return;
     const { x, z } = app.game.position;
-    reading = { x, z }; tablet.read = true; back.hidden = false;
+    reading = { x, z }; tablet.read = true; back.hidden = false; plain.show(TABLET.join(' '));
     document.body.classList.add('reading');
     app.ask('goals', { read: true });
     app.look({ x: at.x - DOWN.x * MIDDLE / UP, z: at.z - DOWN.z * MIDDLE / UP, wide: 2.05, deep: 2.5, alone: true });
@@ -62,11 +63,11 @@ export const ruin: StartScreen = app => {
   back.setAttribute('aria-label', `The tablet says: ${TABLET.join(' ')} Back`);
   back.addEventListener('click', () => { back.blur(); close(); });
   label(sign, READ);
-  document.getElementById('hud')!.append(back);
+  document.getElementById('hud')!.append(back, plain.button, plain.card);
   // Before the game's own input hears of it. A key that walks closes it and walks.
   window.addEventListener('pointerdown', e => { if (reading && e.target === canvas) { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
   window.addEventListener('keydown', e => {
-    if (!reading || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Shift' || e.key === 'Tab' || (e.target === back && (e.key === 'Enter' || e.key === ' '))) return;
+    if (!reading || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Shift' || e.key === 'Tab' || ((e.target === back || e.target === plain.button) && (e.key === 'Enter' || e.key === ' '))) return;
     if (!WALK.has(e.code)) { e.stopImmediatePropagation(); e.preventDefault(); }
     close();
   }, true);

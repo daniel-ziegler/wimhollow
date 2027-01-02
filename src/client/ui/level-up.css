@@ -1,13 +1,15 @@
-/* The moment after a level-up (level-up.ts). Nothing here takes a click. */
+/* The moment after a level-up (level-up.ts). Only the cloth itself takes a click, and opens the patchwork. */
 #level-cloth { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; }
 /* On a phone the bar of the trying page lies over this very spot, and over the button of the shrine, so it goes while either is there. */
 @media (max-width: 700px) { body:has(:is(#level-cloth, #shrine):not([hidden])) #newer { visibility: hidden; } }
-#level-cloth .piece-of { display: grid; justify-items: center; animation: cloth-opens .5s cubic-bezier(.2, 1.35, .5, 1) backwards; }
-#level-cloth h2 { margin: 0 0 -.55rem; z-index: 1; padding: .1rem .8rem .15rem; border: 3px solid #1d1830; border-radius: 1rem; background: #a2f3e0; color: #1d1830; font: 600 1.25rem/1.2 Fredoka, sans-serif; }
+#level-cloth .piece-of { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: auto; cursor: pointer; display: grid; justify-items: center; animation: cloth-opens .5s cubic-bezier(.2, 1.35, .5, 1) backwards; }
+#level-cloth .level { margin: 0 0 -.55rem; z-index: 1; padding: .1rem .8rem .15rem; border: 3px solid #1d1830; border-radius: 1rem; background: #a2f3e0; color: #1d1830; font: 600 1.25rem/1.2 Fredoka, sans-serif; }
 #level-cloth svg { display: block; width: min(13rem, 56vw); height: auto; filter: drop-shadow(0 .3rem 0 rgb(29 24 48 / .38)); }
-#level-cloth p { margin: -.6rem 0 0; z-index: 1; padding: .3rem .95rem .4rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; font: 600 1.2rem/1.15 Fredoka, sans-serif; text-align: center; opacity: 0; transition: opacity .25s .55s; }
-#level-cloth .sewn p { opacity: 1; }
-#level-cloth small { display: block; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
+#level-cloth .says { margin: -.6rem 0 0; z-index: 1; padding: .3rem .95rem .4rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; font: 600 1.2rem/1.15 Fredoka, sans-serif; text-align: center; opacity: 0; transition: opacity .25s .55s; }
+#level-cloth .sewn .says { opacity: 1; }
+#level-cloth small { display: block; margin: .25rem 0 .15rem; padding: .35rem .8rem .4rem; border-radius: .7rem; background: #e6c99b; font: 700 .95rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
+#level-cloth .piece-of:is(:hover, :focus-visible) small { background: #f2dab2; }
+#level-cloth .piece-of:active small { translate: 0 .1rem; }
 /* The square is only a faint seam until its pocket comes. */
 #level-cloth .to-come { opacity: .55; }
 #level-cloth .comes-on { transform-box: fill-box; transform-origin: center; transform: scale(0); }

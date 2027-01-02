@@ -12,8 +12,8 @@ export type Roses = ReadonlySet<ItemId>;
 /** Everyone hears about everyone, because it shows. */
 export type RoseNews = { who: number; roses: ItemId[]; /** This one has just become better. */ now?: ItemId };
 
-/** Weapons that nothing better comes after: the silver ones, and those that never had a silver version. */
-export const CAN_BE_ROSE = ['moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'emberwood_crossbow', 'cloud_staff', 'storm_staff', 'edelweiss_spear', 'silver_shield', 'harvest_sickle'] as const satisfies readonly ItemId[];
+/** Weapons that nothing better comes after: the silver ones, and those that never had a silver version. The crossbow was one of them once, and is of rose quartz by itself now, so a binding that somebody used on it counts no more. */
+export const CAN_BE_ROSE = ['moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'storm_staff', 'edelweiss_spear', 'silver_shield', 'harvest_sickle'] as const satisfies readonly ItemId[];
 export const canBeRose = (item: ItemId | null): boolean => (CAN_BE_ROSE as readonly (ItemId | null)[]).includes(item);
 
 const noteOf = (adventure: Adventure, player: Player) => `rose:${adventure.key(player)}`, known = new WeakMap<Player, Roses>(), NONE: Roses = new Set();

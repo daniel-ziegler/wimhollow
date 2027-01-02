@@ -4,12 +4,15 @@
 // Where the story goes on, Wim says a few words first (`leads` in client/goals.ts), and then it is written into the list.
 // The first time, the box pops up in its place once the view is back out.
 // Becca asked for both ends of a goal to be seen: a new one lights up with "New" beside it, and one that is reached gets its tick, is struck through, and stays for a while before it goes.
-// A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little.
+// A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little, with a small cross: a click on it deselects it, and then nobody leads you anywhere until you click one again, because Becca asked for that.
 // Whoever arrives finds their goals simply there.
-import { TRY } from '../../address';
+import { FRIENDS, OURS, query, SOLO, TRY, WORLD } from '../../address';
+import { hands } from '../../hands';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
-import { asListed, followedName, goalsOf, hearGoals, isStory, nameOf, pick, picked, type Goal } from '../../goals';
+import { asListed, followedName, followNone, followsNone, goalsOf, hearGoals, isStory, named, nameOf, pick, picked, trackedGoals, type Goal } from '../../goals';
+import { choose as chooseGoal, chosenGoals, COLORS, savedChoice, setChosen, SEVERAL, setWay, unchoose, WAY } from '../../tracking';
+import { justBought, mapGoal } from '../../weapon-maps';
 import { isDishId } from '../../../rules/dishes';
 import { isRecipeId, itemInfo, RECIPES, type ItemId } from '../../../rules/items';
 import { cookIn, cookStageOf, smellSince } from '../../cook';
@@ -18,12 +21,21 @@ import { handOver } from './bag';
 import { canSew } from '../../sewing';
 import { shardOf } from '../../shard';
 import { isCovered, isHiding } from './companion';
+import { legible } from '../../legible';
+import { inFight } from '../../others';
 import { moments } from '../moments';
 import { team } from '../team';
-import { kept } from '../pane';
+import { mapPaper } from '../map-paper';
+import { picture } from '../pictures';
+import { kept, keptHere } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
 
+setWay(OURS ? query.get('goals') : null);
+
+const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+/** The world that this page plays in. Whoever follows no goal in one still does in the others. One that starts over with the page is only remembered in this tab. */
+const HERE = query.has('alone') ? location.search : `${WORLD} ${SOLO ?? FRIENDS ?? ''}`, NONE = query.has('alone') ? keptHere : kept;
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-10"/></svg>';
 /** A small standing stone, like the tablet. */
 const STONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V9q0-6 7-6t7 6v12Z" fill="#e0cfa9" stroke="#1d1830" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="7.6" r="1.7" fill="#59b3a4"/><path d="M8.4 12.2h7.2M8.4 15h5.4M8.4 17.8h6.6" stroke="#745f60" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -40,6 +52,8 @@ const LOOKS = 120, CLEARS = 1200, SEES = 24, EDGE = 26;
 /** On a page made with "SHOW=goals npm run try" it pops up every time you read the tablet. */
 const AGAIN = TRY.includes('show=goals');
 
+/** A phone held sideways, and how many goals have room there above the round buttons. */
+const LOW = matchMedia('(max-height: 500px)'), LOW_ROWS = 2, NARROW = matchMedia('(max-width: 660px)'), SMALL = matchMedia('(max-width: 660px) and (max-height: 700px)');
 export const goals: StartScreen = app => {
   const { game } = app;
   const box = document.createElement('section');
@@ -50,12 +64,13 @@ export const goals: StartScreen = app => {
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
   box.addEventListener('click', e => {
     const pressed = (e.target as Element).closest<HTMLElement>('button, a'), { recipe, dish, tip, board } = pressed?.dataset ?? {};
-    if (!pressed) { const row = rows.find(row => row.li === (e.target as Element).closest('li')); if (row) lead(row); return; }
+    if (!pressed) { const row = rows.find(row => row.li === (e.target as Element).closest('li')); if (row) { if (e.detail !== 0) row.li.blur(); lead(row); } return; }
     if (isRecipeId(recipe)) { pressed.blur(); handOver.showRecipe(recipe); return; }
     if (isDishId(dish)) { pressed.blur(); handOver.showDish(dish); return; }
     if (board !== undefined) { pressed.blur(); handOver.openBoard(); return; }
     // A finger's tap shows the card by itself (ui/tip.ts), and a mouse shows it already by pointing. A click brings it back, because the press took it away.
     if (tip) { if ((e as PointerEvent).pointerType !== 'touch') handOver.showCard(pressed); if (e.detail !== 0) pressed.blur(); return; }
+    if (pressed === rest) { const next = list.querySelector<HTMLElement>('.unpinned'); rest.blur(); unfolded = !unfolded; draw(performance.now()); list.scrollTop = unfolded && next ? next.getBoundingClientRect().top - list.getBoundingClientRect().top : 0; return; }
     // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
     if (e.detail !== 0) button.blur();
     folded = !folded; kept.write('goals-folded', folded);
@@ -63,8 +78,11 @@ export const goals: StartScreen = app => {
   });
   // A link without an address does nothing with the keyboard by itself.
   box.addEventListener('keydown', e => { const on = (e.target as Element).closest<HTMLElement>('a, li'); if (on && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); on.click(); } });
-  box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul>`;
-  const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!;
+  if (SEVERAL) box.classList.add('several');
+  box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul><p class="none" hidden>No goal selected. ${hands.touch ? 'Tap' : 'Click'} one to follow it.</p><button type="button" class="rest" hidden></button><p class="full" hidden>You can follow ${COLORS.length} at once. Click one to let it go.</p>`;
+  const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!, rest = box.querySelector<HTMLButtonElement>('.rest')!, full = box.querySelector<HTMLElement>('.full')!, hint = box.querySelector<HTMLElement>('.none')!;
+  /** With pins, whether the goals that aren't pinned show too, and until when it says that no more can be. */
+  let unfolded = false, fullUntil = -Infinity;
   let told: GoalsNews = NOTHING_TOLD;
   /** Whether the rules have said anything since you arrived, and whether you read the tablet for the first time since then and haven't seen the goals come yet. */
   let heard = false, fresh = false;
@@ -87,13 +105,32 @@ export const goals: StartScreen = app => {
   /** The goal that you follow, once it has stood in the list. */
   let wasThere: string | null = null;
   const follows = (name: string | null) => { pick(name); kept.write('goal-followed', name); };
-  pick(kept.read<string>('goal-followed'));
-  /** Moves a goal to the top, where both maps follow it. The others slide down. */
+  const rests = (on: boolean) => { followNone(on); NONE.write('goals-none', on ? HERE : null); };
+  followNone(!SEVERAL && NONE.read<string>('goals-none') === HERE);
+  /** What was chosen on this browser. Several have a place of their own, so that trying them changes nothing for the one goal. */
+  if (SEVERAL) setChosen(kept.read<(string | null)[]>('goals-tracked') ?? []); else pick(followsNone() ? null : kept.read<string>('goal-followed'));
+  let keptAs = JSON.stringify(savedChoice());
+  /** Those of several that have stood in the list. */
+  const were = new Set<string>();
+  /** Moves a goal to the top, where both maps follow it. The others slide down. The one that you follow already is deselected instead, and the story is back at the top. */
   function lead(row: Row) {
-    if (row.done !== null || row.name === followedName(game, told)) return;
+    if (row.done !== null) return;
+    if (SEVERAL) {
+      if (chosenGoals().includes(row.name)) unchoose(row.name); else if (!chooseGoal(row.name)) fullUntil = performance.now() + 3500;
+      draw(performance.now());
+      return;
+    }
     const from = new Map(rows.map(({ li }) => [li, li.getBoundingClientRect().top]));
-    follows(row.name);
-    rows = [row, ...rows.filter(other => other !== row)];
+    if (row.name === followedName(game, told)) {
+      follows(null); rests(true); companionOf(game).hush();
+      const order = asListed(goalsOf(game, told)).map(nameOf);
+      rows = rows.toSorted((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    } else {
+      const again = followsNone();
+      follows(row.name); rests(false);
+      if (again) companionOf(game).resumes();
+      rows = [row, ...rows.filter(other => other !== row)];
+    }
     draw(performance.now());
     if (!isStill.matches) for (const { li } of rows) { const by = (from.get(li) ?? 0) - li.getBoundingClientRect().top; if (by) li.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); }
   }
@@ -121,7 +158,8 @@ export const goals: StartScreen = app => {
     }
     // The goal that you followed is reached or gone, so the next one takes over.
     // Only once it was there, because some goals come a while after you arrive.
-    if (picked() !== null) { if (by.get(picked()!)?.done === false) wasThere = picked(); else if (wasThere === picked()) follows(null); }
+    if (SEVERAL) for (const name of chosenGoals()) { if (by.get(name)?.done === false) were.add(name); else if (were.delete(name)) unchoose(name); }
+    else if (picked() !== null) { if (by.get(picked()!)?.done === false) wasThere = picked(); else if (wasThere === picked()) follows(null); }
     sinceNew += free;
     rows = rows.filter(row => {
       const goal = by.get(row.name);
@@ -169,7 +207,7 @@ export const goals: StartScreen = app => {
     const recipe = crafts.find(id => RECIPES[id].makes === what);
     if (recipe) return `data-recipe="${recipe}" title="Open its recipe"`;
     if (isDishId(what) && cookbook.has) return `data-dish="${what}" title="Open it in the recipe book"`;
-    return game.gear ? `data-tip="${what}" data-at="goal-${what}"` : null;
+    return game.gear ? `data-tip="${what}" data-sends data-at="goal-${what}"` : null;
   }
   /** The text of a goal, with a link for each name in it that opens something. No button, because a browser never breaks one over two lines like the words around it, which made the box taller. Longer names come first, because the name of a dish may have a plant's in it. */
   function linked(goal: Goal): string {
@@ -187,17 +225,24 @@ export const goals: StartScreen = app => {
   function write({ li, goal, lit, done, going }: Row) {
     const { text, count } = goal;
     const is = done !== null, words = is ? goal.short ?? text : linked(goal);
-    const html = `<i>${is ? TICK : ''}</i><span>${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${is ? '<em>, done</em>' : ''}</span>`;
+    const html = `<i>${is ? TICK : ''}</i><span>${goal.map ? mapPaper(goal.map) : ''}${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${goal.still && !is ? `<span class="still">${goal.still.map(([item, n]) => `<a role="button" tabindex="0" ${opens(item, goal) ?? ''} aria-label="${named(item, n)}">${picture(item, false, true)}${n}</a>`).join('')}</span>` : ''}${is ? '<em>, done</em>' : ''}</span>${is || SEVERAL ? '' : `<s>${CROSS}</s>`}`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
   }
 
   function choose({ li }: Row, leads: boolean, can: boolean) {
     if (li.classList.contains('leads') !== leads) { li.classList.toggle('leads', leads); if (leads) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); }
-    if (li.classList.contains('can') !== can) { li.classList.toggle('can', can); if (can) { li.tabIndex = 0; li.title = 'Follow this goal on the map'; } else { li.removeAttribute('tabindex'); li.removeAttribute('title'); } }
+    if (li.classList.contains('can') !== can) { li.classList.toggle('can', can); if (can) li.tabIndex = 0; else li.removeAttribute('tabindex'); }
+    const says = !can ? '' : SEVERAL ? 'Follow this goal on the map, or let it go' : leads ? 'Stop following this goal' : 'Follow this goal'; if (li.title !== says) li.title = says;
   }
 
   function draw(now: number) {
+    // A map that you have just bought is followed at once while there is room, where people choose several.
+    const bought = justBought(game);
+    if (SEVERAL) {
+      for (const id of bought) chooseGoal(mapGoal(id));
+      const as = JSON.stringify(savedChoice()); if (as !== keptAs) { keptAs = as; kept.write('goals-tracked', savedChoice()); }
+    }
     const reading = document.body.classList.contains('reading');
     if (reading) { readAt = now; if (AGAIN) fresh = true; }
     const show = heard && (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS);
@@ -217,9 +262,38 @@ export const goals: StartScreen = app => {
     if (mark.textContent !== words) mark.textContent = words;
     const says = folded ? 'Show your goals' : 'Fold your goals'; if (button.title !== says) { button.title = says; button.setAttribute('aria-expanded', String(!folded)); }
     button.querySelector('.tiny')!.classList.toggle('plus', folded);
-    // With a single goal there is nothing to choose, and the light would say nothing.
-    const lit = open.length > 1 ? followedName(game, told) : null;
-    for (const row of rows) { write(row); choose(row, row.name === lit, open.length > 1 && row.done === null && row.name !== lit); }
+    // A single goal too, because people can deselect it.
+    const lit = followedName(game, told);
+    // The story always stays, at the top, because Becca asked for that.
+    const story = rows.find(row => row.done === null && isStory(row.goal)), isAside = (row: Row) => row !== story && !colors.has(row.name) && row.lit === null && row.done === null;
+    const tracked = WAY === 'one' ? [] : trackedGoals(game), colors = new Map(tracked.map(goal => [goal.name, goal.color]));
+    // On a phone held sideways, on a small one, and on any while the inventory pushes the round buttons up, the whole list would run down behind them or over the player, so what comes after the first ones waits behind "more goals".
+    const below = new Set<Row>();
+    const pushed = hands.touch && (NARROW.matches || LOW.matches) && (box.closest('#hud')?.classList.contains('unfolds') ?? false);
+    if (WAY !== 'pins' && (LOW.matches || hands.touch && SMALL.matches || pushed)) {
+      const kept_ = (row: Row) => row === story || row.name === lit || row.lit !== null || row.done !== null;
+      let space = Math.max(0, (pushed ? 1 : LOW_ROWS) - rows.filter(kept_).length);
+      for (const row of rows) if (!kept_(row) && space-- <= 0) below.add(row);
+    }
+    // In a fight one is enough there: the boss they're fighting, or else the story. What was just reached or is new still shows.
+    const fights = LOW.matches && (rows.some(row => row.goal.fight && row.done === null) || inFight());
+    if (fights) { const one = rows.find(row => row.goal.fight && row.done === null) ?? story ?? rows.find(row => row.done === null); for (const row of rows) if (row === one) below.delete(row); else if (row.done === null && row.lit === null) below.add(row); }
+    box.classList.toggle('fights', fights);
+    for (const row of rows) {
+      write(row);
+      if (WAY !== 'pins') row.li.classList.toggle('unpinned', !unfolded && below.has(row));
+      if (WAY === 'one') { choose(row, row.name === lit, row.done === null); continue; }
+      const color = colors.get(row.name);
+      choose(row, color !== undefined && (!SEVERAL || open.length > 1), row.done === null);
+      if (row.li.style.getPropertyValue('--mark') !== (color ?? '')) row.li.style.setProperty('--mark', color ?? '');
+      // What is new or reached shows either way, so that nobody misses it.
+      if (WAY === 'pins') row.li.classList.toggle('unpinned', !unfolded && isAside(row));
+    }
+    const others = folded ? 0 : WAY === 'pins' ? rows.filter(isAside).length : below.size, says_ = unfolded ? 'Show fewer' : `${others} more ${others === 1 ? 'goal' : 'goals'}`;
+    rest.hidden = !others; if (rest.textContent !== says_) rest.textContent = says_;
+    box.classList.toggle('whole', unfolded && others > 0);
+    full.hidden = folded || now > fullUntil;
+    hint.hidden = folded || !followsNone() || !open.length;
     const now_ = rows.map(row => row.li);
     if (now_.length !== list.children.length || now_.some((li, i) => list.children[i] !== li)) {
       const came = now_.filter(li => li.parentNode !== list);
@@ -231,6 +305,10 @@ export const goals: StartScreen = app => {
   }
   /** The box covers part of the way that yellow leaves or the smell of soup show, and players lost it there. So it is nearly see-through while they walk and some of it lies behind the box, and for a moment after that. */
   let looked = 0, clearUntil = -Infinity;
+  function covers(): boolean {
+    const r = box.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>('button.over, #place-sign')].some(b => { if (!b.checkVisibility()) return false; const on = b.getBoundingClientRect(); return on.right > r.left && on.left < r.right && on.bottom > r.top && on.top < r.bottom; });
+  }
   function steps(now: number) {
     if (now - looked < LOOKS) return;
     looked = now;
@@ -241,7 +319,8 @@ export const goals: StartScreen = app => {
       const r = trail.length ? box.getBoundingClientRect() : null;
       if (r && trail.some(({ x, z }) => { const at = app.onScreen({ x, y: 0, z }); return at.x > r.left - EDGE && at.x < r.right + EDGE && at.y > r.top - EDGE && at.y < r.bottom + EDGE; }) && game.people.get(game.you)?.walking) clearUntil = now + CLEARS;
     }
-    box.classList.toggle('clear', now < clearUntil);
+    // On a narrow screen it lies over the enemies, so in a fight it is see-through too. On a phone also while it lies over a button in the world, such as "Cook".
+    box.classList.toggle('clear', now < clearUntil || (NARROW.matches && ((legible.you && inFight()) || (hands.touch && !box.hidden && covers()))));
   }
   return {
     welcome() { told = NOTHING_TOLD; heard = fresh = false; readAt = -Infinity; rows = []; held.clear(); coming = null; here = 0; sinceNew = Infinity; mates.welcome(); draw(performance.now()); },

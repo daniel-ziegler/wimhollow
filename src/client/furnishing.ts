@@ -12,17 +12,23 @@ class Furnishing {
   /** Whether you are furnishing right now. */
   out = false;
   held: Held | null = null;
+  /** Whether the last piece in hand hangs on a wall. */
+  hung = false;
+  /** Whether you work on what hangs on walls, also while your hands are empty to move the next one. Then the walls of a house stand whole, as for windows (view/things.ts). */
+  get hanging(): boolean { return this.out && this.hung; }
   /** Where what you hold would stand, and why it can't, if it can't. */
   at: Stands | null = null;
   why: string | null = null;
+  /** It would hang on the side of a wall that you don't see. */
+  behind = false;
   /** The piece under the pointer while your hands are empty. */
   over: Stands | null = null;
   /** The next press takes that piece back, so its mark is red. */
   taking = false;
   /** These don't show, because you hold them, or because they are on their way to where you set them down. */
   readonly away = new Set<number>();
-  /** Puts away whatever is in hand. The bag sets it. */
-  empties: () => void = () => {};
+  /** Puts away whatever is in hand. folds: closes the inventory above the bar too. The bag sets it. */
+  empties: (folds?: boolean) => void = () => {};
   /** What the tray (ui/features/tray.ts) asks of its screen, which sets these. */
   hands: { start(): void; stop(): void; take(piece: PieceId): void; canMake(piece: PieceId): boolean; drop(): void; turn(by: number): void; set(): void; putAway(id?: number): void; pieceAt(point: { x: number; y: number }): Thing | null } | null = null;
   /** Something in it changed. The tray sets it. */

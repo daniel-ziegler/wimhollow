@@ -141,8 +141,9 @@
 
 .patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: .5rem; }
 /* It makes way for a tooltip, and waits a moment before it comes back, so that it doesn't flicker on the way from one patch to the next. */
-.patchwork .sum { transition: opacity .12s .18s; }
-.patchwork.tells .sum { opacity: 0; transition: opacity .08s; }
+.patchwork .sum, .patchwork .sum > section { transition: opacity .12s .18s; }
+/* `section` and not `:not(.strength)`, which would style the whole patchwork again each time. */
+.patchwork.tells:not(.counts) .sum, .patchwork.tells.counts .sum > section { opacity: 0; transition: opacity .08s; }
 /* Gear and bonuses stand beside each other where both have room, and otherwise the bonuses below. */
 #hud #bag .patchwork .sum section { position: relative; flex: 1 1 17rem; min-width: 0; box-sizing: border-box; display: block; padding: .6rem .7rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
@@ -264,6 +265,8 @@
 /* Only its buttons catch the mouse: in a wide window it lies beside the search, and its empty part over it. */
 .patchwork .steps-back { pointer-events: none; position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
 #hud #bag .patchwork .steps-back button { width: 2rem; height: 2rem; pointer-events: auto; padding: .35rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
+/* Fingers reach a little further than what they see. */
+.by-touch #hud #bag .patchwork .steps-back button { position: relative; &::after { content: ''; position: absolute; inset: -.5rem -.2rem; } }
 #hud #bag .patchwork .steps-back button:hover { background: var(--button-top); }
 #hud #bag .patchwork .steps-back button:disabled { opacity: .35; pointer-events: none; }
 .patchwork .steps-back [data-back=redo] svg { transform: scaleX(-1); }
@@ -296,7 +299,9 @@
 /* A phone on its side. */
 @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
   #bag .has-board .page { padding: 46px 10px 6px; }
-  .patchwork { grid-template: minmax(0, 1fr) var(--told) / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field told told"; gap: 6px 10px; }
+  .patchwork { grid-template: minmax(0, 1fr) var(--told) / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field tray told"; gap: 6px 10px; }
+  /* Nothing to tell: no empty stripe below what you have on. */
+  .patchwork:has(.now:empty):has(.does[hidden]) { grid-template-areas: "field tray sum" "field tray sum"; }
   .patchwork .field { height: 100%; }
   .patchwork { --told: 4rem; }
   .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
@@ -304,23 +309,37 @@
   #hud #bag .patchwork .sum section { padding: .45rem .55rem; }
 }
 
+/* Set by patchwork-widths.ts on the page and on the board, which alone use them. If everything inside inherited them, the browser would work out the looks of the whole page again for each width that is tried. */
+@property --list { syntax: "*"; inherits: false; }
+@property --board { syntax: "*"; inherits: false; }
+/* The borders can be dragged (patchwork-widths.ts). In a window with two columns there is one, which lies in the gap. */
+@container pane (max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3) {
+  .windowed .patchwork .border[data-border="board"] { display: block; z-index: 1; width: .8rem; grid-row: 1 / -1; grid-column: 1; justify-self: end; translate: 100% 0; }
+  #hud#hud#hud .windowed .patchwork.set { grid-template-columns: var(--board) minmax(0, 1fr); }
+}
+.windowed .patchwork.set .pieces { min-width: 0; }
+.windowed .patchwork.thin .steps-back { flex-wrap: wrap; }
+#hud#hud#hud #bag .windowed .patchwork.thin .finds { margin: 0; }
+
 /* A wide window: the line of text goes to the top beside the tabs, so that what everything does has the whole height, and all the width up to the edge. */
 @container pane (min-width: 1180px) and (min-aspect-ratio: 6/5) {
   #hud#hud#hud .windowed .lining.has-board { overflow: visible; }
-  #hud#hud#hud .windowed .patchwork { --side: 13.2rem; grid-template: minmax(0, 1fr) / var(--list, var(--side)) 1rem var(--board, auto) 1rem minmax(0, 1fr); grid-template-areas: "tray . field . sum"; gap: 0; }
+  #hud#hud#hud .windowed .patchwork { --wide-page: 1; --side: 13.2rem; grid-template: minmax(0, 1fr) / var(--list, var(--side)) 1rem var(--board, auto) 1rem minmax(0, 1fr); grid-template-areas: "tray . field . sum"; gap: 0; }
   #hud#hud#hud .windowed .patchwork .field { height: min(100%, var(--board, 100%), 100cqw - var(--list, var(--side)) - 21rem); width: var(--board, auto); align-self: start; justify-self: start; }
-  /* The borders between the three can be dragged (patchwork-widths.ts). */
   .patchwork .border { display: block; grid-row: 1; grid-column: 2; }
   .patchwork .border[data-border="board"] { grid-column: 4; }
   #hud#hud#hud .windowed .patchwork .told { position: absolute; left: 27.5rem; right: 5.8rem; top: -3.75rem; box-sizing: border-box; width: auto; min-width: 0; height: 2.6rem; flex-direction: row; justify-content: flex-end; gap: .8rem; text-align: right; }
   #hud#hud#hud .windowed .tabs.five ~ .lining .told { left: 32.5rem; }
   #hud#hud#hud .windowed .patchwork .now { max-height: 100%; color: var(--ink); font-size: .85rem; font-weight: 700; line-height: 1.2; }
   #hud#hud#hud .windowed .patchwork .does { margin: 0; }
+  #hud#hud#hud .windowed .patchwork.set { grid-template-columns: var(--list) 1rem var(--board) 1rem minmax(0, 1fr); }
   /* Two columns fit beside the bar at the narrowest width in patchwork-widths.ts. */
   #hud#hud#hud .windowed .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); padding: .3rem .1rem .3rem .2rem; }
   #hud#hud#hud #bag .windowed .patchwork .bonuses { flex-grow: 1.2; }
   #hud#hud#hud .windowed .patchwork .sum { gap: .4rem; margin-right: -.5rem; }
 }
+/* Somebody chose the widths. The board stays square in its column. */
+#hud#hud#hud#hud .windowed .patchwork.set .field { width: var(--field); height: var(--field); justify-self: center; }
 /* Where it wouldn't fit otherwise, everything is a little closer together (patchwork-widths.ts), so that 20 patches need no scrolling at 1440 x 689. */
 @container pane (min-width: 1180px) {
   .windowed .patchwork.dense .sum .line + .line { margin-top: 0; }
@@ -396,6 +415,7 @@
     .pane:not(.windowed) .patchwork .sum { container: none; overflow: visible; }
     .pane:not(.windowed) .patchwork .told { display: contents; }
     .pane:not(.windowed) .patchwork .now { grid-area: now; min-height: 2.6em; overflow: visible; padding: 0; text-align: center; }
+    .pane:not(.windowed) .patchwork .now:empty { display: none; }
     #hud .pane:not(.windowed) .patchwork .now .tip-text { box-sizing: border-box; width: 100%; max-width: none; padding-inline: .75rem; }
     /* Undo and Redo reach up into the row of these, so that it is always there. */
     .pane:not(.windowed) .patchwork .does { grid-area: does; justify-self: end; }

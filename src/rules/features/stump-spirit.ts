@@ -2,7 +2,6 @@
 // the Spirit Mount (steed.ts) and the maps that lead to weapons (weapon-maps.ts). Becca asked for all of that. Everyone does it themselves, like the cook's riddle.
 // The soup is no item, so nobody can eat or lose it on the way.
 import { stand } from './cook';
-import { cookStage } from './cook-stage';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { far } from '../numbers';
@@ -42,10 +41,10 @@ export const stumpSpirit: Feature = {
     layLeaves(adventure, is ? LEAVES_AT : []);
   },
   joined(adventure, player) { if (hasSpirit(adventure.land.map)) adventure.news('stumpSpirit', newsFor(adventure, player), player); },
-  /** { favor }: beside the cook, who hands over the soup. { gives }: beside the stump, to the spirit. { stone }: they leave its shop, so the waystone beside it is theirs. { told }: it has said so too. */
-  ask(adventure, player, { favor, gives, stone, told }) {
-    const stage = spiritStage(adventure, player), [cook] = adventure.thingsOf('mushroom_cook');
-    const next = favor === true && stage === null && cookStage(adventure, player) === 'done' && cook && far(cook, player) <= 7 ? 'sent' : gives === true && stage === 'sent' && isAtSpirit(adventure, player) ? 'done' : null;
+  /** { gives }: beside the stump, to the spirit. { stone }: they leave its shop, so the waystone beside it is theirs. { told }: it has said so too. */
+  ask(adventure, player, { gives, stone, told }) {
+    const stage = spiritStage(adventure, player);
+    const next = gives === true && stage === 'sent' && isAtSpirit(adventure, player) ? 'done' : null;
     if (stage === 'done' && (stone === true || told === true)) {
       power(adventure, player, 'birches');
       if (told === true && adventure.recall(toldOf(adventure, player)) !== true) { adventure.remember(toldOf(adventure, player), true); adventure.news('stumpSpirit', newsFor(adventure, player), player); }

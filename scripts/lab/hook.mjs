@@ -1,4 +1,4 @@
-// "npm ci" and "npm install" run this. Whoever pushes to the lab by hand gets the same check as scripts/lab/join.mjs, because Cloudflare puts every push to that branch online by itself.
+// "npm ci" and "npm install" run this. Whoever pushes to the lab by hand has it tried in a browser first, because Cloudflare puts every push to that branch online by itself.
 // It adds one file to this copy's own git hooks, and only where there is none yet. It also tells git how to join the lists of what is new.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,8 +8,8 @@ const LAB = /LAB = '([^']+)'/.exec(readFileSync('src/rules/lab.ts', 'utf8'))[1].
 const run = (...args) => spawnSync('npm', ['run', '--silent', ...args], { stdio: 'inherit' }).status === 0;
 
 if (process.argv[2] === 'pre-push') {
-  // Git says on each line what goes where. Joining in join.mjs has checked already.
-  const lines = process.env.LAB_CHECKED ? [] : readFileSync(0, 'utf8').split('\n').map(l => l.split(' '));
+  // Git says on each line what goes where.
+  const lines = readFileSync(0, 'utf8').split('\n').map(l => l.split(' '));
   const goes = lines.find(([, commit, to]) => to === `refs/heads/${LAB}` && !/^0+$/.test(commit));
   if (!goes) process.exit(0);
   const git = (...args) => spawnSync('git', args, { encoding: 'utf8' }).stdout.trim();
@@ -22,7 +22,7 @@ if (process.argv[2] === 'pre-push') {
 } else if (!process.env.CI && !process.env.WORKERS_CI) try {
   const at = spawnSync('git', ['rev-parse', '--git-path', 'hooks/pre-push'], { encoding: 'utf8' }), file = at.stdout?.trim();
   if (at.status === 0 && file && !existsSync(file)) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, '#!/bin/sh\n# From scripts/lab/hook.mjs. Branches without it push as always.\n[ -f scripts/lab/hook.mjs ] || exit 0\nexec node scripts/lab/hook.mjs pre-push "$@"\n'); chmodSync(file, 0o755); }
-  // The lists of what is new are joined entry by entry in every clone (.gitattributes), not only by join.mjs. Beside the hooks, because other branches may not have the file.
+  // The lists of what is new are joined entry by entry in every clone (.gitattributes). Beside the hooks, because other branches may not have the file.
   const git = spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).stdout?.trim();
   if (git) { const joiner = resolve(git, 'join-list.mjs'); copyFileSync('scripts/lab/join-list.mjs', joiner); spawnSync('git', ['config', 'merge.join-list.driver', `node "${joiner}" %O %A %B`]); }
 } catch { /* An installation never fails because of this. */ }

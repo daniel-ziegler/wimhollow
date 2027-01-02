@@ -3,9 +3,6 @@
 import * as THREE from 'three';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
-import { Batch } from '../ink';
-import { bare, join, part } from '../shapes';
-import { WorldFires } from '../world-fires';
 
 const { golds, corals, teals, violets } = COLORS;
 export type BeamLook = 'stonered' | 'stonegold' | 'stoneteal';
@@ -115,16 +112,15 @@ void main() {
 
 export function lampBeams() {
   const group = new THREE.Group(), beams = Object.fromEntries((Object.keys(TONES) as BeamLook[]).map((look, n) => [look, stream(TONES[look], n)])) as Record<BeamLook, ReturnType<typeof stream>>;
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(1.25, 30, 20), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTone: { value: new THREE.Color(golds[1]) }, uAge: { value: 0 } },
+  // The beams say which stones still help the leader. On itself is only a soft light that runs around the rim of the golden shell, so that everyone sees whom they fight.
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1.35, 48, 32), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTone: { value: new THREE.Color(golds[1]) }, uAge: { value: 0 } },
     vertexShader: 'varying vec3 vN; varying vec3 vP; void main() { vN = normalize(normalMatrix*normal); vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: `varying vec3 vN; varying vec3 vP; uniform vec3 uTone; uniform float uAge;
-void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band = smoothstep(.9, .96, sin(vP.y*4.2 - uAge*2.4)); gl_FragColor = vec4(mix(uTone, vec3(1., .97, .8), .45*band), .3 + .65*rim + .3*band);
+void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.3, .9, edge), runs = smoothstep(.1, 1., sin(atan(vP.x, vP.y) - uAge*1.6)); gl_FragColor = vec4(mix(uTone, vec3(1., .97, .8), .2 + .5*runs), rim*(.16 + .64*runs));
   #include <colorspace_fragment>
 }` }));
   shell.visible = false; shell.renderOrder = 5;
-  const flames = new WorldFires(), rings = new Batch(join([bare(part(new THREE.TorusGeometry(1, 0.055, 8, 40).rotateX(Math.PI / 2), teals[2]))]), true);
-  group.add(shell, rings.group, flames.mesh, ...Object.values(beams));
-  const one = new THREE.Matrix4();
+  group.add(shell, ...Object.values(beams));
   let healed = -1e9, seen = 0;
   return {
     group,
@@ -143,9 +139,7 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
         u.uAge!.value = age; u.uMuch!.value = bright(look); u.uLong!.value = Math.hypot(leader.x - link[0], leader.z - link[1]); u.uWave!.value = look === 'stoneteal' && heal < 1 ? heal : -1;
       }
       shell.visible = has.has('stonegold') && !!leader;
-      if (leader) { shell.position.set(leader.x, y + 0.75, leader.z); (shell.material as THREE.ShaderMaterial).uniforms.uAge!.value = age; }
-      flames.place(!leader || !has.has('stonered') ? [] : Array.from({ length: 12 }, (_, i) => { const way = i / 12 * Math.PI * 2 + 0.3; return { x: leader.x + Math.sin(way), y: y + 0.05, z: leader.z + Math.cos(way), size: 0.42, tall: 1.3 + 0.35 * (i * 5 % 3), color: 'red' as const }; }), now);
-      rings.place(!leader || !has.has('stoneteal') ? [] : [0, 0.33, 0.66].map(from => { const t = (now / 1500 + from) % 1, size = (heal < 1.4 ? 1.35 : 0.95) * Math.min(1, t * 5, (1 - t) * 5); return one.clone().makeScale(size, 1, size).setPosition(leader.x, y + 0.1 + 1.7 * t, leader.z); }));
+      if (leader) { shell.position.set(leader.x, y + 1, leader.z); (shell.material as THREE.ShaderMaterial).uniforms.uAge!.value = age; }
     },
   };
 }

@@ -5,7 +5,7 @@ import { manages, secondsFor, TIERS, type Tier } from '../../rules/hardness';
 import { HOOK_IN } from '../../rules/features/halberd';
 import { SONG, SONGS } from '../../rules/songs';
 import { CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
-import { COPIES, FIGURE, TURNS } from '../../rules/features/daggers';
+import { COPIES, FIGURE, SWITCHES } from '../../rules/features/daggers';
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
 import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketId } from '../../rules/planters';
@@ -17,6 +17,7 @@ import { DASH } from '../../rules/config';
 import { SALT } from '../../rules/cooks';
 import { FIXED, isSeason, seasonParts, type Season } from '../../rules/spices';
 import { GREAT, HUGE, BOW, volleys } from '../../rules/features/bow';
+import { ROOTS } from '../../rules/features/greatbow';
 import { HOP } from '../../rules/features/crossbow';
 import { MAGPIE } from '../../rules/features/magpie';
 import { SHELL } from '../../rules/features/shell';
@@ -57,8 +58,11 @@ const damage = (much: number): Does => ({ k: 'damage', much });
 
 // ---- main hands ----
 
-/** What each song of the Moonwood Harp does to whoever feels it. */
-const songs = (how: 'much' | 'strong', more: Pick<Effect, 'to' | 'lasts'>): Effect[] => SONGS.map(song => ({ when: `song_${song.id}` as const, does: song.id === 'run' ? stat('walk', song[how]) : song.id === 'dance' ? stat('attack', song[how]) : stat('taken', -song[how]), ...more }));
+/** What each song of the Moonwood Harp does to whoever hears it: something good for friends, and the opposite for enemies. */
+const songs = (more: Pick<Effect, 'lasts'>): Effect[] => SONGS.flatMap(({ id, much, foes }): Effect[] => {
+  const when = `song_${id}` as const, does = (good: number, bad: number) => (id === 'run' ? [stat('walk', good), stat('walk', -bad)] : id === 'dance' ? [stat('attack', good), stat('attack', -bad)] : [stat('taken', -good), stat('taken', bad)]) as [Does, Does], [good, bad] = does(much, foes);
+  return [{ when, does: good, to: 'group', ...more }, { when, does: bad, to: 'hit', ...more }];
+});
 
 /** Whom a hit of this weapon reaches. Those that shoot or cast have no arc, so they are listed. */
 function shapeOf(name: WeaponName, move: number): Shape {
@@ -101,7 +105,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
       case 'ramhorn_bow': return [{ when: { hits: [2] }, does: { k: 'arrows', many: 2 } }, { when: finisher, does: { k: 'arrows', many: BOW.three.length } }, { when: finisher, does: { k: 'fewer', part: BOW.thirds } }];
       case 'bloom_staff': return [{ ...own, ...told, does: { k: 'blows', each: STAFF.pulses.map(p => p.heals * power * beamHeals()), heals: true }, to: 'friend' }, { with: life, when: 'nobody', does: { k: 'heal', part: STAFF.self / beamHeals(), of: 'that' } }, glow];
       case 'cloud_staff': return [{ ...own, ...told, does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.heals * power), heals: true }, to: 'friends' }, { with: life, when: 'hit', does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.back), heals: true }, to: 'you' }, glow];
-      case 'moonwood_lantern': return [{ does: { k: 'hops', many: HARP.throws[0]!.hops - 1 } }, { when: finisher, does: { k: 'hops', many: HARP.throws.at(-1)!.hops - 1 } }, { ...own, ...told, does: { k: 'blows', each: HARP.throws.map(t => t.heals * power), heals: true }, to: 'friends' }, { does: { k: 'heal', part: HARP.self, of: 'that' }, to: 'you' }, ...songs('much', { to: 'group', lasts: SONG.lasts * efficacy }), glow];
+      case 'moonwood_lantern': return [{ does: { k: 'hops', many: HARP.throws[0]!.hops - 1 } }, { when: finisher, does: { k: 'hops', many: HARP.throws.at(-1)!.hops - 1 } }, { ...own, ...told, does: { k: 'blows', each: HARP.throws.map(t => t.heals * power), heals: true }, to: 'friends' }, { does: { k: 'heal', part: HARP.self, of: 'that' }, to: 'you' }, ...songs({ lasts: SONG.lasts * efficacy }), glow];
       case 'harvest_sickle': return [{ ...own, ...told, when: finisher, does: { k: 'heal', much: sweepHeals() * power }, to: 'weakest', within: SICKLE.reach, if: 'hits' }, { with: life, when: finisher, does: { k: 'heal', much: SICKLE.heals * power }, to: 'you', if: 'hits' }, glow];
       case 'nightglass_halberd': return [{ when: { hits: [2, 3, 5] }, does: { k: 'pull' }, to: 'hit' }];
       case 'acorn_shield': return [guards];
@@ -164,7 +168,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach + ARC.past }];
-    case 'nightglass_daggers': return [{ does: { k: 'figure', part: COPIES.part }, lasts: FIGURE.stays }, { when: 'again', does: { k: 'move', far: FIGURE.far, after: true } }, { when: 'again', does: { k: 'blows', each: TURNS.map(m => moveIn(item, m).damage * power) }, to: 'all', within: moveIn(item, TURNS[0]!).reach! * bigger }];
+    case 'nightglass_daggers': return [{ does: { k: 'figure', part: COPIES.part }, lasts: FIGURE.stays }, { when: 'again', does: { k: 'switches' }, times: SWITCHES }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }];
     case 'nightglass_halberd': return [{ does: { k: 'hooks' }, to: 'first', within: HOOK_IN.reach * bigger }, { does: { k: 'blows', each: [HOOK_IN.catches, HOOK_IN.lands].map(part => special!.damage * part * power) }, to: 'first' }, { does: { k: 'stun' }, to: 'first', lasts: HOOK_IN.dizzy * efficacy }, { does: hit, to: 'others', within: reach }, { does: { k: 'pull' }, to: 'others' }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
@@ -174,11 +178,11 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'nightglass_shield': return [{ does: hit, to: 'way', within: GHOST.far * bigger }, { does: { k: 'mark' }, to: 'hit', lasts: MARK.lasts }, { when: 'again', does: { k: 'move', far: GHOST.far, after: true } }, { when: 'again', does: damage(moveIn(item, TO_GHOST).damage * power), to: 'way' }, { when: 'marked', does: damage(MARK.damage * power) }, { when: 'marked', does: { k: 'taunt' }, to: 'them', lasts: MARK.taunts * efficacy }, { does: { k: 'grudge', much: PASSES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
     case 'willow_bow': return [{ does: { k: 'arrows', many: BOW.fan.length }, times: volleys().length }, { does: hit, to: 'first', within: WEAPONS[item].reach * bigger }, { does: { k: 'fewer', part: BOW.again } }];
     case 'emberwood_crossbow': return [{ does: { k: 'move', far: HOP.far, back: true } }, { does: { k: 'arrows', many: HOP.fan.length } }, { does: hit, to: 'first', within: reach }, { does: { k: 'fewer', part: HOP.again } }];
-    case 'emberwood_greatbow': return [{ does: hit, to: 'way', within: reach }, { does: { k: 'lines_up', far: GREAT.wake * bigger } }, { does: { k: 'harder', by: GREAT.harder, most: GREAT.harder * GREAT.most } }];
+    case 'emberwood_greatbow': return [{ does: hit, to: 'way', within: reach }, { does: { k: 'lines_up', far: ROOTS.wide * bigger }, lasts: ROOTS.holds }, { does: { k: 'harder', by: GREAT.harder, most: GREAT.harder * GREAT.most } }];
     case 'ramhorn_bow': return [{ does: hit, to: 'all', within: RAIN.wide * bigger, times: RAIN.hits, over: RAIN.hits * RAIN.every }];
     case 'bloom_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { does: { k: 'negates' }, to: 'group', within: PETALS.near * bigger, lasts: PETALS.lasts * efficacy }, { when: 'stopped', does: hit, to: 'all', within: reach }];
     case 'cloud_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { ...(!HELPING.bare && { with: 'life' as const }), does: { k: 'heal', much: BURST.heals * power }, to: 'friends', within: reach }, { with: 'life', does: { k: 'heal', much: BURST.self * power }, to: 'you' }];
-    case 'moonwood_lantern': return [{ does: { k: 'songs' } }, { when: 'sung', does: { k: 'heal', much: SONG.chorus.heals * power }, to: 'group', within: SONG.chorus.reach * bigger }, { when: 'sung', does: { k: 'louder', part: SONGS[0]!.strong }, to: 'group', within: SONG.chorus.reach * bigger, lasts: SONG.chorus.lasts * efficacy }];
+    case 'moonwood_lantern': return [{ does: { k: 'songs' } }, { when: 'sung', does: { k: 'heal', much: SONG.chorus.heals * power }, to: 'group', within: SONG.chorus.reach * bigger }, { when: 'sung', does: { k: 'louder', part: SONGS[0]!.strong }, to: 'everyone', within: SONG.chorus.reach * bigger, lasts: SONG.chorus.lasts * efficacy }];
     case 'edelweiss_spear': return [1, 2, 3].flatMap((many): Effect[] => {
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];

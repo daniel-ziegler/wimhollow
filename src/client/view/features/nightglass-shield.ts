@@ -68,8 +68,7 @@ function live(game: Game): Scene {
       } else if (m.t === 'bursts') {
         const w = wornBy(m.by), much = m.many / CRACKS.most, [, middle, core] = colorsOf(m.element); w.had = w.many || m.many; w.many = 0; w.outAt = now;
         hush(m.by !== game.you);
-        air.burst({ x: m.x, z: m.z, far: m.far, from: 0.3, at: now, ends: now + 240 + 80 * much, ...(m.element && { element: m.element }), high: 0.5 + 0.4 * much, by: { x: m.x, z: m.z } });
-        for (let i = 0; i < 1 + Math.round(2 * much); i++) air.ring({ x: m.x, z: m.z, far: m.far * (1 - 0.22 * i), from: 0.3, at: now + i * 55, ends: now + 260 + i * 90, tint: tintOf('nightglass_shield', m.element), early: 2.2, strong: 0.6 + 0.4 * much });
+        air.burst({ x: m.x, z: m.z, far: m.far, from: 0.3, at: now, ends: now + 240 + 80 * much, ...(m.element && { element: m.element }), high: 0.5 + 0.4 * much, by: { x: m.x, z: m.z }, tint: tintOf('nightglass_shield', m.element) });
         const count = 5 + 3 * m.many, turn = Math.random() * 6;
         for (let i = 0; i < count; i++) {
           const mesh = new THREE.Mesh(made().beam, new THREE.MeshBasicMaterial({ color: i % 3 ? middle : core, transparent: true, depthWrite: false })); mesh.renderOrder = 7; mesh.visible = false; group.add(mesh);

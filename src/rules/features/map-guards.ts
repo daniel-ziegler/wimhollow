@@ -18,7 +18,7 @@ export interface Guard {
 }
 /**
  * None at the first two puzzles, where people learn what maps are. The Bellringer's has the Frozen Five beside it, the Queen Bee's the Watered Garden, and the late bosses guard their own. Those with a camp of their own (CAMP_AT) have one only in older worlds.
- * The Silver Crossbow's is beside the Silver Shield's, and the Emberwood Greatbow's beside the Ember Clogs', so one pack is there for both.
+ * The Rose Quartz Crossbow's is beside the Silver Shield's, and the Emberwood Greatbow's beside the Ember Clogs', so one pack is there for both.
  * `npm run balance:guards` measures how hard each is alone and for two.
  */
 export const GUARDS: { readonly [M in MapId]?: Guard } = {
@@ -38,8 +38,8 @@ export const GUARDS: { readonly [M in MapId]?: Guard } = {
 const CAMP_AT: { readonly [M in MapId]?: GameIsle } = { storm_staff: 'tower', clover_boots: 'drill', silver_shield: 'puffball', frostfang: 'band', cloud_staff: 'flock', edelweiss_spear: 'pass', rose_binding: 'quarry', ember_clogs: 'lamps' };
 export const GUARD_IDS = Object.keys(GUARDS) as MapId[];
 
-/** In tiles. from, to: how far they are from the puzzle. People solve it in peace, and see them on the way there. room: how far other homes stay away. ring: how far from their middle the things stand. */
-export const POST = { from: 14, to: 20, room: 14, ring: 4.6 } as const;
+/** In tiles. from, to: how far they are from the puzzle. People solve it in peace, out of their sight, and see them on the way there. room: how far other homes stay away. ring: how far from their middle the things stand. */
+export const POST = { from: 21, to: 27, room: 14, ring: 4.6 } as const;
 export interface Post extends Spot { readonly id: MapId; readonly guard: Guard }
 const noteOf = (id: MapId) => `guards:${id}`;
 

@@ -5,6 +5,7 @@ import { puzzleXp, WATCHED } from '../puzzle-xp';
 import { isItemId, type RecipeId } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { madeNote } from './did';
 import type { Feature } from './feature';
 import { BACK_AFTER_MS } from './gathering';
 import { isIntro, isOnOwn } from './guide-steps';
@@ -129,7 +130,7 @@ export function gainXp(adventure: Adventure, player: Player, amount: number, _wh
 /** Someone made something. The first of each kind gives XP. */
 export function madeFirst(adventure: Adventure, player: Player, recipe: RecipeId): void {
   if (!adventure.gear) return;
-  const note = `levels:made:${adventure.key(player)}`, before = adventure.recall(note), made = Array.isArray(before) ? before : [];
+  const note = madeNote(adventure, player), before = adventure.recall(note), made = Array.isArray(before) ? before : [];
   if (made.includes(recipe)) return;
   adventure.remember(note, [...made, recipe]);
   gainXp(adventure, player, XP.first, 'make');

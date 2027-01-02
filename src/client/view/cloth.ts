@@ -15,8 +15,8 @@ const SWAY = { hood: 1.7, hoodTrail: 1.8, hoodBob: 0.7, hem: 0.8, hemLegs: 1.1, 
  * rubs: how soon the cloak stops what lies on it. Without that they slide from side to side on it forever, because its push costs them no speed.
  * turn: how far they swing out behind a turn, at most `most` of their weight. */
 const SCARF = { weight: 330, wind: 0.85, calm: 9, apart: 0.13, flutter: 150, stiff: 0.15, rubs: 60, jolt: 0.12, turn: 0.05, most: 0.26, links: 7 };
-/** The back of the cloak: how far it reaches out from the middle, and at which height. The scarf stays `GAP` outside it. */
-const BACK = [[9.9, 5], [9.4, 7.3], [7.6, 13], [6.5, 18], [5.7, 22], [5.2, 25], [5, 28]] as const, TOP = 28, GAP = 0.75, WIDEST = Math.max(...BACK.map(([out]) => out)) + GAP;
+/** The back of the cloak: how far it reaches out from the middle, and at which height. The scarf stays `GAP` outside it. Up at the neck it is close, so that the ends pass under what is wrapped around there. */
+const BACK = [[9.9, 5], [9.4, 7.3], [7.6, 13], [6.5, 18], [5.35, 22], [4.6, 24], [4.4, 28]] as const, TOP = 28, GAP = 0.75, WIDEST = Math.max(...BACK.map(([out]) => out)) + GAP;
 /** Longer pictures than this, as after a pause, count as this long, in seconds. */
 const LONGEST = 0.1;
 

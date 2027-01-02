@@ -8,7 +8,7 @@ import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
-import { paved, SAYS, topOf } from './ancient';
+import { paved, SAYS, topOf, windings } from './ancient';
 import { rises } from './rising';
 import type { Game } from '../../game';
 import { bare, join, part, put } from '../shapes';
@@ -29,6 +29,7 @@ const MARKS = [
 const LOOKS_LOWER = 0.8391; // a point this much nearer to you looks as if it were lower
 const NEARER = 0.3; // dragged stones are this much nearer to you than the piles, and higher by what that looks lower, so that they don't drop when the drag begins
 const WIDE = 12; // no slab, slate or stone is further from the middle, in tiles
+const BURIED = -1.1; // with the top of the round stone this far down, whatever stands on it is in the ground
 const SMALL = 0.62; // a finished cairn, beside the piles it came from
 
 /** How high each stone of a pile lies above its slab. */
@@ -140,6 +141,12 @@ function band(which: number, size: number): THREE.BufferGeometry {
   for (let i = 0; i < SIDES; i++) for (const [o, y, p, z] of [[1.0, 0.045, 1.085, 0.09], [1.085, 0.09, 1.0, 0.15]] as const) to.push(at(i, o, y), at(i + 1, o, y), at(i, p, z), at(i + 1, o, y), at(i + 1, p, z), at(i, p, z));
   return faces(to);
 }
+/** The outline of a stone, flat, for the light that leaves its seam. */
+function edge(which: number, size: number): THREE.BufferGeometry {
+  const around = corners(which, size)[1]!, to: THREE.Vector3[] = [], at = (i: number, out: number) => { const p = around[i % SIDES]!; return new THREE.Vector3(p.x * out, 0, p.z * out); };
+  for (let i = 0; i < SIDES; i++) to.push(at(i, 0.99), at(i, 1.1), at(i + 1, 1.1), at(i, 0.99), at(i + 1, 1.1), at(i + 1, 0.99));
+  return faces(to);
+}
 /** Drawn bright: the lit mark, and on all but the lowest stone a golden seam with a line down to the mark below. */
 const lit = (which: number, size: number, seam: boolean) => {
   const r = RADIUS[size]!, parts = carved(which, size, MARKS[which]!.lit, 0.012);
@@ -185,10 +192,14 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
   // Where the lifted stones may land: pale, or gold where they would lock or finish a cairn.
   const chalk = [0xfff3c0, golds[1]].map((color, gold) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: gold ? 0.75 : 0.42, depthWrite: false }));
   const ghosts = RADIUS.slice(1).map((_, i) => chalk.map(paint => { const mesh = new THREE.InstancedMesh(rough(0, i + 1), paint, 4); mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2; group.add(mesh); return mesh; }));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, depthWrite: false }));
+  // The move that the crow shows: the very stones, pale, where they would lie. Only a shape in gold looked like any other stone of that size, and people moved the wrong one.
+  const faint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72 }), tips = new Map<number, THREE.Mesh>();
+  const tipOf = (id: number) => { let mesh = tips.get(id); if (!mesh) { tips.set(id, mesh = new THREE.Mesh(join([...stone(markOf(id), sizeOf(id)), ...carved(markOf(id), sizeOf(id), MARKS[markOf(id)]!.lit, 0.012)]), faint)); mesh.renderOrder = 2; group.add(mesh); } return mesh; };
+  const ring = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: golds[3], transparent: true, depthWrite: false }));
+  const edges = new Map<number, THREE.BufferGeometry>(), edgeOf = (id: number) => { let e = edges.get(id); if (!e) edges.set(id, e = edge(Math.floor(id / 10), id % 10)); return e; };
   group.add(ring);
   // An empty slab glows while a whole cairn stands on other stones and needs one of its own.
-  const calls = new THREE.InstancedMesh(new THREE.RingGeometry(0.4, 0.55, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[2], transparent: true, depthWrite: false }), 4);
+  const calls = new THREE.InstancedMesh(windings().scale(0.76, 1, 0.76), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: golds[2], transparent: true, depthWrite: false }), 4);
   calls.count = 0; calls.frustumCulled = false; group.add(calls);
   const going = new Map<number, Going>(), alight = new Set<number>();
   let middle = { x: 0, z: 0 };
@@ -211,8 +222,8 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
       if (rise) {
         const me = game.me?.shown;
         rise.frame(now, thing?.state ?? null, thing !== undefined && !!me && Math.hypot(me.x - thing.x, me.z - thing.z) < GO, me);
-        // What is under the ground would still throw a shadow on it.
-        group.visible &&= rise.body.visible && rise.high > -0.42;
+        // All of it is in the ground before that. The loose earth there lies over its shadows (broken-ground.ts).
+        group.visible &&= rise.body.visible && rise.high > BURIED;
         rise.all.visible = near?.(old!.x, old!.z, WIDE) ?? true;
       }
       // Nothing that happened far away is played late.
@@ -231,6 +242,8 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
         show(`slate ${which} ${board.sizes}`, place(at(across, 0, down - 0.35), Math.max(0.001, pop((now - stepAt - which * 90) / 420))));
       }
 
+      // In the hand they still show where they go.
+      const isTip = stacking.tip && allowed(shown, stacking.tip) && (!held || (held.from === stacking.tip[0] && held.count === stacking.tip[1])), tip = isTip ? stacking.tip : null, tipped = tip ? shown.spots[tip[0]]!.slice(-tip[1]) : [];
       const put = (id: number, to: THREE.Vector3, size: number, bright: boolean, seam: boolean, hand: boolean, order: number) => {
         let g = going.get(id);
         const rest = g && g.to.distanceToSquared(to) < 1e-6 && g.small[1] === size;
@@ -251,6 +264,7 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
           if (what === 'no' && s < 420) lean = Math.sin(s / 420 * Math.PI * 4) * 0.13 * (1 - s / 420);
           if (what === 'hop' && s < 900) p.y += Math.abs(Math.sin(s / 900 * Math.PI * 2)) * 0.2;
         }
+        if (!held && tipped.includes(id)) p.y += 0.05 + Math.sin(now / 420) * 0.05;
         if (solved && now - solvedAt > 1500 && now - solvedAt < 3300) p.y += Math.max(0, Math.sin((now - solvedAt - 1500 - markOf(id) * 160) / 300 * Math.PI)) * 0.12;
         const grow = pop((now - stepAt - 200 - order * 70) / 380), m = place(p, Math.max(0.001, (g.small[0] + (g.small[1] - g.small[0]) * k) * grow), tall, wide, lean), key = `${markOf(id)} ${sizeOf(id)}`;
         // The mark lights up when the stone has landed, not before.
@@ -275,12 +289,12 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
         for (let size = board.sizes; size > 0; size--) put(which * 10 + size, at(across, 0.12 + (board.sizes - size) * LOCKED * SMALL, down + 0.12), SMALL, true, size < board.sizes, false, 0);
       }
 
-      // Sparks fly out from a new lock, and a ring from its seam.
+      // Sparks fly out from a new lock, and light in the shape of the stone from its seam.
       ring.visible = false;
       for (const { what, stones, began } of acts) {
         const s = (now - began) / 520, top = stones.at(-1), g = top === undefined ? undefined : going.get(top);
         if (what !== 'lock' || s < 0 || s > 1 || !g) continue;
-        ring.visible = true; ring.position.set(g.to.x, g.to.y + 0.05, g.to.z); ring.scale.setScalar(0.6 + s * 1.3); ring.material.opacity = 1 - s;
+        ring.visible = true; ring.geometry = edgeOf(top!); ring.position.set(g.to.x, g.to.y + 0.05, g.to.z); ring.scale.setScalar(1 + (1 - (1 - s) ** 3) * 0.75); ring.material.opacity = 1 - s;
         for (let n = 0; n < 9; n++) { const a = n * 0.698, far = 0.4 + s * 0.75; show('spark', place(new THREE.Vector3(g.to.x + Math.cos(a) * far, g.to.y + 0.15 + Math.sin(s * Math.PI) * 0.4 + (n % 3) * 0.1, g.to.z + Math.sin(a) * far), 1.2 * (1 - s) + 0.001)); }
       }
 
@@ -295,18 +309,19 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
       }
 
       // What the crow showed: all the stones of that move, where they would lie.
-      const tip = !held && stacking.tip && allowed(shown, stacking.tip) ? stacking.tip : null, tipped = tip ? shown.spots[tip[0]]!.slice(-tip[1]) : [], tipAt = tip ? heights([...shown.spots[tip[2]]!, ...tipped]).slice(-tip[1]) : [];
+      const tipAt = tip ? heights([...shown.spots[tip[2]]!, ...tipped]).slice(-tip[1]) : [];
       const lifted = held ? shown.spots[held.from]!.at(-held.count) : undefined;
       ghosts.forEach((pair, i) => pair.forEach((mesh, gold) => {
         let n = 0;
-        if (held && lifted !== undefined && sizeOf(lifted) === i + 1) shown.spots.forEach((pile, slabNumber) => {
+        if (held && !tip && lifted !== undefined && sizeOf(lifted) === i + 1) shown.spots.forEach((pile, slabNumber) => {
           const lock = locks(lifted, pile.at(-1)) || (!pile.length && held.count === board.sizes);
           if (lock !== (gold === 1) || !allowed(shown, [held.from, held.count, slabNumber])) return;
           mesh.setMatrixAt(n++, place(at(slabAcross(slabNumber), SLAB + heights([...pile, lifted]).at(-1)! + 0.01, 0), 1.01 + Math.sin(now / 220) * 0.015));
         });
-        if (gold === 1) tipped.forEach((id, k) => { if (sizeOf(id) === i + 1) mesh.setMatrixAt(n++, place(at(slabAcross(tip![2]), SLAB + tipAt[k]! + 0.01, 0), 1 + Math.sin(now / 420) * 0.03)); });
         mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
       }));
+      for (const mesh of tips.values()) mesh.visible = false;
+      tipped.forEach((id, k) => { const mesh = tipOf(id); mesh.visible = true; place(at(slabAcross(tip![2]), SLAB + tipAt[k]! + 0.01, 0), 1 + Math.sin(now / 420) * 0.03).decompose(mesh.position, mesh.quaternion, mesh.scale); });
     },
   };
 }

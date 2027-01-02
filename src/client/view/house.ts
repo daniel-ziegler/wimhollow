@@ -2,7 +2,7 @@
 // The looks of the packs are those of the rooms that their furniture was drawn in.
 import * as THREE from 'three';
 import { LANDING, STORY } from '../../rules/flights';
-import { fallsTo } from '../../rules/roofs';
+import { cutsIn, type CutSeen, fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
 import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
 import { DIAGONAL, formOf, type Form } from '../../rules/wall-forms';
@@ -260,11 +260,18 @@ function leafOf(cut: Cut, wide: number, high: number, door: Tones, bar: Tones, m
 }
 /** half: with the other half of a double door at that end, both are one wide gate with its handles in the middle, and each turns at its outer side. */
 export function doorShape(skin: string, open: boolean, long: number, low = false, half: Half = 0): THREE.BufferGeometry {
+  const { frame, leaf, hinge, turns } = doorParts(skin, open, long, low, half);
+  return join([...frame, ...leaf.map(p => put(p, [hinge, 0, open && turns ? AJAR : 0], [0, open ? turns : 0, 0]))]);
+}
+/** How far an open door stands out of its frame, in tiles. */
+export const AJAR = 0.05;
+/** A door in two parts: what stands still, and what turns. hinge: where along x that is, which has its hinge at 0. turns: how far it turns until it is open, in radians. 0: it only goes aside, as a curtain does. */
+export function doorParts(skin: string, open: boolean, long: number, low = false, half: Half = 0): { frame: THREE.BufferGeometry[]; leaf: THREE.BufferGeometry[]; hinge: number; turns: number } {
   const look = lookOf(skin), { style, cut, trim, bar, door, base } = look, high = low ? LOW + 0.05 : DOOR - (half ? 0.14 : 0.13), metal: Tones = style === '' ? [shade(iron, 0.7), iron, shade(iron, 1.3)] : [shade(door[0], 0.8), door[0], door[1]];
   if (isArched(cut) && !low) {
     const side = half || 1, hinge = half ? -side * (long / 2 - 0.15) : -(long / 2 - 0.145), at = (far: number) => side * far, { parts, wide } = archLeaf(cut, long, half, hinge, at, look, metal);
     parts.push(...[-0.07, 0.07].map(z => soft(new THREE.SphereGeometry(0.04, 10, 8).translate(at(wide - 0.085), 0.74, z), [golds[0], golds[1], golds[2]])));
-    return join([box(half ? long : wide, 0.06, 0.3, base, [0, 0.03, 0]), ...parts.map(p => put(p, [hinge, 0, open ? 0.05 : 0], [0, open ? -side * QUARTER : 0, 0]))]);
+    return { frame: [box(half ? long : wide, 0.06, 0.3, base, [0, 0.03, 0])], leaf: parts, hinge, turns: -side * QUARTER };
   }
   // From its hinge at 0 to its other side, along x.
   const side = half || 1, hinge = -side * (long / 2 - 0.12), wide = half ? long - 0.125 : long - 0.24, at = (far: number) => side * far, planks = half ? 4 : 3, each = wide / planks;
@@ -275,10 +282,8 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
     leaf.push(put(box(Math.hypot(rise, run), 0.085, 0.115, metal, [0, 0, 0]), [at(wide / 2), high / 2 + 0.01, 0], [0, 0, lean]), box(0.07, high - 0.12, 0.125, trim, [at(wide - 0.035), high / 2 + 0.03, 0]));
     for (const z of [-0.085, 0.085]) leaf.push(soft(new THREE.CapsuleGeometry(0.026, 0.24, 4, 10).translate(at(wide - 0.1), 0.86, z), [golds[0], golds[1], golds[2]]), ...[0.74, 0.98].map(y => soft(new THREE.SphereGeometry(0.036, 8, 6).translate(at(wide - 0.1), y, z * 0.9), [golds[0], golds[1], golds[2]])));
   } else if (!low && !cloth) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
-  return join([...[-1, 1].filter(s => s !== half).map(s => beamBox(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0]),
-    // It turns around its hinge, to the front.
-    // A curtain only goes aside.
-    ...leaf.map(p => put(p, [hinge, 0, open && !cloth ? 0.05 : 0], [0, open && !cloth ? -side * QUARTER : 0, 0]))]);
+  // It turns around its hinge, to the front. A curtain only goes aside.
+  return { frame: [...[-1, 1].filter(s => s !== half).map(s => beamBox(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0])], leaf, hinge, turns: cloth ? 0 : -side * QUARTER };
 }
 
 // ---- floors ----
@@ -556,10 +561,52 @@ export function topAlone(skin: string, way: number, away: number): THREE.BufferG
   const look = lookOf(skin), slope = look.style === 'thatch' ? STEEP : SLOPE;
   return join(onRoof(look.cut, look, FOOT + slope * away, slope, way * Math.PI / 4));
 }
+/** A flat part of a tile of roof: its outline, and how far from the edge of the roof each spot of it is, which says how high it is: x * X + z * Z - far. wall: what it falls to is a slanting wall, and its rows are counted from there. */
+interface Facet { line: P[]; x: number; z: number; far: number; wall?: P | undefined }
+type Side = Pick<Facet, 'x' | 'z' | 'far'>;
+const farFrom = (s: Side, x: number, z: number) => s.x * x + s.z * z - s.far;
+/** What is left of an outline where one side is at least as far as another, or as `by`. */
+const beyond = (line: P[], a: Side, b: Side, by = 0): P[] => {
+  if (line.length < 3) return [];
+  const x = a.x - b.x, z = a.z - b.z, far = a.far - b.far + by;
+  return Math.hypot(x, z) < 1e-3 ? (far <= 1e-3 ? line : []) : within(line, x, z, far);
+};
+const LEVEL: Side = { x: 0, z: 0, far: 0 }, shows = (line: P[]) => line.length > 2 && areaOf(line) > 2e-4;
+/** All sides of what is cut off a tile, with where it ends beyond its walls. */
+const sidesOf = ({ x, z, goes, planes }: CutSeen, half: number): (Side & { from?: P })[] => [...[{ x: 1, z: 0, far: x + half }, { x: -1, z: 0, far: half - x }, { x: 0, z: 1, far: z + half }, { x: 0, z: -1, far: half - z }].flatMap((side, i) => (goes[i] ? [{ ...side, far: side.far + (goes[i]! - 1) * half * 2 }] : [])), ...planes.map(p => ({ x: p.x, z: p.z, far: p.far, ...(p.wall !== null && { from: [p.fromX, p.fromZ] as P }) }))];
+/** Lowers a roof around what is cut off it, so that it falls to the slanting wall there as it does to straight ones. */
+function lowered(facets: readonly Facet[], cut: CutSeen, half: number): Facet[] {
+  const sides = sidesOf(cut, half);
+  return facets.flatMap(facet => {
+    const all: Facet[] = [];
+    let rest = facet.line;
+    for (const s of sides) { const high = beyond(rest, s, facet); if (shows(high)) all.push({ ...facet, line: high }); rest = beyond(rest, facet, s); }
+    for (const s of sides) { const line = sides.reduce((left, other) => (other === s ? left : beyond(left, s, other)), rest); if (shows(line)) all.push({ line, x: s.x, z: s.z, far: s.far, wall: s.from }); }
+    return all;
+  });
+}
+/** Takes a cut off. The roof reaches over the wall there as far as over others. */
+const without = (facets: readonly Facet[], { planes }: CutSeen): Facet[] => facets.flatMap(facet => {
+  const all: Facet[] = [];
+  let rest = facet.line;
+  for (const p of planes) { const over = p.wall === null ? 0 : -EAVES, kept = beyond(rest, p, LEVEL, over); if (shows(kept)) all.push({ ...facet, line: kept }); rest = beyond(rest, LEVEL, p, -over); }
+  return all;
+});
+/** The stretches from one point to another that no cut takes off, as shares of the way. */
+function stretches([ax, az]: P, [bx, bz]: P, cuts: readonly CutSeen[]): P[] {
+  let left: P[] = [[0, 1]];
+  for (const { planes } of cuts) {
+    let from = 0, to = 1;
+    for (const p of planes) { const a = farFrom(p, ax, az), b = farFrom(p, bx, bz), t = a / (a - b); if (a >= -1e-3 && b >= -1e-3) to = -1; else if (a > 1e-3) from = Math.max(from, t); else if (b > 1e-3) to = Math.min(to, t); }
+    if (to > from) left = left.flatMap(([l, r]): P[] => [[l, Math.min(r, from)], [Math.max(l, to), r]]).filter(([l, r]) => r - l > 0.01);
+  }
+  return left;
+}
+
 /** One tile of a roof, from the word that rules/roofs.ts gives it. Behind a colon it has the styles of the walls under its four sides (wallsUnder). */
 export function roofShape(skin: string, all: string): THREE.BufferGeometry {
-  const [word, under = ''] = all.split(':') as [string, string?], walls = under.split(',').map(s => (s === '-' || !under ? null : s as Style));
-  const look = lookOf(skin), { roof, trim, style, cut } = look, straw = style === 'thatch', slope = straw ? STEEP : SLOPE, long = word.endsWith('t') ? Math.SQRT2 : 1, half = long / 2, away = [...word.slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), parts: THREE.BufferGeometry[] = [], gable = word[13] === 'g', ROW = long / (long > 1 ? 6 : 4);
+  const [whole, under = ''] = all.split(':') as [string, string?], word = whole.split('|')[0]!, [own, others] = cutsIn(whole), walls = under.split(',').map(s => (s === '-' || !under ? null : s as Style));
+  const look = lookOf(skin), { roof, trim, style, cut } = look, straw = style === 'thatch', slope = straw ? STEEP : SLOPE, long = word.endsWith('t') ? Math.SQRT2 : 1, half = long / 2, away = [...word.slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), parts: THREE.BufferGeometry[] = [], gable = word[13] === 'g';
   // On the sides without a neighbor it reaches out: down along a slope, and level past a gable.
   const [left, right, back, front] = [...word.slice(9, 13)].map(Number) as [number, number, number, number], out = { left: left === 1, right: right === 1, back: back === 1, front: front === 1 };
   const point = (i: number): [number, number, number] => {
@@ -576,17 +623,32 @@ export function roofShape(skin: string, all: string): THREE.BufferGeometry {
     const [l, r] = sides as [typeof sides[0], typeof sides[0]], one = Math.hypot(l.gx - r.gx, l.gz - r.gz) < 1e-6;
     for (const { line, gx, gz } of one ? [{ ...l, line: [...l.line, r.line[2]!] }] : sides) slopes.push({ line, gx, gz, high: (x, z) => FOOT + slope * (middle[1] + gx * (x - middle[0]) + gz * (z - middle[2])) });
   }
+  // Slanting walls take corners off. A hip roof falls to them, and a gable roof goes on level to a wall that rises to it.
+  let facets: Facet[] = slopes.map(({ line, gx, gz }) => ({ line, x: gx, z: gz, far: gx * middle[0] + gz * middle[2] - middle[1] }));
+  const plain = facets, cuts = [...own, ...others];
+  if (!gable) for (const c of cuts) facets = lowered(facets, c, half);
+  for (const c of own) facets = without(facets, c);
+  const highOf = (f: Facet) => (x: number, z: number) => FOOT + slope * farFrom(f, x, z);
   if (straw) {
     const ends = half + EAVES - 0.01;
-    for (const { line, gx, gz, high } of slopes) {
+    for (const facet of facets) {
+      const { x: gx, z: gz, wall } = facet, [ox, oz] = wall ?? [0, 0], line = facet.line.map(([x, z]): P => [x - ox, z - oz]), all = highOf(facet), high = (x: number, z: number) => all(x + ox, z + oz);
       const steep = Math.hypot(gx, gz), dx = steep > 1e-6 ? -gx / steep : 0, dz = steep > 1e-6 ? -gz / steep : 1, end = Math.max(...line.map(([x, z]) => x * dx + z * dz));
-      parts.push(strawUnder(line, high), ...strawOn(line, high, dx, dz, roof, long, end > ends ? end : null));
+      parts.push(...[strawUnder(line, high), ...strawOn(line, high, dx, dz, roof, wall ? 1 : long, end > (wall ? EAVES - 0.01 : ends) ? end : null)].map(p => (wall ? put(p, [ox, 0, oz]) : p)));
     }
     // A roll of straw where two slopes meet, and where one meets that of the next tile.
     const up = (x: number, z: number, h: number): [number, number, number] => [x, FOOT + slope * h, z];
-    for (let i = 0; i < 9; i++) if (i !== 4) { const beside = [0, 2, 6, 8].includes(i) ? [i % 3 ? i - 1 : i + 1, i < 3 ? i + 3 : i - 3] : i % 3 === 1 ? [i - 1, i + 1] : [i - 3, i + 3]; if (away[i]! > (away[beside[0]!]! + away[beside[1]!]!) / 2 + 0.05 && away[i]! <= away[4]! + 1e-6) { const [x, h, z] = point(i); parts.push(...strawRidge(up(middle[0], middle[2], middle[1]), up(x, z, h), slope, roof)); } }
-    if (word[14] === 'r') { const a = point(6), b = point(8); parts.push(...strawRidge(up(a[0], a[2], a[1]), up(b[0], b[2], b[1]), slope, roof)); }
-  } else for (const { line, gx, gz, high } of slopes) {
+    /** As far as no cut lowers the roof there or takes it off. */
+    const ridge = (a: [number, number, number], b: [number, number, number]) => {
+      const at = (t: number) => a.map((v, i) => v + (b[i]! - v) * t) as [number, number, number], whole = (t: number) => { const [x, y, z] = at(t), far = (y - FOOT) / slope; return (gable || cuts.every(c => sidesOf(c, half).some(s => farFrom(s, x, z) > far - 2e-3))) && own.every(c => c.planes.some(p => farFrom(p, x, z) > (p.wall === null ? 0 : -EAVES) - 1e-3)); };
+      if (!cuts.length) { parts.push(...strawRidge(a, b, slope, roof)); return; }
+      const N = 24; let from = -1;
+      for (let i = 0; i <= N + 1; i++) { const on = i <= N && whole(i / N); if (on && from < 0) from = i; if (!on && from >= 0) { if (i - 1 > from) parts.push(...strawRidge(at(from / N), at((i - 1) / N), slope, roof)); from = -1; } }
+    };
+    for (let i = 0; i < 9; i++) if (i !== 4) { const beside = [0, 2, 6, 8].includes(i) ? [i % 3 ? i - 1 : i + 1, i < 3 ? i + 3 : i - 3] : i % 3 === 1 ? [i - 1, i + 1] : [i - 3, i + 3]; if (away[i]! > (away[beside[0]!]! + away[beside[1]!]!) / 2 + 0.05 && away[i]! <= away[4]! + 1e-6) { const [x, h, z] = point(i); ridge(up(middle[0], middle[2], middle[1]), up(x, z, h)); } }
+    if (word[14] === 'r') { const a = point(6), b = point(8); ridge(up(a[0], a[2], a[1]), up(b[0], b[2], b[1])); }
+  } else for (const facet of facets) {
+    const { x: gx, z: gz, wall } = facet, [ox, oz] = wall ?? [0, 0], line = facet.line.map(([x, z]): P => [x - ox, z - oz]), all = highOf(facet), high = (x: number, z: number) => all(x + ox, z + oz), ROW = wall ? 0.25 : long / (long > 1 ? 6 : 4), first = parts.length;
     parts.push(plate(line, (x, z) => high(x, z) - 0.02, (x, z) => high(x, z) - 0.09, trim[1]), bare(plate(line, (x, z) => high(x, z), (x, z) => high(x, z) - 0.03, shade(roof[0]!, 0.42))));
     const steep = Math.hypot(gx, gz), dx = steep > 1e-6 ? -gx / steep : 0, dz = steep > 1e-6 ? -gz / steep : 1, us = line.map(([x, z]) => x * dx + z * dz), vs = line.map(([x, z]) => x * dz - z * dx);
     // Rows of tiles, each lying a little on the row below it. They are counted from the middle of the tile, so they go on in the next one.
@@ -598,16 +660,30 @@ export function roofShape(skin: string, all: string): THREE.BufferGeometry {
       const lies = (x: number, z: number) => high(x, z) + 0.012 + 0.04 * (x * dx + z * dz - low) / ROW;
       parts.push(bare(plate(tile, lies, (x, z) => high(x, z) - 0.03, shade(roof[Math.floor(roll(((u % 4) + 4) % 4 + (gx ? 5 : 0), ((v % 4) + 4) % 4) * roof.length)]!, 0.96 + 0.08 * roll(u, v)))));
     }
+    if (wall) for (let i = first; i < parts.length; i++) parts[i] = put(parts[i]!, [ox, 0, oz]);
   }
   // The wall under a gable goes up to the roof, in its own style. So does one under an edge that is higher than it, while a row of the roof is laid.
   if (gable) {
     const top = (i: number) => FOOT + slope * away[i]! - 0.05, beam = (at: number) => plate([[-half, at - 0.115], [half, at - 0.115], [half, at + 0.115], [-half, at + 0.115]], () => TALL + 0.03, () => TALL - 0.03, trim[1]);
+    /** The same between any two points, as far as the roof goes there. */
+    const rise = (of: Style, a: P, b: P) => { for (const [l, r] of stretches(a, b, own)) { const at = (t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], m = at((l + r) / 2), high = (p: P) => FOOT + slope * Math.min(...plain.map(f => farFrom(f, ...p))) - 0.05; parts.push(put(join(risenWall(of, Math.hypot(b[0] - a[0], b[1] - a[1]) * (r - l) / 2, [high(at(l)), high(m), high(at(r))])), [m[0], 0, m[1]], [0, Math.atan2(a[1] - b[1], b[0] - a[0]), 0])); } };
     for (const [n, [is, side]] of ([[left, -1], [right, 1]] as const).entries()) if (is === 1 || is === 3) {
-      const at = side * (half - 0.001), of = walls[n] ?? style, col = side < 0 ? 0 : 2, wall = join([...risenWall(of, half, [top(col + 6), top(col + 3), top(col)]), ...(is === 1 && walls[n] === null ? [beam(0)] : [])]);
+      const at = side * (half - 0.001), of = walls[n] ?? style, col = side < 0 ? 0 : 2;
+      if (own.length) { rise(of, [at, half], [at, -half]); continue; }
+      const wall = join([...risenWall(of, half, [top(col + 6), top(col + 3), top(col)]), ...(is === 1 && walls[n] === null ? [beam(0)] : [])]);
       parts.push(put(wall, [at, 0, 0], [0, QUARTER, 0]));
     }
-    for (const [n, [is, side]] of ([[back, -1], [front, 1]] as const).entries()) { const mid = side < 0 ? 1 : 7; if (is === 1 && away[mid]! > 0.01) parts.push(put(join(risenWall(walls[n + 2] ?? style, half, [top(mid), top(mid), top(mid)])), [0, 0, side * (half - 0.001)])); }
+    for (const [n, [is, side]] of ([[back, -1], [front, 1]] as const).entries()) { const mid = side < 0 ? 1 : 7, at = side * (half - 0.001); if (is === 1 && away[mid]! > 0.01) { if (own.length) rise(walls[n + 2] ?? style, [-half, at], [half, at]); else parts.push(put(join(risenWall(walls[n + 2] ?? style, half, [top(mid), top(mid), top(mid)])), [0, 0, at])); } }
+    for (const { planes } of own) for (const p of planes) if (p.wall !== null) {
+      // Along the wall, as far as it goes in this tile. A hair inside, where the cut doesn't take it off.
+      const x = p.fromX + p.x * 0.002, z = p.fromZ + p.z * 0.002, reach = (s: number) => Math.min(p.reach, ...[[-p.z * s, x], [p.x * s, z]].map(([way, at]) => (Math.abs(way!) < 1e-6 ? 9 : (half - Math.sign(way!) * at!) / Math.abs(way!)))), l = reach(-1), r = reach(1);
+      if (l + r > 0.02) rise(p.wall as Style, [x + p.z * l, z - p.x * l], [x - p.z * r, z + p.x * r]);
+    }
   }
-  if (cut) { const down = fallsTo(away); parts.push(...onRoof(cut, look, FOOT + slope * middle[1], slope, down)); }
+  if (cut) {
+    // A chimney stands as high as the roof is there, also where a slanting wall lowers it.
+    const lowest = gable || cut === 'dormer' ? middle[1] : Math.min(middle[1], ...cuts.map(c => Math.max(...sidesOf(c, half).map(s => farFrom(s, 0, 0)))));
+    parts.push(...onRoof(cut, look, FOOT + slope * lowest, slope, fallsTo(away)));
+  }
   return long > 1 ? put(join(parts), [0, 0, 0], [0, QUARTER / 2, 0]) : join(parts);
 }

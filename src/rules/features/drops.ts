@@ -1,4 +1,5 @@
 // What enemies drop in a world with gear, for each person who fought them. Imps keep their thistle tuft, see combat.ts, and only their sausage is here.
+import { WAYS } from '../patch-ways';
 import type { Adventure } from '../adventure';
 import type { Ingredient } from '../dishes';
 import type { ItemId } from '../items';
@@ -31,7 +32,7 @@ const FOR_ROLES: readonly ItemId[] = ['acorn_shield', 'silver_shield', 'nightgla
 /** A lucky find that this person doesn't have, or null while there is none for them. */
 export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
   if (adventure.gear && !hasSewn(adventure, player)) return null;
-  const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (!adventure.gear || isPatchTime(adventure, player, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
+  const bag = adventure.bag(player), left = WAYS.has(adventure) ? [] : LUCKY.items.filter(item => !bag[item] && (!adventure.gear || isPatchTime(adventure, player, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
   return left[Math.floor(adventure.random() * left.length)] ?? null;
 }
 /** What goes into a dish waits until someone can cook. After the first one, the next waits until that one is used, so that people learn what it is for. Whoever has more from before has used some. */

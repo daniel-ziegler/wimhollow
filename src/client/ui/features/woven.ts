@@ -176,7 +176,14 @@ function shipped(): ReadonlySet<string> | null {
   return all;
 }
 const wanted = () => (!shipped() || newSounds.offered || document.body.classList.contains('sound-lab') ? CLIPS : CLIPS.filter(([name]) => shipped()!.has(name.split('-')[0]!)));
-export const recordings = (audio: BaseAudioContext) => Promise.all(wanted().map(async ([name, url]) => { const answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); return [name, await audio.decodeAudioData(await answer.arrayBuffer())] as const; }));
+/** A few at a time: asking for more than a hundred at once held up the page for half a second behind the loading screen. */
+export async function recordings(audio: BaseAudioContext): Promise<(readonly [string, AudioBuffer])[]> {
+  const all = wanted(), out: (readonly [string, AudioBuffer])[] = [];
+  let next = 0;
+  const one = async () => { while (next < all.length) { const n = next++, [name, url] = all[n]!, answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); out[n] = [name, await audio.decodeAudioData(await answer.arrayBuffer())]; } };
+  await Promise.all(Array.from({ length: 8 }, one));
+  return out;
+}
 /** How long that takes on the clock of the audio, which slow motion doesn't slow. */
 export const inSeconds = (ms: number) => Math.max(0, ms) / 1000 / Math.max(0.05, slow.paused ? 1 : slow.speed);
 /** The recordings of a folder by name, such as "thump-1" and "thump-2", as the kinds of short sounds. */

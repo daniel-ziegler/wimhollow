@@ -2,6 +2,10 @@
 import type { Object3D } from 'three';
 import type { Game } from './game';
 
+const shut = new WeakSet<Game>();
+/** Whether Ondalo doesn't talk to you yet, because you haven't got a canoe (`isTraderOpen` in rules/features/meet-trader.ts). */
+export const isTraderShut = (game: Game) => shut.has(game);
+export const hearTrader = (game: Game, isShut: boolean) => { if (isShut) shut.add(game); else shut.delete(game); };
 const figures = new WeakMap<Game, Object3D>();
 export const showTrader = (game: Game, figure: Object3D) => { figures.set(game, figure); };
 export function traderIn(game: Game): { x: number; z: number; figure: Object3D | null } | null {

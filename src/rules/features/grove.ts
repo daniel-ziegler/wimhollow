@@ -90,8 +90,13 @@ export function toGrove(map: On, at: Spot): number {
   let all = Infinity;
   for (const c of clearings) all = join(all, far(at, c) - c.reach);
   for (const { spots } of trails) {
-    let near = Infinity;
-    for (let i = 1; i < spots.length; i++) near = Math.min(near, toLine(at, spots[i - 1]!, spots[i]!));
+    // Whatever is a tile further than the nearest so far changes nothing. So most lines only need a look at the square around them, and the answer stays the same to the last digit.
+    let near = all + WIDE + 1.001;
+    for (let i = 1; i < spots.length; i++) {
+      const a = spots[i - 1]!, b = spots[i]!, low = near + 1e-6;
+      if ((a.x < b.x ? a.x : b.x) - at.x > low || at.x - (a.x > b.x ? a.x : b.x) > low || (a.z < b.z ? a.z : b.z) - at.z > low || at.z - (a.z > b.z ? a.z : b.z) > low) continue;
+      near = Math.min(near, toLine(at, a, b));
+    }
     all = join(all, near - WIDE);
   }
   return all;
@@ -122,7 +127,9 @@ function lineUp(map: WorldMap): (Spot & { gate: string })[] {
   const { doors, trails, from: stageFrom } = hedgeOf(map), edge = (at: Spot) => toGrove(map, at);
   const slope = ({ x, z }: Spot) => { const gx = edge({ x: x + 0.01, z }) - edge({ x: x - 0.01, z }), gz = edge({ x, z: z + 0.01 }) - edge({ x, z: z - 0.01 }), long = Math.hypot(gx, gz); return { x: gx / long, z: gz / long }; };
   const settle = (at: Spot) => { for (let i = 0; i < 4; i++) { const s = slope(at), off = edge(at); at = { x: at.x - s.x * off, z: at.z - s.z * off }; } return at; };
-  const [mouth, next] = trailFrom(map, 'first') as [Spot, Spot], found: (Spot & { gate: string })[] = [];
+  const [mouth, next] = trailFrom(map, 'first'), found: (Spot & { gate: string })[] = [];
+  // Land without the first trail, such as that of some test pages, has no brambles either.
+  if (!mouth || !next) return found;
   const into = { x: next.x - mouth.x, z: next.z - mouth.z };
   const gateAt = (at: Spot) => (map.places ? doors.find(d => far(at, toSpot(d.at)) < d.reach)?.gate ?? '' : (at.x - mouth.x) * into.x + (at.z - mouth.z) * into.z < 0 ? 'first' : '');
   // Around the edge in small steps, back to where it began.

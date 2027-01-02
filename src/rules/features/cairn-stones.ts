@@ -123,5 +123,18 @@ export function search(step: Step, start: Stones, done: (stones: Stones, by: Mov
   return null;
 }
 export const solve = (step: Step, stones: Stones) => (isWon(stones) ? [] : search(step, stones, isWon));
+/** How many of these moves stand before the stones can't be won any more, and the way on from there: all of them, if they still can. Once stones are lost they stay lost, so halving finds it. */
+export function lastGood(step: Step, moves: readonly Move[]): { kept: number; way: Move[] } | null {
+  const wayFrom = (n: number) => solve(step, after(step, moves.slice(0, n)));
+  let kept = moves.length, way = wayFrom(kept);
+  if (way) return { kept, way };
+  let low = 0, lost = kept;
+  kept = -1;
+  while (low < lost) {
+    const n = (low + lost) >> 1, found = wayFrom(n);
+    if (found) { kept = n; way = found; low = n + 1; } else lost = n;
+  }
+  return way && { kept, way };
+}
 /** A few moves from the start in which stones lock and then move as one, for the stones to act out by themselves. */
 export const showing = (step: Step) => search(step, fresh(step), (stones, [, count]) => count > 1 && !stones.gone.length) ?? [];

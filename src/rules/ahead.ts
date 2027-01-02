@@ -4,8 +4,8 @@
 import type { WorldMap } from './map';
 
 type Grid = Uint8Array | Float32Array | Float64Array;
-/** The grids of a land in the order in which they are filled. reading: they are known already, and this many of them were used. */
-export interface Grids { readonly reading: boolean; readonly all: Uint8Array[]; next: number }
+/** The grids of a land in the order in which they are filled. reading: they are known already, and this many of them were used. wide: how many bytes each number in them takes, noted as they are filled. */
+export interface Grids { readonly reading: boolean; readonly all: Uint8Array[]; readonly wide: number[]; next: number }
 let grids: Grids | null = null;
 
 /** Whether only a land's formulas are wanted now, because its lists are known. Then a layer skips what it does only for its tiles and scenery. */
@@ -16,7 +16,7 @@ export function filled(into: readonly Grid[], fill: () => void) {
   if (!grids?.reading) fill();
   for (const grid of grids ? into : []) {
     const bytes = new Uint8Array(grid.buffer, grid.byteOffset, grid.byteLength);
-    if (!grids!.reading) { grids!.all.push(bytes); continue; }
+    if (!grids!.reading) { grids!.all.push(bytes); grids!.wide.push(grid.BYTES_PER_ELEMENT); continue; }
     const kept = grids!.all[grids!.next++];
     if (kept?.length !== bytes.length) throw new Error('This file is of another land');
     bytes.set(kept);

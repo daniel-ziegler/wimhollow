@@ -11,6 +11,9 @@ import { hasBeaten, type LateKind } from '../src/rules/features/late';
 import { FALLS, wakesAt } from '../src/rules/features/revive';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
+import { oldPuzzles } from '../src/rules/features/cave-doors';
+import { DENS } from '../src/rules/features/dens';
+import { kindOf } from '../src/rules/features/kinds';
 import { CALLS } from '../src/rules/features/rally';
 import { far } from '../src/rules/numbers';
 import { GROUNDS } from '../src/rules/isles-land';
@@ -29,7 +32,7 @@ function begin(saved = NEW_ADVENTURE, at = 1e12) {
   } as never, false, true);
   const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); } };
   const join = (name: string) => { const p = world.join(name, 0); adventure.joined(p); return p; };
-  return { adventure, run, join, things, notes, says, skip: (to: number) => { now = to; }, get now() { return now; } };
+  return { adventure, world, run, join, things, notes, says, skip: (to: number) => { now = to; }, get now() { return now; } };
 }
 const beat = (imp: { hp: number; state: string }) => { imp.hp = 0; imp.state = 'dead'; };
 const FAR = { x: map.spawn.x, z: map.spawn.z };
@@ -57,6 +60,19 @@ it('wakes whoever falls in a camp at its way in, where nobody is close, with a w
   // The whole way there: she falls, and a moment later she stands at the way in.
   go(adventure, ann, 'harbour', [0, 0]); hurtPlayer(adventure, ann, 9999, 0); w.run(FALLS + 500);
   expect(far(ann, onSite(CAMP_SITES.find(s => s.id === 'harbour')!, GROUNDS.harbour.begins))).toBeLessThan(5);
+}, 120_000);
+
+it('no home and no camp is where somebody at a puzzle would be noticed', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), all = oldPuzzles(adventure);
+  openTrail(adventure, 'done');
+  // From the edge of a puzzle. People stand up to 4.6 from it, at its sign.
+  const off = (at: { x: number; z: number }) => Math.min(...all.map(o => far(o, at) - Math.max(o.wide, o.deep) / 2));
+  for (const home of densOf(adventure).finish().all) expect(off(home), `${home.kind} at ${home.x}, ${home.z}`).toBeGreaterThan(home.start ? 9.9 : home.post ? 17 : DENS.puzzle - 0.1);
+  for (const site of CAMP_SITES) {
+    go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(200);
+    for (const foe of stagesOf(adventure).get(site.id)!.foesHere) expect(off(foe.home), `${foe.kind} in ${site.id}`).toBeGreaterThan(4.6 + Math.max(6.5, kindOf(foe).sight) + 2);
+    adventure.moveTo(ann, FAR.x, FAR.z); w.run(200);
+  }
 }, 120_000);
 
 it('runs a camp for several people, keeps what is beaten until night, and never doubles what stands there', () => {
@@ -100,6 +116,19 @@ it('opens a chest at the side of a camp only for whoever opened it, also once th
   stage().finish(); back(); expect([state(side), state(other)]).toEqual([true, false]);
   const has = () => adventure.bag(ann).golden_acorn ?? 0, before = has();
   open(other); expect(has()).toBeGreaterThan(before); expect(state(other)).toBe(true);
+}, 120_000);
+
+it('keeps the part of whoever lost their connection in a camp, once, but not of those who left long before', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), cy = w.join('Cy'), stage = () => stagesOf(adventure).get('harbour')!, acorns = (p: Player) => Object.values(adventure.bag(p)).reduce((sum, n) => sum + (n ?? 0), 0);
+  for (const p of [ann, bo, cy]) go(adventure, p, 'harbour', GROUNDS.harbour.begins);
+  w.run(300);
+  const leave = (p: Player) => { adventure.left(p); w.world.leave(p.id); }, had = [acorns(ann), acorns(bo), acorns(cy)];
+  leave(cy); w.skip(w.now + 4 * 60_000); w.run(100); leave(bo); w.run(1000);
+  stage().finish(); w.run(300);
+  const gained = acorns(ann) - had[0]!, back = w.join('Bo');
+  expect(gained).toBeGreaterThan(0); expect(acorns(back) - had[1]!).toBe(gained);
+  expect(acorns(w.join('Cy'))).toBe(had[2]);
+  leave(back); expect(acorns(w.join('Bo')) - had[1]!).toBe(gained);
 }, 120_000);
 
 it('is full for a new night, also when somebody was in the middle of it as the night began', () => {
