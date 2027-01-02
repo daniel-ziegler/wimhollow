@@ -14,6 +14,8 @@ const RISES = { from: 0, to: 4600 }, SINKS = { from: 0, to: 7800 }, STAYS = { fr
 const NEAR = 18;
 /** How high the sign hangs over the open door. */
 const DOOR_TOP = 2.5;
+/** Within so many tiles of the doorway a friend's name would lie under the sign, which then hangs so much higher. */
+const IN_DOOR = 1.6, OVER_NAME = 1;
 
 function one(app: App, at: Old) {
   const { game } = app, sounds = groundSounds();
@@ -46,14 +48,17 @@ export const cave: StartScreen = app => {
   const sign = document.createElement('button'); sign.type = 'button';
   sign.id = 'cave-sign'; sign.className = 'over'; sign.textContent = 'Walk in'; sign.hidden = true;
   document.getElementById('hud')!.prepend(sign);
-  let asks: Old | null = null;
+  let asks: Old | null = null, lift = 0;
   // It looks like a button, so that a finger or a click on it walks in, up to the crystal.
   sign.addEventListener('click', () => { if (asks) app.walkTo(fromCave(asks, 0, MOUTH.z + 1.2), fromCave(asks, 0, 1.35)); sign.blur(); });
   /** Over the open door of every cave whose crystal still waits: newcomers took the dark doorway for a shut one, and somebody who knew caves thought that a puzzle had given nothing. */
   function invite(states: ReadonlyMap<string, ThingState>) {
     const me = app.game.position, open = caves.find(({ at }) => caveIn(states.get(at.id)) === CAVE.open && Math.hypot(at.x - me.x, at.z - me.z) < NEAR);
     asks = open?.at ?? null;
-    app.pin(sign, open && !isInside(open.at, me) && !fightOf(app.game).inCombat ? { ...fromCave(open.at, 0, MOUTH.z), y: DOOR_TOP } : null);
+    // Above the name of a friend who stands in the doorway.
+    const door = open && fromCave(open.at, 0, MOUTH.z), friend = !!door && [...app.game.people.values()].some(p => p.id !== app.game.you && Math.hypot(p.shown.x - door.x, p.shown.z - door.z) < IN_DOOR);
+    lift += ((friend ? OVER_NAME : 0) - lift) * 0.15;
+    app.pin(sign, open && !isInside(open.at, me) && !fightOf(app.game).inCombat ? { ...fromCave(open.at, 0, MOUTH.z), y: DOOR_TOP + lift } : null);
   }
   const all = () => { const { map } = app.game.land; if (of !== map) { of = map; caves = oldOn(map).map(at => ({ at, ...one(app, at) })); } return caves; };
   return {

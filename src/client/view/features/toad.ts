@@ -25,6 +25,7 @@ import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
 import { Settle } from '../settle';
 import { ToadFigure } from './toad-figure';
+import { lastBlow, lingers } from './last-blow';
 
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
 interface Ball { x: number; y: number; z: number; way: number; age: number; /** How far away it comes down. */ far: number; /** From its path to the staff that it left, and how long it takes to get onto its path. */ off: THREE.Vector3; marks: ReturnType<typeof landMark>[]; flat: FlatBall }
@@ -174,8 +175,11 @@ function live(game: Game): Scene {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let shove = { x: 0, z: 0, size: 0 };
   const fight = fightOf(game), blows: { m: Extract<ToadNews, { t: 'hit' }>; at: number }[] = [];
+  /** Where the last blow went, and whether that was the very last. */
+  let went = 0, ends = false;
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
+    went = way + Math.PI;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy, m.extra);
     fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true, m.from ?? 'swing');
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
@@ -245,7 +249,7 @@ function live(game: Game): Scene {
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
         // Bits of its shell fly off as it cracks.
-        case 'beaten': landed = false; plopped = 0; burst('shard', m.x, 1.9, m.z, 7, 1.7); break;
+        case 'beaten': landed = false; plopped = 0; ends = true; burst('shard', m.x, 1.9, m.z, 7, 1.7); break;
       }
     },
     frame(now, elapsed) {
@@ -260,7 +264,7 @@ function live(game: Game): Scene {
         // Its own clock, as in bosses.ts: when the picture goes on after a hit, it catches up instead of jumping ahead.
         if (!fight.frozen) clock += seconds;
         if (act !== clocked || Math.abs(told - clock) > 0.3) { clocked = act; clock = told; } else if (!fight.frozen) clock += (told - clock) * Math.min(1, seconds * 7);
-        const age = clock, share = 1 - Math.exp(-seconds * (act === 'dash' || act === 'hunt' ? 22 : 12)), was = { ...at };
+        const age = act === 'beaten' ? lingers(clock) : clock, share = 1 - Math.exp(-seconds * (act === 'dash' || act === 'hunt' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
         // Beaten, it staggers round to you, so that you see its face and the cracks above it.
         const facing = act === 'beaten' ? FALLS : news.facing;
@@ -282,6 +286,7 @@ function live(game: Game): Scene {
         nudge.x = nudge.z = push * 0.7;
         fight.boss = act === 'beaten' ? null : { name: 'wartlock', x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act), act };
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
+        if (ends && !blows.length) { ends = false; if (act === 'beaten' && clock < 0.6) { shove = { x: Math.sin(went), z: Math.cos(went), size: 0.75 }; lastBlow(fight, air.bits, 'dust', at.x, at.z, 1.1, went, calm.matches); } }
         // The picture holds still for a moment when a blow lands, and it only trembles.
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const shake = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;

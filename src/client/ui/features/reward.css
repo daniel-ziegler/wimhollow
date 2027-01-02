@@ -52,6 +52,7 @@
 }
 @media (prefers-reduced-motion: reduce) { #reward, #reward * { animation: none !important; transition: none !important; } }
 /* Everything else on the screen makes room for it. */
+#hud > #reward-leaves { z-index: 9; }
 #hud.at-reward > :not(#reward, #reward-leaves) { opacity: 0 !important; }
 @keyframes reward-dim { from { opacity: 0; } }
 @keyframes reward-pop { from { scale: 0; } }

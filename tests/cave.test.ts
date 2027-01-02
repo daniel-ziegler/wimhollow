@@ -16,18 +16,18 @@ import { puzzle } from '../src/rules/features/puzzle';
 import { POOLS } from '../src/rules/features/puzzle-finds';
 import { recipesOf, type RecipeId } from '../src/rules/items';
 import { allFences, fenceText, holds } from '../src/rules/features/puzzle-board';
-import { gardensOf, stepsAt, type CairnPlace } from '../src/rules/features/puzzle-places';
+import { gardensOf, LESSON, stepsAt, type CairnPlace } from '../src/rules/features/puzzle-places';
 import { beginStage } from '../src/rules/features/stages';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
 const [FIRST, AFTER] = CAVES as [(typeof CAVES)[number], (typeof CAVES)[number]];
-function started(stage: string) {
+function started(stage: string, solo = false) {
   let now = 1e12;
   const skip = () => {}, world = new World(LANDS[WORLDS.divided]()), { land } = world;
   const adventure = new Adventure(world, structuredClone(NEW_ADVENTURE), {
-    now: () => now, moment: () => 0, random: seeded(1), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
+    now: () => now, moment: () => 0, solo, random: seeded(1), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
     failed: (_, error) => { throw error; }, cleared: skip, felled: skip, grown: skip, tell: skip,
   }, false, true, true);
   const you = world.join('You', 0), wait = (ms: number) => { for (let t = 0; t < ms; t += 50) { now += 50; world.step(50); adventure.step(); } };
@@ -182,6 +182,11 @@ it('people build where a puzzle was once all of them are through with it, and wh
   adventure.moveTo(cy, sign.x + 1, sign.z); puzzle.ask!(adventure, cy, { wake: 'pen' }); wait(TIMES.sinks + 700);
   expect(puzzleFor(adventure, cy, thing).solved).toBe(true);
   expect(JSON.stringify([adventure.bag(cy), [...adventure.recipesOf(cy)]])).not.toBe(had);
+}, 60_000);
+
+it('the ground of the first puzzle stays closed for whoever joins later, but not for someone alone or where people had built', () => {
+  const free = (solo: boolean, built: boolean) => { const s = started('camp', solo), { old, thing } = plans(s, LESSON); if (built) s.adventure.add('floor', Math.round(old.x) + 0.5, Math.round(old.z) + 0.5); s.wait(4500); return [of(s, thing).solved, thing.state.free]; };
+  expect([free(false, false), free(true, false), free(false, true)]).toEqual([[true, false], [true, true], [true, true]]);
 }, 60_000);
 
 it('after the Seamantis everyone still earns their own rewards', () => {

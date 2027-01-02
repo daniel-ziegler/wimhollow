@@ -10,7 +10,7 @@ import { isDown } from './combat';
 import { hasWon, isPathOpen } from './ending';
 import type { Feature } from './feature';
 import { allDone, changePuzzle, puzzleFor, shareOut } from './own-puzzles';
-import { clearFinds, isBuiltOn, isCairnPlace, puzzlesAt } from './puzzle-places';
+import { clearFinds, isBuiltOn, isCairnPlace, LESSON, puzzlesAt } from './puzzle-places';
 import { findInstead } from './puzzle-finds';
 import { sharedTeaching, teachOwn } from './teaching';
 
@@ -27,6 +27,8 @@ function waited(adventure: Adventure, id: string, what: Waits, ms: number): bool
 }
 /** How often to look whether everyone is through with a puzzle, in milliseconds. */
 const LOOKS = 2000, looked = new WeakMap<Adventure, number>();
+/** The very first puzzle keeps its ground for whoever joins later, or they would never see a cave come up and walk into one. Not for someone who plays alone, and not where people have built there already. */
+const keepsFirst = (adventure: Adventure, at: Old, thing: Thing) => !adventure.solo && thing.state.board === LESSON && !isBuiltOn(adventure, at, CAVE_ROOM);
 /** One puzzle as one person has it. */
 interface Mine { readonly key: string; readonly me: Player; readonly state: ThingState; change(state: ThingState): void }
 const mine = (adventure: Adventure, { id }: Old, thing: Thing, me: Player): Mine => ({ key: `${id} ${adventure.key(me)}`, me, state: puzzleFor(adventure, me, thing), change(state) { changePuzzle(adventure, me, thing, state); } });
@@ -102,7 +104,7 @@ export const cave: Feature = {
     if (!all.length) return;
     const looks = adventure.now - (looked.get(adventure) ?? -LOOKS) >= LOOKS; if (looks) looked.set(adventure, adventure.now);
     for (const { at, thing } of all) {
-      if (looks) { const free = allDone(adventure, thing); if (thing.state.free !== free) adventure.change(thing, { free }); }
+      if (looks) { const free = allDone(adventure, thing) && !keepsFirst(adventure, at, thing); if (thing.state.free !== free) adventure.change(thing, { free }); }
       if (!at.cave.after) continue;
       const waits = !isPathOpen(adventure);
       if (thing.state.waits !== waits) adventure.change(thing, { waits });
